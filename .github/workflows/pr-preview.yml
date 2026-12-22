@@ -1,0 +1,47 @@
+name: Deploy PR Preview
+
+on:
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - closed
+
+permissions:
+  contents: write
+  pull-requests: write
+
+# Serialize every gh-pages write so main deploys and PR previews cannot collide.
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Assemble static site
+        if: github.event.action != 'closed'
+        run: |
+          mkdir -p _site
+          shopt -s dotglob nullglob
+          for item in * .[!.]* ..?*; do
+            case "$item" in
+              .git|.github|_site) continue ;;
+            esac
+            cp -a "$item" _site/
+          done
+          touch _site/.nojekyll
+
+      - name: Deploy or remove preview
+        uses: rossjrw/pr-preview-action@v1
+        with:
+          source-dir: ./_site/
+          preview-branch: gh-pages
+          umbrella-dir: pr-preview
+          action: auto
+          comment: true
