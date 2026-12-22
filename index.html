@@ -76,10 +76,127 @@
     font-weight: bold;
   }
   #attackBtn:hover, #attackBtn.held { background: #5a2020; }
+  #notesRow {
+    margin-top: 6px;
+  }
+  #patchNotesBtn, #titlePatchNotesBtn {
+    border-color: #c9a227;
+    background: #2a2414;
+    color: #ffe9a0;
+    min-height: 36px;
+    padding: 6px 14px;
+  }
+  #patchNotesBtn:hover, #titlePatchNotesBtn:hover {
+    background: #3a3020;
+  }
+  #titlePatchNotesBtn { margin-top: 12px; }
+  #patchNotesOverlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 4, 10, 0.78);
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    box-sizing: border-box;
+  }
+  #patchNotesOverlay[hidden] { display: none; }
+  #patchNotesModal {
+    width: min(560px, 100%);
+    max-height: min(78vh, 640px);
+    background: #12101a;
+    color: #e6dcc8;
+    border: 3px solid #c9a227;
+    box-shadow: 0 0 0 3px #2a2414, 0 12px 40px rgba(0,0,0,0.55);
+    display: flex;
+    flex-direction: column;
+    font-family: monospace;
+    text-align: left;
+  }
+  #patchNotesHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 2px solid #3a3020;
+    background: #1a1622;
+  }
+  #patchNotesHeader h2 {
+    margin: 0;
+    font-size: 16px;
+    color: #ffe9a0;
+    letter-spacing: 1px;
+  }
+  #patchNotesCloseX {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    font-size: 22px;
+    line-height: 1;
+    border-color: #c9a227;
+    background: #2a2414;
+    color: #ffe9a0;
+  }
+  #patchNotesBody {
+    overflow: auto;
+    padding: 12px 14px 8px;
+    -webkit-overflow-scrolling: touch;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  #patchNotesBody h1 {
+    margin: 0 0 10px;
+    font-size: 20px;
+    color: #c44;
+  }
+  #patchNotesBody h2 {
+    margin: 14px 0 8px;
+    font-size: 14px;
+    color: #c9a227;
+  }
+  #patchNotesBody ul {
+    margin: 0 0 8px;
+    padding-left: 18px;
+  }
+  #patchNotesBody li {
+    margin: 0 0 8px;
+    line-height: 1.4;
+    font-size: 13px;
+  }
+  #patchNotesBody strong { color: #ffe9a0; }
+  #patchNotesBody code {
+    background: #221c2c;
+    color: #d8c8ff;
+    padding: 0 4px;
+    border: 1px solid #3a3050;
+  }
+  #patchNotesFooter {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px 10px;
+    border-top: 2px solid #3a3020;
+    background: #1a1622;
+  }
+  #patchNotesRaw {
+    color: #c9a227;
+    font-size: 12px;
+  }
+  #patchNotesCloseBtn {
+    border-color: #c9a227;
+    background: #2a2414;
+    color: #ffe9a0;
+    min-height: 36px;
+  }
   @media (max-width: 640px) {
     body { justify-content: flex-start; padding-top: 6px; }
     .ui { margin-top: 6px; }
     #charBtns button { padding: 6px 8px; font-size: 12px; }
+    #patchNotesModal { max-height: min(82vh, 640px); }
+    #patchNotesBody li { font-size: 12px; }
   }
 </style>
 </head>
@@ -88,6 +205,7 @@
   <h1>THE FBI RAIDS</h1>
   <h2>CASTLE RAVENLOFT</h2>
   <button id="startBtn" onclick="startGame()">PRESS TO ENTER</button>
+  <button id="titlePatchNotesBtn" type="button">Patch Notes</button>
   <div class="hint" style="margin-top:20px;">16-bit Barovia demo • party of six + Ireena</div>
 </div>
 
@@ -100,7 +218,24 @@
     <button id="jumpBtn" type="button">Jump</button>
     <button id="attackBtn" type="button">Attack</button>
   </div>
+  <div id="notesRow">
+    <button id="patchNotesBtn" type="button">Patch Notes</button>
+  </div>
   <div class="hint">Arrows/WASD move • Space jump • J attack • 1-7 switch • Tap Attack</div>
+</div>
+
+<div id="patchNotesOverlay" hidden>
+  <div id="patchNotesModal" role="dialog" aria-modal="true" aria-labelledby="patchNotesHeading">
+    <div id="patchNotesHeader">
+      <h2 id="patchNotesHeading">Patch Notes</h2>
+      <button id="patchNotesCloseX" type="button" aria-label="Close patch notes">×</button>
+    </div>
+    <div id="patchNotesBody">Loading patch notes…</div>
+    <div id="patchNotesFooter">
+      <a id="patchNotesRaw" href="./PATCH_NOTES.md" target="_blank" rel="noopener">View raw file</a>
+      <button id="patchNotesCloseBtn" type="button">Close</button>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -258,6 +393,7 @@ const keys = {};
 let jumpQueued = false;
 let attackQueued = false;
 let enemiesFrozen = false;
+let patchNotesOpen = false;
 const GRAVITY = 0.48;
 const JUMP = -9.5;
 const SPEED = 2.1;
@@ -270,6 +406,15 @@ const WALK_CYCLE = [0, 1, 0, 2];
 const ATTACK_KEYS = { j: 1, z: 1, f: 1, x: 1, enter: 1 };
 
 window.addEventListener('keydown', e => {
+  if (patchNotesOpen) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closePatchNotes();
+    } else if (e.key === ' ' || e.key.startsWith('Arrow') || ATTACK_KEYS[e.key.toLowerCase()]) {
+      e.preventDefault();
+    }
+    return;
+  }
   const k = e.key.toLowerCase();
   keys[k] = true;
   const n = parseInt(e.key);
@@ -286,7 +431,7 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 
 function bindHold(btn, onDown, onUp) {
-  const down = e => { e.preventDefault(); onDown(); };
+  const down = e => { e.preventDefault(); if (patchNotesOpen) return; onDown(); };
   const up = e => { e.preventDefault(); if (onUp) onUp(); };
   btn.addEventListener('pointerdown', down);
   btn.addEventListener('pointerup', up);
@@ -302,7 +447,7 @@ bindHold(document.getElementById('attackBtn'), () => {
 }, () => document.getElementById('attackBtn').classList.remove('held'));
 
 canvas.addEventListener('pointerdown', e => {
-  if (!gameStarted) return;
+  if (!gameStarted || patchNotesOpen) return;
   e.preventDefault();
   attackQueued = true;
 });
@@ -347,6 +492,107 @@ function startGame() {
     requestAnimationFrame(loop);
   }
 }
+
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function renderInlineMarkdown(text) {
+  let html = escapeHtml(text);
+  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+  html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  return html;
+}
+
+function renderPatchNotes(markdown) {
+  const lines = String(markdown).replace(/\r\n/g, '\n').split('\n');
+  const out = [];
+  let inList = false;
+  const closeList = () => {
+    if (inList) {
+      out.push('</ul>');
+      inList = false;
+    }
+  };
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    if (!line.trim()) {
+      closeList();
+      continue;
+    }
+    if (line.startsWith('## ')) {
+      closeList();
+      out.push('<h2>' + renderInlineMarkdown(line.slice(3)) + '</h2>');
+      continue;
+    }
+    if (line.startsWith('# ')) {
+      closeList();
+      out.push('<h1>' + renderInlineMarkdown(line.slice(2)) + '</h1>');
+      continue;
+    }
+    if (line.startsWith('- ')) {
+      if (!inList) {
+        out.push('<ul>');
+        inList = true;
+      }
+      out.push('<li>' + renderInlineMarkdown(line.slice(2)) + '</li>');
+      continue;
+    }
+    closeList();
+    out.push('<p>' + renderInlineMarkdown(line) + '</p>');
+  }
+  closeList();
+  return out.join('');
+}
+
+function clearHeldInput() {
+  Object.keys(keys).forEach(k => { keys[k] = false; });
+  jumpQueued = false;
+  attackQueued = false;
+  const attackBtn = document.getElementById('attackBtn');
+  if (attackBtn) attackBtn.classList.remove('held');
+}
+
+async function openPatchNotes() {
+  const overlay = document.getElementById('patchNotesOverlay');
+  const body = document.getElementById('patchNotesBody');
+  patchNotesOpen = true;
+  clearHeldInput();
+  overlay.hidden = false;
+  body.textContent = 'Loading patch notes…';
+  try {
+    const res = await fetch('./PATCH_NOTES.md', { cache: 'no-cache' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const markdown = await res.text();
+    body.innerHTML = renderPatchNotes(markdown);
+  } catch (err) {
+    body.textContent = 'Could not load patch notes.';
+  }
+  document.getElementById('patchNotesCloseX').focus();
+}
+
+function closePatchNotes() {
+  const overlay = document.getElementById('patchNotesOverlay');
+  patchNotesOpen = false;
+  overlay.hidden = true;
+  clearHeldInput();
+}
+
+document.getElementById('patchNotesBtn').addEventListener('click', openPatchNotes);
+document.getElementById('titlePatchNotesBtn').addEventListener('click', openPatchNotes);
+document.getElementById('patchNotesCloseX').addEventListener('click', closePatchNotes);
+document.getElementById('patchNotesCloseBtn').addEventListener('click', closePatchNotes);
+document.getElementById('patchNotesOverlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('patchNotesOverlay')) closePatchNotes();
+});
+document.getElementById('patchNotesModal').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+});
 
 function collideActor(a) {
   a.onGround = false;
@@ -601,6 +847,10 @@ function updateBolts() {
 
 function update() {
   if (!gameStarted) return;
+  if (patchNotesOpen) {
+    tick++;
+    return;
+  }
   tick++;
   const p = characters[active];
 
@@ -975,6 +1225,9 @@ window.__ravenloft = {
   start: startGame,
   switchChar,
   tryAttack,
+  openPatchNotes,
+  closePatchNotes,
+  get patchNotesOpen() { return patchNotesOpen; },
   get active() { return active; },
   get characters() { return characters; },
   get enemies() { return enemies; },
