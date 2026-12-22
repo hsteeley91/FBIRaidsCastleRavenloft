@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>The FBI Raids Castle Ravenloft</title>
+<link rel="icon" href="data:,">
 <style>
   body {
     margin: 0;
@@ -13,14 +14,18 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    height: 100vh;
+    min-height: 100vh;
     overflow: hidden;
+    padding: 8px;
+    box-sizing: border-box;
   }
   canvas {
     border: 4px solid #333;
     background: #1a1a2e;
     image-rendering: pixelated;
     image-rendering: crisp-edges;
+    width: min(800px, calc(100vw - 16px));
+    height: auto;
   }
   .ui { margin-top: 10px; text-align: center; font-size: 13px; }
   button {
@@ -28,6 +33,11 @@
     padding: 5px 12px; margin: 3px; font-family: monospace; cursor: pointer;
   }
   button:hover { background: #333; }
+  button.active {
+    border-color: #c9a227;
+    background: #3a3020;
+    color: #ffe9a0;
+  }
   .hint { color: #888; font-size: 11px; margin-top: 6px; }
   #title {
     position: absolute; top: 0; left: 0; width: 100%; height: 100%;
@@ -44,10 +54,10 @@
   <h1>THE FBI RAIDS</h1>
   <h2>CASTLE RAVENLOFT</h2>
   <button id="startBtn" onclick="startGame()">PRESS TO ENTER</button>
-  <div class="hint" style="margin-top:20px;">8-bit Barovia demo • party of six + Ireena</div>
+  <div class="hint" style="margin-top:20px;">16-bit Barovia demo • party of six + Ireena</div>
 </div>
 
-<canvas id="game" width="640" height="360"></canvas>
+<canvas id="game" width="800" height="400"></canvas>
 <div class="ui">
   <div id="charBtns"></div>
   <div class="hint">Arrows/WASD move • Space jump • 1-7 switch • Click buttons</div>
@@ -58,80 +68,110 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 
+const CELL_H = 128;
+const FOOT_ROW = 122;
+const DISPLAY_H = 96;
+const SCALE = DISPLAY_H / CELL_H;
+const GROUND_Y = 330;
+
 const charData = [
-  { name: 'Ismark', file: 'ismark.jpg' },
-  { name: 'Hrdina', file: 'hrdina.jpg' },
-  { name: 'Justinia', file: 'justinia.jpg' },
-  { name: 'Topsy', file: 'topsy.jpg' },
-  { name: 'Cliagh', file: 'cliagh.jpg' },
-  { name: 'Vito', file: 'vito.jpg' },
-  { name: 'Ireena', file: 'ireena.jpg' }
+  { name: 'Ismark', file: 'ismark.jpg', kind: 'ismark', sheet: 'sprites/ismark_sheet.png', cellW: 128, w: 54, h: 78 },
+  { name: 'Hrdina', file: 'hrdina.jpg', kind: 'hrdina', sheet: 'sprites/hrdina_sheet.png', cellW: 128, w: 50, h: 78 },
+  { name: 'Justinia', file: 'justinia.jpg', kind: 'justinia', sheet: 'sprites/justinia_sheet.png', cellW: 128, w: 54, h: 86 },
+  { name: 'Topsy', file: 'topsy.jpg', kind: 'topsy', sheet: 'sprites/topsy_sheet.png', cellW: 128, w: 48, h: 56 },
+  { name: 'Cliagh', file: 'cliagh.jpg', kind: 'cliagh', sheet: 'sprites/cliagh_sheet.png', cellW: 160, w: 78, h: 86 },
+  { name: 'Vito', file: 'vito.jpg', kind: 'vito', sheet: 'sprites/vito_sheet.png', cellW: 128, w: 46, h: 64 },
+  { name: 'Ireena', file: 'ireena.jpg', kind: 'ireena', sheet: 'sprites/ireena_sheet.png', cellW: 128, w: 46, h: 78 }
 ];
 
-const spawnImg = new Image();
-spawnImg.src = 'spawn.jpg';
+const sheets = {};
+let sheetsLoaded = 0;
+const sheetsNeeded = charData.length + 1;
 
-const characters = [];
-let loaded = 0;
-const totalToLoad = charData.length + 1;
-
-function onLoad() {
-  loaded++;
-  if (loaded >= totalToLoad) {
+function onSheetLoad() {
+  sheetsLoaded++;
+  if (sheetsLoaded >= sheetsNeeded) {
     document.getElementById('startBtn').disabled = false;
   }
 }
 
+function loadSheet(kind, src) {
+  const img = new Image();
+  img.src = src;
+  img.onload = onSheetLoad;
+  img.onerror = onSheetLoad;
+  sheets[kind] = img;
+}
+
+charData.forEach(d => loadSheet(d.kind, d.sheet));
+loadSheet('spawn', 'sprites/spawn_sheet.png');
+
+const characters = [];
+let spawnX = 18;
 charData.forEach((d, i) => {
   const img = new Image();
   img.src = d.file;
-  img.onload = onLoad;
   characters.push({
     name: d.name,
+    kind: d.kind,
     img: img,
-    x: 60 + (i % 4) * 140,
-    y: 160,
+    cellW: d.cellW,
+    x: spawnX,
+    y: GROUND_Y - d.h,
     vx: 0, vy: 0,
-    w: 64, h: 96,
-    onGround: false,
-    facing: 1
+    w: d.w, h: d.h,
+    onGround: true,
+    facing: 1,
+    walkT: i * 4,
+    landT: 0,
+    stepPhase: -1
   });
+  spawnX += d.w + 28;
 });
-spawnImg.onload = onLoad;
 
 const platforms = [
-  { x: 0, y: 290, w: 640, h: 70 },
-  { x: 50, y: 210, w: 130, h: 14 },
-  { x: 240, y: 170, w: 110, h: 14 },
-  { x: 420, y: 230, w: 150, h: 14 },
-  { x: 180, y: 120, w: 90, h: 14 }
+  { x: 0, y: GROUND_Y, w: 800, h: 70 },
+  { x: 70, y: 240, w: 150, h: 14 },
+  { x: 310, y: 190, w: 140, h: 14 },
+  { x: 540, y: 260, w: 170, h: 14 },
+  { x: 230, y: 130, w: 120, h: 14 }
 ];
 
 let enemies = [];
 function spawnEnemies() {
   enemies = [
-    { x: 300, y: 100, vx: 1.2, facing: 1, w: 48, h: 72 },
-    { x: 500, y: 100, vx: -1.0, facing: -1, w: 48, h: 72 }
+    { x: 360, y: GROUND_Y - 78, vx: 1.2, facing: 1, w: 56, h: 78, walkT: 0, onGround: true, kind: 'spawn', cellW: 128, lungeT: 0, lungeWait: 70, stepPhase: -1 },
+    { x: 680, y: GROUND_Y - 78, vx: -1.0, facing: -1, w: 56, h: 78, walkT: 10, onGround: true, kind: 'spawn', cellW: 128, lungeT: 18, lungeWait: 40, stepPhase: -1 }
   ];
 }
 
 let active = 0;
 let gameStarted = false;
+let tick = 0;
 const keys = {};
+let jumpQueued = false;
 const GRAVITY = 0.48;
 const JUMP = -9.5;
 const SPEED = 2.1;
+const dust = [];
+const WALK_CYCLE = [0, 1, 0, 2];
 
 window.addEventListener('keydown', e => {
   keys[e.key.toLowerCase()] = true;
   const n = parseInt(e.key);
   if (n >= 1 && n <= 7) switchChar(n - 1);
-  if (e.key === ' ') e.preventDefault();
+  if (e.key === ' ' || e.key === 'ArrowUp' || e.key.toLowerCase() === 'w') {
+    jumpQueued = true;
+    if (e.key === ' ') e.preventDefault();
+  }
 });
 window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 
 function switchChar(i) {
-  if (i >= 0 && i < characters.length) active = i;
+  if (i >= 0 && i < characters.length) {
+    active = i;
+    updateButtons();
+  }
 }
 
 function buildButtons() {
@@ -143,6 +183,12 @@ function buildButtons() {
     b.onclick = () => switchChar(i);
     div.appendChild(b);
   });
+  updateButtons();
+}
+
+function updateButtons() {
+  const buttons = document.querySelectorAll('#charBtns button');
+  buttons.forEach((b, i) => b.classList.toggle('active', i === active));
 }
 
 function startGame() {
@@ -153,59 +199,217 @@ function startGame() {
   requestAnimationFrame(loop);
 }
 
+function collideActor(a) {
+  a.onGround = false;
+  const footL = a.x + a.w * 0.28;
+  const footR = a.x + a.w * 0.72;
+  for (const plat of platforms) {
+    if (footR > plat.x && footL < plat.x + plat.w &&
+        a.y + a.h > plat.y && a.y + a.h < plat.y + plat.h + 12 && a.vy >= 0) {
+      a.y = plat.y - a.h;
+      a.vy = 0;
+      a.onGround = true;
+    }
+  }
+  if (a.y > canvas.height - a.h) {
+    a.y = canvas.height - a.h;
+    a.vy = 0;
+    a.onGround = true;
+  }
+  if (a.x < 0) a.x = 0;
+  if (a.x > canvas.width - a.w) a.x = canvas.width - a.w;
+}
+
+function spawnDust(x, y, n) {
+  const count = n || 6;
+  for (let i = 0; i < count; i++) {
+    dust.push({
+      x: x + (Math.random() * 16 - 8),
+      y: y - 2,
+      vx: (Math.random() - 0.5) * 1.6,
+      vy: -Math.random() * 1.2,
+      life: 12 + Math.floor(Math.random() * 8)
+    });
+  }
+}
+
+function poseOf(a, moving) {
+  if (!a.onGround) return a.vy < -0.4 ? 'jump' : 'fall';
+  if (moving) return 'walk';
+  return 'idle';
+}
+
+function walkPhase(a) {
+  return Math.floor((a.walkT || 0) / 7) % 4;
+}
+
+function maybeFootstep(a) {
+  const phase = walkPhase(a);
+  if (a.stepPhase !== phase) {
+    a.stepPhase = phase;
+    if (phase === 1 || phase === 3) spawnDust(a.x + a.w / 2, a.y + a.h, 3);
+  }
+}
+
 function update() {
   if (!gameStarted) return;
+  tick++;
   const p = characters[active];
 
   p.vx = 0;
   if (keys['arrowleft'] || keys['a']) { p.vx = -SPEED; p.facing = -1; }
   if (keys['arrowright'] || keys['d']) { p.vx = SPEED; p.facing = 1; }
-  if ((keys['arrowup'] || keys['w'] || keys[' ']) && p.onGround) {
+  if ((jumpQueued || keys['arrowup'] || keys['w'] || keys[' ']) && p.onGround) {
     p.vy = JUMP;
     p.onGround = false;
   }
+  jumpQueued = false;
 
-  p.vy += GRAVITY;
-  p.x += p.vx;
-  p.y += p.vy;
-
-  if (p.x < 0) p.x = 0;
-  if (p.x > canvas.width - p.w) p.x = canvas.width - p.w;
-
-  p.onGround = false;
-  for (const plat of platforms) {
-    if (p.x + p.w > plat.x && p.x < plat.x + plat.w &&
-        p.y + p.h > plat.y && p.y + p.h < plat.y + plat.h + 10 && p.vy >= 0) {
-      p.y = plat.y - p.h;
-      p.vy = 0;
-      p.onGround = true;
+  characters.forEach((c, i) => {
+    const controlled = i === active;
+    if (!controlled) c.vx = 0;
+    c.vy += GRAVITY;
+    c.x += c.vx;
+    c.y += c.vy;
+    const wasGround = c.onGround;
+    collideActor(c);
+    if (!wasGround && c.onGround) {
+      c.landT = 8;
+      spawnDust(c.x + c.w / 2, c.y + c.h);
     }
-  }
-  if (p.y > canvas.height - p.h) {
-    p.y = canvas.height - p.h;
-    p.vy = 0;
-    p.onGround = true;
-  }
+    if (c.landT > 0) c.landT--;
+    const moving = controlled && Math.abs(c.vx) > 0 && c.onGround;
+    if (moving) {
+      c.walkT++;
+      maybeFootstep(c);
+    }
+    c.pose = poseOf(c, moving);
+    c.moving = moving;
+  });
 
-  // Enemies
   enemies.forEach(e => {
+    const prevFacing = e.facing;
+    e.vy = (e.vy || 0) + GRAVITY;
     e.x += e.vx;
-    if (e.x < 20 || e.x > canvas.width - 70) e.vx *= -1;
+    e.y += e.vy;
+    if (e.x < 16 || e.x > canvas.width - e.w - 16) e.vx *= -1;
     e.facing = e.vx > 0 ? 1 : -1;
-    // simple ground stick
-    let onPlat = false;
-    for (const plat of platforms) {
-      if (e.x + e.w > plat.x && e.x < plat.x + plat.w &&
-          e.y + e.h > plat.y && e.y + e.h < plat.y + 20) {
-        e.y = plat.y - e.h;
-        onPlat = true;
+    collideActor(e);
+    e.walkT++;
+    maybeFootstep(e);
+    if (e.lungeT > 0) e.lungeT--;
+    else {
+      e.lungeWait--;
+      if (e.facing !== prevFacing || e.lungeWait <= 0) {
+        e.lungeT = 14;
+        e.lungeWait = 80 + Math.floor(Math.random() * 50);
       }
     }
-    if (!onPlat && e.y < canvas.height - e.h) e.y += 2;
+    e.pose = e.onGround ? 'walk' : (e.vy < 0 ? 'jump' : 'fall');
+    e.moving = e.onGround;
   });
+
+  for (let i = dust.length - 1; i >= 0; i--) {
+    const d = dust[i];
+    d.x += d.vx;
+    d.y += d.vy;
+    d.vy += 0.08;
+    d.life--;
+    if (d.life <= 0) dust.splice(i, 1);
+  }
+}
+
+function spriteFrame(a) {
+  if (a.kind === 'spawn') {
+    if (a.lungeT > 0) return 3;
+    return WALK_CYCLE[walkPhase(a)];
+  }
+  if (!a.onGround) return 3;
+  if (a.moving) return WALK_CYCLE[walkPhase(a)];
+  return 0;
+}
+
+function spriteBob(a) {
+  if (!a.onGround) return 0;
+  if (a.moving) {
+    const phase = walkPhase(a);
+    return (phase === 1 || phase === 3) ? -3 : 0;
+  }
+  return (Math.floor(tick / 22) % 2) ? -1 : 0;
+}
+
+function drawActor(a, isActive, isEnemy) {
+  const sheet = sheets[a.kind];
+  if (!sheet || !sheet.complete || !sheet.naturalWidth) return;
+
+  const frame = spriteFrame(a);
+  const cellW = a.cellW || 128;
+  const dw = Math.round(cellW * SCALE);
+  const dh = DISPLAY_H;
+  const foot = FOOT_ROW * SCALE;
+  const bob = spriteBob(a);
+  const squash = a.landT > 4 ? 1 : 0;
+  const cx = Math.round(a.x + a.w / 2);
+  const feet = Math.round(a.y + a.h);
+
+  ctx.save();
+  if (!isEnemy && !isActive) ctx.globalAlpha = 0.7;
+
+  ctx.fillStyle = isActive ? 'rgba(0,0,0,0.45)' : 'rgba(0,0,0,0.28)';
+  ctx.beginPath();
+  ctx.ellipse(cx, feet - 1, Math.max(12, a.w * 0.42), 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.translate(cx, feet);
+  ctx.scale((a.facing || 1) * (squash ? 1.06 : 1), squash ? 0.92 : 1);
+  ctx.drawImage(
+    sheet,
+    frame * cellW, 0, cellW, CELL_H,
+    Math.round(-dw / 2),
+    Math.round(-foot + bob + (squash ? 2 : 0)),
+    dw, dh
+  );
+  ctx.restore();
+
+  if (isActive) {
+    ctx.font = '10px monospace';
+    const label = a.name;
+    const tw = ctx.measureText(label).width;
+    const lx = Math.round(a.x + a.w / 2 - tw / 2);
+    const ly = Math.round(a.y - 10);
+    ctx.fillStyle = 'rgba(10,10,18,0.7)';
+    ctx.fillRect(lx - 3, ly - 9, tw + 6, 12);
+    ctx.fillStyle = '#ffe9a0';
+    ctx.fillText(label, lx, ly);
+    ctx.fillStyle = '#c9a227';
+    const mx = Math.round(a.x + a.w / 2);
+    ctx.fillRect(mx - 1, ly + 3, 3, 2);
+    ctx.fillRect(mx, ly + 5, 1, 2);
+  }
+}
+
+function drawHud() {
+  const p = characters[active];
+  ctx.fillStyle = 'rgba(8,8,14,0.78)';
+  ctx.fillRect(6, 6, 118, 46);
+  ctx.strokeStyle = '#c9a227';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(7, 7, 116, 44);
+  ctx.strokeStyle = '#5a4a20';
+  ctx.strokeRect(10, 10, 36, 36);
+  if (p.img.complete && p.img.naturalWidth) {
+    ctx.drawImage(p.img, 11, 11, 34, 34);
+  }
+  ctx.fillStyle = '#ffe9a0';
+  ctx.font = '11px monospace';
+  ctx.fillText(p.name, 52, 26);
+  ctx.fillStyle = '#888';
+  ctx.font = '9px monospace';
+  ctx.fillText('ACTIVE', 52, 40);
 }
 
 function draw() {
+  ctx.imageSmoothingEnabled = false;
   const grd = ctx.createLinearGradient(0, 0, 0, canvas.height);
   grd.addColorStop(0, '#1a1a3a');
   grd.addColorStop(1, '#0d0d1a');
@@ -213,8 +417,8 @@ function draw() {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   ctx.fillStyle = 'rgba(30,30,50,0.35)';
-  for (let i = 0; i < 7; i++) {
-    ctx.fillRect(i * 100 - 10, 60 + Math.sin(i * 1.3) * 15, 36, 140);
+  for (let i = 0; i < 8; i++) {
+    ctx.fillRect(i * 110 - 10, 70 + Math.sin(i * 1.3) * 15, 40, 150);
   }
 
   ctx.fillStyle = '#2a2a3a';
@@ -222,35 +426,21 @@ function draw() {
     ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
     ctx.fillStyle = '#444';
     ctx.fillRect(plat.x, plat.y, plat.w, 3);
+    ctx.fillStyle = '#1e1e2a';
+    for (let x = plat.x; x < plat.x + plat.w; x += 8) {
+      ctx.fillRect(x, plat.y + 4, 1, Math.max(0, plat.h - 4));
+    }
     ctx.fillStyle = '#2a2a3a';
   });
 
-  // Enemies
-  if (spawnImg.complete) {
-    enemies.forEach(e => {
-      ctx.save();
-      ctx.translate(e.x + e.w / 2, e.y);
-      ctx.scale(e.facing, 1);
-      ctx.drawImage(spawnImg, -e.w / 2, 0, e.w, e.h);
-      ctx.restore();
-    });
-  }
-
-  // Characters
-  characters.forEach((c, i) => {
-    if (!c.img.complete) return;
-    ctx.save();
-    if (i !== active) ctx.globalAlpha = 0.4;
-    ctx.translate(c.x + c.w / 2, c.y);
-    ctx.scale(c.facing, 1);
-    ctx.drawImage(c.img, -c.w / 2, 0, c.w, c.h);
-    ctx.restore();
+  dust.forEach(d => {
+    ctx.fillStyle = d.life > 8 ? '#8a8070' : '#5a5448';
+    ctx.fillRect(Math.round(d.x), Math.round(d.y), 2, 2);
   });
 
-  const p = characters[active];
-  ctx.fillStyle = '#fff';
-  ctx.font = '13px monospace';
-  ctx.fillText(p.name, p.x, p.y - 6);
+  enemies.forEach(e => drawActor(e, false, true));
+  characters.forEach((c, i) => drawActor(c, i === active, false));
+  drawHud();
 }
 
 function loop() {
