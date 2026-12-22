@@ -14,14 +14,18 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    height: 100vh;
+    min-height: 100vh;
     overflow: hidden;
+    padding: 8px;
+    box-sizing: border-box;
   }
   canvas {
     border: 4px solid #333;
     background: #1a1a2e;
     image-rendering: pixelated;
     image-rendering: crisp-edges;
+    width: min(800px, calc(100vw - 16px));
+    height: auto;
   }
   .ui { margin-top: 10px; text-align: center; font-size: 13px; }
   button {
@@ -50,10 +54,10 @@
   <h1>THE FBI RAIDS</h1>
   <h2>CASTLE RAVENLOFT</h2>
   <button id="startBtn" onclick="startGame()">PRESS TO ENTER</button>
-  <div class="hint" style="margin-top:20px;">8-bit Barovia demo • party of six + Ireena</div>
+  <div class="hint" style="margin-top:20px;">16-bit Barovia demo • party of six + Ireena</div>
 </div>
 
-<canvas id="game" width="640" height="360"></canvas>
+<canvas id="game" width="800" height="400"></canvas>
 <div class="ui">
   <div id="charBtns"></div>
   <div class="hint">Arrows/WASD move • Space jump • 1-7 switch • Click buttons</div>
@@ -64,37 +68,46 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 
-const PX = 2;
-const SPR_W = 52;
-const SPR_H = 44;
-const FOOT_Y = 42;
-
-const sprCanvas = document.createElement('canvas');
-sprCanvas.width = SPR_W;
-sprCanvas.height = SPR_H;
-const sprCtx = sprCanvas.getContext('2d');
-sprCtx.imageSmoothingEnabled = false;
-
-const silCanvas = document.createElement('canvas');
-silCanvas.width = SPR_W;
-silCanvas.height = SPR_H;
-const silCtx = silCanvas.getContext('2d');
-silCtx.imageSmoothingEnabled = false;
-
-let g = sprCtx;
+const CELL_H = 128;
+const FOOT_ROW = 122;
+const DISPLAY_H = 96;
+const SCALE = DISPLAY_H / CELL_H;
+const GROUND_Y = 330;
 
 const charData = [
-  { name: 'Ismark', file: 'ismark.jpg', kind: 'ismark', w: 36, h: 64 },
-  { name: 'Hrdina', file: 'hrdina.jpg', kind: 'hrdina', w: 36, h: 64 },
-  { name: 'Justinia', file: 'justinia.jpg', kind: 'justinia', w: 40, h: 66 },
-  { name: 'Topsy', file: 'topsy.jpg', kind: 'topsy', w: 36, h: 46 },
-  { name: 'Cliagh', file: 'cliagh.jpg', kind: 'cliagh', w: 68, h: 60 },
-  { name: 'Vito', file: 'vito.jpg', kind: 'vito', w: 44, h: 50 },
-  { name: 'Ireena', file: 'ireena.jpg', kind: 'ireena', w: 34, h: 60 }
+  { name: 'Ismark', file: 'ismark.jpg', kind: 'ismark', sheet: 'sprites/ismark_sheet.png', cellW: 128, w: 54, h: 78 },
+  { name: 'Hrdina', file: 'hrdina.jpg', kind: 'hrdina', sheet: 'sprites/hrdina_sheet.png', cellW: 128, w: 50, h: 78 },
+  { name: 'Justinia', file: 'justinia.jpg', kind: 'justinia', sheet: 'sprites/justinia_sheet.png', cellW: 128, w: 54, h: 86 },
+  { name: 'Topsy', file: 'topsy.jpg', kind: 'topsy', sheet: 'sprites/topsy_sheet.png', cellW: 128, w: 48, h: 56 },
+  { name: 'Cliagh', file: 'cliagh.jpg', kind: 'cliagh', sheet: 'sprites/cliagh_sheet.png', cellW: 160, w: 78, h: 86 },
+  { name: 'Vito', file: 'vito.jpg', kind: 'vito', sheet: 'sprites/vito_sheet.png', cellW: 128, w: 46, h: 64 },
+  { name: 'Ireena', file: 'ireena.jpg', kind: 'ireena', sheet: 'sprites/ireena_sheet.png', cellW: 128, w: 46, h: 78 }
 ];
 
+const sheets = {};
+let sheetsLoaded = 0;
+const sheetsNeeded = charData.length + 1;
+
+function onSheetLoad() {
+  sheetsLoaded++;
+  if (sheetsLoaded >= sheetsNeeded) {
+    document.getElementById('startBtn').disabled = false;
+  }
+}
+
+function loadSheet(kind, src) {
+  const img = new Image();
+  img.src = src;
+  img.onload = onSheetLoad;
+  img.onerror = onSheetLoad;
+  sheets[kind] = img;
+}
+
+charData.forEach(d => loadSheet(d.kind, d.sheet));
+loadSheet('spawn', 'sprites/spawn_sheet.png');
+
 const characters = [];
-let spawnX = 14;
+let spawnX = 18;
 charData.forEach((d, i) => {
   const img = new Image();
   img.src = d.file;
@@ -102,31 +115,33 @@ charData.forEach((d, i) => {
     name: d.name,
     kind: d.kind,
     img: img,
+    cellW: d.cellW,
     x: spawnX,
-    y: 290 - d.h,
+    y: GROUND_Y - d.h,
     vx: 0, vy: 0,
     w: d.w, h: d.h,
     onGround: true,
     facing: 1,
-    walkT: i * 3,
-    landT: 0
+    walkT: i * 4,
+    landT: 0,
+    stepPhase: -1
   });
-  spawnX += d.w + 12;
+  spawnX += d.w + 28;
 });
 
 const platforms = [
-  { x: 0, y: 290, w: 640, h: 70 },
-  { x: 50, y: 210, w: 130, h: 14 },
-  { x: 240, y: 170, w: 110, h: 14 },
-  { x: 420, y: 230, w: 150, h: 14 },
-  { x: 180, y: 120, w: 90, h: 14 }
+  { x: 0, y: GROUND_Y, w: 800, h: 70 },
+  { x: 70, y: 240, w: 150, h: 14 },
+  { x: 310, y: 190, w: 140, h: 14 },
+  { x: 540, y: 260, w: 170, h: 14 },
+  { x: 230, y: 130, w: 120, h: 14 }
 ];
 
 let enemies = [];
 function spawnEnemies() {
   enemies = [
-    { x: 300, y: 290 - 52, vx: 1.2, facing: 1, w: 40, h: 52, walkT: 0, onGround: true, kind: 'spawn' },
-    { x: 540, y: 290 - 52, vx: -1.0, facing: -1, w: 40, h: 52, walkT: 8, onGround: true, kind: 'spawn' }
+    { x: 360, y: GROUND_Y - 78, vx: 1.2, facing: 1, w: 56, h: 78, walkT: 0, onGround: true, kind: 'spawn', cellW: 128, lungeT: 0, lungeWait: 70, stepPhase: -1 },
+    { x: 680, y: GROUND_Y - 78, vx: -1.0, facing: -1, w: 56, h: 78, walkT: 10, onGround: true, kind: 'spawn', cellW: 128, lungeT: 18, lungeWait: 40, stepPhase: -1 }
   ];
 }
 
@@ -139,6 +154,7 @@ const GRAVITY = 0.48;
 const JUMP = -9.5;
 const SPEED = 2.1;
 const dust = [];
+const WALK_CYCLE = [0, 1, 0, 2];
 
 window.addEventListener('keydown', e => {
   keys[e.key.toLowerCase()] = true;
@@ -204,8 +220,9 @@ function collideActor(a) {
   if (a.x > canvas.width - a.w) a.x = canvas.width - a.w;
 }
 
-function spawnDust(x, y) {
-  for (let i = 0; i < 6; i++) {
+function spawnDust(x, y, n) {
+  const count = n || 6;
+  for (let i = 0; i < count; i++) {
     dust.push({
       x: x + (Math.random() * 16 - 8),
       y: y - 2,
@@ -220,6 +237,18 @@ function poseOf(a, moving) {
   if (!a.onGround) return a.vy < -0.4 ? 'jump' : 'fall';
   if (moving) return 'walk';
   return 'idle';
+}
+
+function walkPhase(a) {
+  return Math.floor((a.walkT || 0) / 7) % 4;
+}
+
+function maybeFootstep(a) {
+  const phase = walkPhase(a);
+  if (a.stepPhase !== phase) {
+    a.stepPhase = phase;
+    if (phase === 1 || phase === 3) spawnDust(a.x + a.w / 2, a.y + a.h, 3);
+  }
 }
 
 function update() {
@@ -250,20 +279,34 @@ function update() {
     }
     if (c.landT > 0) c.landT--;
     const moving = controlled && Math.abs(c.vx) > 0 && c.onGround;
-    if (moving) c.walkT++;
+    if (moving) {
+      c.walkT++;
+      maybeFootstep(c);
+    }
     c.pose = poseOf(c, moving);
     c.moving = moving;
   });
 
   enemies.forEach(e => {
+    const prevFacing = e.facing;
     e.vy = (e.vy || 0) + GRAVITY;
     e.x += e.vx;
     e.y += e.vy;
-    if (e.x < 12 || e.x > canvas.width - e.w - 12) e.vx *= -1;
+    if (e.x < 16 || e.x > canvas.width - e.w - 16) e.vx *= -1;
     e.facing = e.vx > 0 ? 1 : -1;
     collideActor(e);
     e.walkT++;
+    maybeFootstep(e);
+    if (e.lungeT > 0) e.lungeT--;
+    else {
+      e.lungeWait--;
+      if (e.facing !== prevFacing || e.lungeWait <= 0) {
+        e.lungeT = 14;
+        e.lungeWait = 80 + Math.floor(Math.random() * 50);
+      }
+    }
     e.pose = e.onGround ? 'walk' : (e.vy < 0 ? 'jump' : 'fall');
+    e.moving = e.onGround;
   });
 
   for (let i = dust.length - 1; i >= 0; i--) {
@@ -276,646 +319,59 @@ function update() {
   }
 }
 
-function R(x, y, w, h, c) {
-  if (!c) return;
-  g.fillStyle = c;
-  g.fillRect(x, y, w, h);
-}
-function P(x, y, c) { R(x, y, 1, 1, c); }
-
-function blitMap(map, pal, ox, oy) {
-  for (let y = 0; y < map.length; y++) {
-    const row = map[y];
-    for (let x = 0; x < row.length; x++) {
-      const ch = row[x];
-      if (ch !== '.' && ch !== ' ' && pal[ch]) P(ox + x, oy + y, pal[ch]);
-    }
+function spriteFrame(a) {
+  if (a.kind === 'spawn') {
+    if (a.lungeT > 0) return 3;
+    return WALK_CYCLE[walkPhase(a)];
   }
+  if (!a.onGround) return 3;
+  if (a.moving) return WALK_CYCLE[walkPhase(a)];
+  return 0;
 }
 
-function idleBob(a) {
-  if (a.pose !== 'idle') return 0;
-  return (Math.floor(tick / 18) % 2);
-}
-
-function walkFrame(a) {
-  return Math.floor((a.walkT || 0) / 6) % 4;
-}
-
-function cloakSway(a) {
-  if (a.pose === 'walk') return (walkFrame(a) % 2) ? 1 : 0;
-  if (a.pose === 'jump') return -1;
-  if (a.pose === 'fall') return 1;
-  return (Math.floor(tick / 22) % 2);
-}
-
-function legOffsets(a, stride) {
-  const f = walkFrame(a);
-  if (a.pose === 'jump') return { back: { x: -1, y: -4 }, front: { x: 2, y: -5 } };
-  if (a.pose === 'fall') return { back: { x: -3, y: 0 }, front: { x: 3, y: 1 } };
-  if (a.pose === 'walk') {
-    const table = [
-      { back: { x: -stride, y: 0 }, front: { x: stride, y: -1 } },
-      { back: { x: -1, y: -2 }, front: { x: 1, y: 0 } },
-      { back: { x: stride, y: -1 }, front: { x: -stride, y: 0 } },
-      { back: { x: 1, y: 0 }, front: { x: -1, y: -2 } }
-    ];
-    return table[f];
+function spriteBob(a) {
+  if (!a.onGround) return 0;
+  if (a.moving) {
+    const phase = walkPhase(a);
+    return (phase === 1 || phase === 3) ? -3 : 0;
   }
-  return { back: { x: 0, y: 0 }, front: { x: 0, y: 0 } };
-}
-
-function armSwing(a) {
-  if (a.pose === 'jump') return -4;
-  if (a.pose === 'fall') return 3;
-  if (a.pose === 'walk') return [3, 1, -3, -1][walkFrame(a)];
-  return (Math.floor(tick / 24) % 2);
-}
-
-function drawHumanLegs(a, pal, squat) {
-  const o = legOffsets(a, 3);
-  const base = squat ? 1 : 0;
-  const bh = a.pose === 'jump' ? 4 : 6;
-  R(-5 + o.back.x, -bh + base + o.back.y, 3, bh - Math.max(0, -o.back.y), pal.pants);
-  R(-6 + o.back.x, -2 + base, 4, 2, pal.boot);
-  R(2 + o.front.x, -bh + base + o.front.y, 3, bh - Math.max(0, -o.front.y), pal.pants);
-  R(1 + o.front.x, -2 + base, 4, 2, pal.boot);
-  P(-5 + o.back.x, -2 + base, pal.bootHi || pal.boot);
-  P(4 + o.front.x, -2 + base, pal.bootHi || pal.boot);
-}
-
-const ISMARK_HEAD = [
-  '.....WW..WW.....',
-  '....WWWWWWWW....',
-  '...WWwWWWWwWW...',
-  '..WWssssssssWW..',
-  '..WWsEssEEssWW..',
-  '...WWssssssWW...',
-  '....WssssssW....',
-  '.....HHHHHH.....',
-  '......HHHH......'
-];
-const ISMARK_PAL = {
-  W: '#7a7a84', w: '#b0b0b8', s: '#c4a07a', E: '#1a1210', H: '#4a4e58'
-};
-
-function drawIsmark(a) {
-  const bob = idleBob(a);
-  const sway = cloakSway(a);
-  const swing = armSwing(a);
-  const squat = a.landT > 4 ? 1 : 0;
-  const y0 = -bob + squat;
-
-  R(-10, -22 + y0, 5, 16, '#5a1018');
-  R(-12 - sway, -20 + y0, 5, 15, '#8b1e2d');
-  R(-11 - sway, -10 + y0, 3, 8, '#c43a3a');
-  R(6, -21 + y0, 5, 15, '#5a1018');
-  R(9 + sway, -17 + y0, 4, 12, '#8b1e2d');
-  R(-8, -24 + y0, 16, 5, '#5a5a62');
-  R(-9, -23 + y0, 4, 4, '#8a8a92');
-  R(6, -23 + y0, 4, 4, '#8a8a92');
-  P(-8, -24 + y0, '#c8c8d0');
-  P(8, -24 + y0, '#3a3a42');
-
-  drawHumanLegs(a, { pants: '#1c1c22', boot: '#2a2420', bootHi: '#4a4038' }, squat);
-
-  R(-5, -21 + y0, 11, 12, '#2a2c34');
-  R(-4, -20 + y0, 9, 10, '#4a4e58');
-  for (let i = 0; i < 4; i++) {
-    P(-3, -19 + i * 2 + y0, '#7a8090');
-    P(-1, -18 + i * 2 + y0, '#6a7080');
-    P(1, -19 + i * 2 + y0, '#7a8090');
-    P(3, -18 + i * 2 + y0, '#3a3e48');
-  }
-  R(-5, -12 + y0, 11, 2, '#3a2a18');
-  R(-1, -12 + y0, 3, 2, '#c9a227');
-  R(-6, -21 + y0, 2, 3, '#c9a227');
-  P(-5, -20 + y0, '#f0d060');
-
-  R(-8, -19 + y0, 3, 7, '#3a3e48');
-  R(-8, -13 + y0 + Math.max(0, swing), 3, 3, '#c4a07a');
-  R(5, -19 + y0, 3, 7, '#3a3e48');
-  R(5, -13 + y0 - swing, 3, 3, '#c4a07a');
-  const sx = 8;
-  const sy = -16 + y0 - swing;
-  R(sx, sy, 2, 2, '#c9a227');
-  R(sx + 1, sy - 1, 1, 4, '#c9a227');
-  R(sx + 2, sy - 12, 2, 13, '#e8ecf4');
-  R(sx + 3, sy - 12, 1, 13, '#8a9098');
-  P(sx + 2, sy - 13, '#ffffff');
-
-  blitMap(ISMARK_HEAD, ISMARK_PAL, -8, -32 + y0);
-  P(-4, -32 + y0, '#c8c8d0');
-  P(3, -32 + y0, '#c8c8d0');
-  R(-3, -29 + y0, 5, 1, '#1a1210');
-}
-
-const HRDINA_HEAD = [
-  '......WWWW......',
-  '.....WWWWWWW....',
-  '....WWwWWWWWW...',
-  '...ddWWWWWWWWd..',
-  '..ddddssssdddd..',
-  '..d.dsEssEsd.d..',
-  '....dssssssd....',
-  '.....ssssss.....',
-  '......ssss......'
-];
-const HRDINA_PAL = {
-  W: '#ececf4', w: '#ffffff', d: '#3a3354', s: '#3d3558', E: '#e03030'
-};
-
-function drawHrdina(a) {
-  const bob = idleBob(a);
-  const sway = cloakSway(a);
-  const swing = armSwing(a);
-  const squat = a.landT > 4 ? 1 : 0;
-  const y0 = -bob + squat;
-
-  R(-10, -22 + y0, 5, 16, '#3a1850');
-  R(-12 - sway, -19 + y0, 5, 15, '#6a3090');
-  R(-11 - sway, -8 + y0, 3, 6, '#8a48b0');
-  R(6, -21 + y0, 5, 15, '#3a1850');
-  R(9 + sway, -16 + y0, 4, 12, '#6a3090');
-
-  drawHumanLegs(a, { pants: '#1a1a22', boot: '#2a2a32', bootHi: '#c9a227' }, squat);
-
-  R(-5, -21 + y0, 11, 12, '#2a2a36');
-  R(-4, -20 + y0, 9, 10, '#454556');
-  R(-4, -20 + y0, 9, 1, '#e0b83a');
-  R(-1, -18 + y0, 3, 6, '#e0b83a');
-  P(0, -16 + y0, '#f0d060');
-  R(-5, -13 + y0, 11, 2, '#5a2878');
-  P(0, -13 + y0, '#c060f0');
-  R(-7, -21 + y0, 3, 4, '#e0b83a');
-  R(5, -21 + y0, 3, 4, '#e0b83a');
-
-  R(-8, -19 + y0, 3, 7, '#3a3a48');
-  R(-8, -13 + y0, 3, 3, '#3d3558');
-  R(5, -19 + y0, 3, 7, '#3a3a48');
-  R(5, -13 + y0 - swing, 3, 3, '#3d3558');
-  const sx = 8;
-  const sy = -15 + y0 - swing;
-  R(sx, sy, 2, 3, '#c9a227');
-  P(sx, sy + 1, '#a050e0');
-  R(sx + 2, sy - 13, 2, 14, '#f0f4fc');
-  R(sx + 3, sy - 13, 1, 14, '#9aa0b0');
-  P(sx + 2, sy - 14, '#ffffff');
-  P(sx + 1, sy - 2, '#c9a227');
-
-  blitMap(HRDINA_HEAD, HRDINA_PAL, -8, -32 + y0);
-  P(-6, -26 + y0, '#2a2438');
-  P(6, -26 + y0, '#2a2438');
-}
-
-const JUSTINIA_HEAD = [
-  '.......BB.......',
-  '......BBBB......',
-  '.WW..HHHHHH..WW.',
-  'WWWW.HHHHHH.WWWW',
-  '.WW.HHssssHH.WW.',
-  '....HsEssEsH....',
-  '....ssssssss....',
-  '.....sBBBBs.....',
-  '......BBBB......'
-];
-const JUSTINIA_PAL = {
-  B: '#2a4a9a', H: '#efe8d8', W: '#f4eee0', s: '#e0b090', E: '#2a2018'
-};
-
-function drawJustinia(a) {
-  const bob = idleBob(a);
-  const sway = cloakSway(a);
-  const swing = armSwing(a);
-  const squat = a.landT > 4 ? 1 : 0;
-  const y0 = -bob + squat;
-
-  R(-3, -10 + y0, 7, 6, '#2a4a8a');
-  R(-2, -5 + y0, 5, 2, '#1a3060');
-
-  const o = legOffsets(a, 3);
-  R(-5 + o.back.x, -8 + squat + o.back.y, 3, 6, '#d8d0c0');
-  R(-6 + o.back.x, -2 + squat, 4, 2, '#c9a227');
-  R(2 + o.front.x, -8 + squat + o.front.y, 3, 6, '#e8e0d0');
-  R(1 + o.front.x, -2 + squat, 4, 2, '#c9a227');
-
-  R(-5, -21 + y0, 11, 12, '#b8b0a0');
-  R(-4, -20 + y0, 9, 10, '#efe8d8');
-  R(-4, -20 + y0, 9, 1, '#d4af37');
-  R(-1, -18 + y0, 3, 5, '#d4af37');
-  R(-5, -12 + y0, 11, 2, '#2a4a8a');
-  P(0, -12 + y0, '#d4af37');
-  R(-8, -21 + y0, 3, 4, '#efe8d8');
-  R(5, -21 + y0, 3, 4, '#d8d0c0');
-  P(-8, -21 + y0, '#d4af37');
-  P(7, -21 + y0, '#d4af37');
-
-  R(-13, -20 + y0 + sway, 7, 10, '#d4af37');
-  R(-12, -19 + y0 + sway, 5, 8, '#2a4a8a');
-  P(-10, -17 + y0 + sway, '#f0e8d8');
-  P(-11, -16 + y0 + sway, '#d4af37');
-  P(-9, -16 + y0 + sway, '#d4af37');
-  R(-11, -15 + y0 + sway, 3, 3, '#d4af37');
-  P(-10, -14 + y0 + sway, '#2a4a8a');
-
-  R(-8, -19 + y0, 3, 6, '#efe8d8');
-  R(5, -19 + y0, 3, 7, '#efe8d8');
-  R(5, -13 + y0 - swing, 3, 3, '#d4af37');
-  P(6, -12 + y0 - swing, '#2a4a8a');
-  const tx = 8;
-  const ty = -14 + y0 - swing;
-  R(tx, ty - 2, 2, 15, '#6a4a28');
-  R(tx, ty - 13, 2, 4, '#d4af37');
-  R(tx - 3, ty - 12, 8, 2, '#d4af37');
-  R(tx - 3, ty - 16, 2, 4, '#f0d060');
-  R(tx, ty - 17, 2, 5, '#f0d060');
-  R(tx + 3, ty - 16, 2, 4, '#f0d060');
-
-  blitMap(JUSTINIA_HEAD, JUSTINIA_PAL, -8, -33 + y0);
-  R(4, -24 + y0, 2, 8, '#8a5a30');
-  P(5, -18 + y0, '#6a4020');
-}
-
-const TOPSY_HEAD = [
-  '..................',
-  '.HHHHHHHHHHHHHHHH.',
-  'HHHHHHHHHHHHHHHHHH',
-  '...HHHHHHHHHHHH...',
-  '....HHrrrrrrHH....',
-  '...eerrEssEerre...',
-  '...e.rssssssr.e...',
-  '.....ssssssss.....',
-  '......ssssss......'
-];
-const TOPSY_PAL = {
-  H: '#3a2a20', r: '#a04028', s: '#d4a878', E: '#2a1810', e: '#d4a878'
-};
-
-function drawTopsy(a) {
-  const bob = idleBob(a);
-  const sway = cloakSway(a);
-  const swing = armSwing(a);
-  const squat = a.landT > 4 ? 1 : 0;
-  const y0 = -bob + squat;
-  const o = legOffsets(a, 2);
-
-  R(-6, -10 + y0, 3, 6 + sway, '#1a1a22');
-  R(3, -10 + y0, 3, 6 - sway, '#1a1a22');
-
-  R(-4 + o.back.x, -6 + squat + o.back.y, 3, 4, '#2a2218');
-  R(-5 + o.back.x, -2 + squat, 4, 2, '#3a2a20');
-  R(2 + o.front.x, -6 + squat + o.front.y, 3, 4, '#2a2218');
-  R(1 + o.front.x, -2 + squat, 4, 2, '#3a2a20');
-
-  R(-5, -15 + y0, 11, 9, '#1c1c24');
-  R(-4, -14 + y0, 9, 7, '#2a2a34');
-  R(-4, -14 + y0, 9, 1, '#c9a227');
-  for (let i = 0; i < 4; i++) P(-3 + i * 2, -12 + (i % 2) + y0, '#c9a227');
-  R(-5, -8 + y0, 11, 2, '#3a2a18');
-  P(0, -8 + y0, '#c9a227');
-
-  const lx = -11;
-  const ly = -12 + y0 + swing;
-  R(lx, ly, 6, 2, '#6a4a28');
-  R(lx - 1, ly - 2, 2, 5, '#8a8a90');
-  R(lx + 4, ly - 1, 2, 2, '#c0c4cc');
-  P(lx + 2, ly + 2, '#4a3020');
-  const rx = 6;
-  const ry = -12 + y0 - swing;
-  R(rx, ry, 6, 2, '#6a4a28');
-  R(rx + 5, ry - 2, 2, 5, '#8a8a90');
-  R(rx, ry - 1, 2, 2, '#c0c4cc');
-  P(rx + 3, ry + 2, '#4a3020');
-  R(-8, -14 + y0, 3, 4, '#2a2a34');
-  R(5, -14 + y0, 3, 4, '#2a2a34');
-
-  blitMap(TOPSY_HEAD, TOPSY_PAL, -9, -24 + y0);
-  R(-5, -16 + y0, 10, 1, '#c9a227');
-  P(0, -16 + y0, '#f0d060');
-  P(5, -23 + y0, '#3a2a20');
-  P(6, -24 + y0, '#3a2a20');
-}
-
-function drawCliagh(a) {
-  const bob = idleBob(a);
-  const sway = cloakSway(a);
-  const swing = armSwing(a);
-  const squat = a.landT > 4 ? 1 : 0;
-  const y0 = -bob + squat;
-  const f = walkFrame(a);
-
-  let legs;
-  if (a.pose === 'jump') {
-    legs = [
-      { x: -10, y: -5 }, { x: -4, y: -6 },
-      { x: 6, y: -6 }, { x: 12, y: -5 }
-    ];
-  } else if (a.pose === 'fall') {
-    legs = [
-      { x: -13, y: 0 }, { x: -5, y: 1 },
-      { x: 5, y: 1 }, { x: 13, y: 0 }
-    ];
-  } else if (a.pose === 'walk') {
-    const trots = [
-      [{ x: -13, y: -1 }, { x: -4, y: 0 }, { x: 5, y: 0 }, { x: 14, y: -2 }],
-      [{ x: -11, y: 0 }, { x: -6, y: -3 }, { x: 7, y: -3 }, { x: 12, y: 0 }],
-      [{ x: -12, y: 0 }, { x: -7, y: -1 }, { x: 8, y: -1 }, { x: 13, y: 0 }],
-      [{ x: -11, y: -3 }, { x: -4, y: 0 }, { x: 5, y: 0 }, { x: 12, y: -3 }]
-    ];
-    legs = trots[f];
-  } else {
-    const breath = Math.floor(tick / 20) % 2;
-    legs = [
-      { x: -12, y: 0 }, { x: -5, y: breath },
-      { x: 5, y: 0 }, { x: 12, y: breath }
-    ];
-  }
-
-  function hoof(lx, ly) {
-    const top = -8 + squat + ly;
-    R(lx, top, 3, Math.max(3, -2 + squat - top), '#6a4a28');
-    R(lx, -2 + squat, 3, 2, '#3a3028');
-    P(lx + 1, top, '#8a6840');
-  }
-  hoof(legs[0].x, legs[0].y);
-  hoof(legs[2].x, legs[2].y);
-
-  R(-13, -16 + y0, 26, 9, '#5a3a20');
-  R(-12, -15 + y0, 24, 7, '#8a6840');
-  R(-8, -14 + y0, 4, 3, '#c4a070');
-  R(2, -13 + y0, 3, 2, '#c4a070');
-  R(8, -15 + y0, 3, 3, '#5a3a20');
-  R(-11, -16 + y0, 9, 2, '#2a6a28');
-  R(4, -16 + y0, 7, 2, '#3a8a30');
-
-  hoof(legs[1].x, legs[1].y);
-  hoof(legs[3].x, legs[3].y);
-
-  R(12, -15 + y0, 3, 8 + sway, '#3a8a30');
-  R(14, -12 + y0 + sway, 3, 7, '#5aaa40');
-  P(16, -8 + y0, '#2a6a28');
-
-  R(-8, -26 + y0, 6, 12, '#1a4a18');
-  R(-11 - sway, -24 + y0, 5, 12, '#2a6a28');
-  R(2, -25 + y0, 5, 10, '#2a6a28');
-  R(5 + sway, -22 + y0, 4, 9, '#4a8a38');
-
-  R(-6, -26 + y0, 9, 11, '#c4a070');
-  R(-5, -25 + y0, 7, 4, '#3a8a30');
-  P(-3, -22 + y0, '#a05040');
-  P(-1, -21 + y0, '#a05040');
-  P(1, -20 + y0, '#8a4030');
-  R(-6, -18 + y0, 9, 3, '#2a6a28');
-  P(-2, -17 + y0, '#c9a227');
-
-  const stx = -10;
-  const sty = -14 + y0 + swing;
-  R(stx, sty - 16, 2, 22, '#5a3a20');
-  R(stx - 1, sty - 18, 4, 3, '#3a8a30');
-  R(stx, sty - 21, 2, 3, '#4aa0d0');
-  P(stx, sty - 22, '#a0e0ff');
-  R(-8, -24 + y0, 2, 6, '#c4a070');
-  R(2, -24 + y0, 2, 6, '#c4a070');
-
-  R(-5, -32 + y0, 8, 6, '#c4a070');
-  P(-3, -30 + y0, '#2a2018');
-  P(0, -30 + y0, '#2a2018');
-  R(-6, -34 + y0, 10, 4, '#3a8a30');
-  R(-8, -32 + y0, 3, 9, '#2a6a28');
-  R(3, -32 + y0, 3, 10, '#4a8a38');
-  R(-4, -35 + y0, 8, 2, '#5aaa40');
-  P(-3, -35 + y0, '#e8d060');
-  P(0, -36 + y0, '#e07090');
-  P(2, -35 + y0, '#e8d060');
-}
-
-function drawVito(a) {
-  const bob = idleBob(a);
-  const sway = cloakSway(a);
-  const swing = armSwing(a);
-  const squat = a.landT > 4 ? 1 : 0;
-  const y0 = -bob + squat;
-  const o = legOffsets(a, 2);
-
-  R(-11, -16 + y0, 4, 10, '#3a3020');
-  R(-12 - sway, -14 + y0, 4, 10, '#5a4830');
-  R(8, -15 + y0, 4, 10, '#3a3020');
-  P(-11, -6 + y0, '#2a2018');
-
-  R(-7 + o.back.x, -7 + squat + o.back.y, 5, 5, '#6a6a70');
-  R(-8 + o.back.x, -2 + squat, 6, 2, '#4a4a50');
-  R(2 + o.front.x, -7 + squat + o.front.y, 5, 5, '#7a7a80');
-  R(2 + o.front.x, -2 + squat, 6, 2, '#4a4a50');
-
-  R(-9, -18 + y0, 18, 11, '#5a5a60');
-  R(-8, -17 + y0, 16, 9, '#8a8a90');
-  R(-8, -17 + y0, 16, 1, '#c0c0c8');
-  P(-5, -15 + y0, '#8a5a30');
-  P(5, -13 + y0, '#6a4a28');
-  P(-2, -12 + y0, '#d0d0d8');
-  R(-9, -18 + y0, 4, 4, '#9a9aa0');
-  R(5, -18 + y0, 4, 4, '#7a7a80');
-  P(-9, -18 + y0, '#e0e0e8');
-  R(-9, -10 + y0, 18, 2, '#3a2a18');
-  R(-1, -10 + y0, 3, 2, '#8a8a40');
-  R(6, -12 + y0, 2, 4, '#2a8a30');
-  R(8, -11 + y0, 2, 3, '#8a2030');
-  P(-6, -9 + y0, '#c9a227');
-  P(-5, -8 + y0, '#c9a227');
-  P(3, -16 + y0, '#3a3028');
-  P(4, -15 + y0, '#3a3028');
-  P(5, -16 + y0, '#2a2018');
-
-  R(-11, -16 + y0, 3, 6, '#8a8a90');
-  R(-11, -11 + y0 + Math.max(0, swing), 3, 3, '#d4a070');
-  R(8, -16 + y0, 3, 6, '#8a8a90');
-  R(9, -11 + y0 - swing, 3, 3, '#d4a070');
-  const mx = 11;
-  const my = -12 + y0 - swing;
-  R(mx, my, 2, 8, '#5a3a20');
-  R(mx - 2, my - 5, 6, 5, '#8a8a90');
-  P(mx - 3, my - 4, '#d0d0d8');
-  P(mx + 4, my - 4, '#d0d0d8');
-  P(mx, my - 6, '#e8e8f0');
-  P(mx + 1, my - 6, '#6a6a70');
-  P(mx - 2, my - 2, '#5a5a60');
-
-  R(-5, -24 + y0, 11, 6, '#d4a070');
-  P(-2, -22 + y0, '#2a1810');
-  P(2, -22 + y0, '#2a1810');
-  R(-7, -20 + y0, 14, 6, '#c05020');
-  R(-6, -16 + y0, 12, 3, '#a03810');
-  R(-3, -14 + y0, 7, 2, '#8a3010');
-  P(-4, -18 + y0, '#e07030');
-  R(-7, -27 + y0, 14, 4, '#8a8a90');
-  R(-6, -28 + y0, 12, 2, '#c0c0c8');
-  R(-1, -29 + y0, 3, 2, '#6a6a70');
-  P(-5, -26 + y0, '#8a5a30');
-  P(6, -25 + y0, '#5a5a60');
-}
-
-function drawIreena(a) {
-  const bob = idleBob(a);
-  const sway = cloakSway(a);
-  const swing = armSwing(a);
-  const squat = a.landT > 4 ? 1 : 0;
-  const y0 = -bob + squat;
-
-  R(-9, -20 + y0, 4, 16, '#1a3a18');
-  R(-11 - sway, -18 + y0, 5, 16, '#2a4a22');
-  R(-10 - sway, -8 + y0, 3, 8, '#3a6a30');
-  R(5, -19 + y0, 4, 15, '#1a3a18');
-  R(8 + sway, -16 + y0, 4, 13, '#3a6a30');
-
-  drawHumanLegs(a, { pants: '#2a2a38', boot: '#5a3a28', bootHi: '#7a5438' }, squat);
-
-  R(-4, -20 + y0, 9, 11, '#4a3028');
-  R(-3, -19 + y0, 7, 9, '#6a4030');
-  R(-4, -13 + y0, 9, 2, '#3a2a18');
-  R(-1, -13 + y0, 3, 2, '#c9a227');
-  R(-5, -20 + y0, 2, 3, '#5a5a48');
-  R(3, -20 + y0, 2, 3, '#5a5a48');
-  P(0, -18 + y0, '#c9a227');
-
-  R(-7, -18 + y0, 2, 6, '#6a4030');
-  R(-7, -13 + y0 + Math.max(0, swing), 2, 3, '#e8c0a0');
-  R(4, -18 + y0, 2, 6, '#6a4030');
-  R(4, -13 + y0 - swing, 2, 3, '#e8c0a0');
-
-  R(-4, -27 + y0, 8, 7, '#e8c0a0');
-  P(-2, -24 + y0, '#2a1810');
-  P(1, -24 + y0, '#2a1810');
-  P(0, -22 + y0, '#c09080');
-  R(-5, -30 + y0, 10, 5, '#c03028');
-  R(-7, -28 + y0, 3, 9, '#a02820');
-  R(4, -28 + y0, 3, 10, '#e05040');
-  R(-4, -31 + y0, 8, 2, '#e05040');
-  P(-6, -29 + y0, '#c03028');
-  P(5, -26 + y0 + sway, '#e05040');
-  P(-3, -31 + y0, '#f06050');
-  R(-6, -21 + y0, 12, 2, '#2a4a22');
-  P(0, -21 + y0, '#c9a227');
-}
-
-function drawSpawn(a) {
-  const sway = cloakSway(a);
-  const f = walkFrame(a);
-  const y0 = 0;
-  const prowl = a.pose === 'walk' ? 1 : 0;
-
-  R(-10, -18 + y0, 5, 14, '#1a1020');
-  R(-12 - sway, -16 + y0, 5, 13, '#3a2048');
-  R(-11, -6 + y0, 3, 5, '#2a1830');
-  R(6, -17 + y0, 5, 13, '#1a1020');
-  R(9 + sway, -14 + y0, 4, 12, '#3a2048');
-  P(-9, -4 + y0, '#2a1830');
-  P(8, -5 + y0, '#3a2048');
-
-  const o = a.pose === 'walk'
-    ? [
-        { b: { x: -3, y: 0 }, f: { x: 3, y: -1 } },
-        { b: { x: 0, y: -2 }, f: { x: 1, y: 0 } },
-        { b: { x: 3, y: -1 }, f: { x: -3, y: 0 } },
-        { b: { x: 1, y: 0 }, f: { x: 0, y: -2 } }
-      ][f]
-    : { b: { x: 0, y: 0 }, f: { x: 0, y: 0 } };
-  R(-6 + o.b.x, -8 + o.b.y, 3, 6, '#8a8a98');
-  R(-7 + o.b.x, -2, 4, 2, '#2a2030');
-  R(2 + o.f.x, -8 + o.f.y, 3, 6, '#9a9aa8');
-  R(2 + o.f.x, -2, 4, 2, '#2a2030');
-
-  R(-5, -20 + y0 - prowl, 12, 12, '#2a1830');
-  R(-4, -19 + y0 - prowl, 10, 10, '#3a2048');
-  R(-3, -18 + y0 - prowl, 8, 3, '#c8c8d0');
-  P(-2, -14 + y0, '#9a9aa8');
-  P(2, -13 + y0, '#8a8a98');
-
-  const claw = a.pose === 'walk' ? [3, 1, -2, 1][f] : (Math.floor(tick / 16) % 2);
-  R(-9, -18 + y0, 3, 3, '#c8c8d0');
-  R(-13, -16 + y0 + claw, 5, 2, '#b0b0b8');
-  P(-14, -17 + y0 + claw, '#e8e0d8');
-  P(-14, -16 + y0 + claw, '#f4f0e8');
-  P(-13, -15 + y0 + claw, '#e8e0d8');
-  P(-14, -15 + y0 + claw, '#e8e0d8');
-  R(6, -18 + y0, 3, 3, '#c8c8d0');
-  R(9, -17 + y0 - claw, 5, 2, '#d0d0d8');
-  P(14, -18 + y0 - claw, '#e8e0d8');
-  P(14, -17 + y0 - claw, '#ffffff');
-  P(13, -16 + y0 - claw, '#e8e0d8');
-  P(14, -16 + y0 - claw, '#e8e0d8');
-
-  R(-4, -27 + y0 - prowl, 10, 8, '#c8c8d0');
-  R(-3, -28 + y0 - prowl, 8, 2, '#e8e8f0');
-  R(-6, -25 + y0 - prowl, 2, 3, '#b0b0b8');
-  R(5, -25 + y0 - prowl, 2, 3, '#b0b0b8');
-  P(-2, -24 + y0 - prowl, '#ff2020');
-  P(2, -24 + y0 - prowl, '#ff2020');
-  P(-2, -25 + y0 - prowl, '#ff8080');
-  P(2, -25 + y0 - prowl, '#ff8080');
-  R(-2, -21 + y0 - prowl, 6, 2, '#2a1020');
-  P(-1, -21 + y0 - prowl, '#f4f0e8');
-  P(1, -21 + y0 - prowl, '#f4f0e8');
-  P(2, -21 + y0 - prowl, '#f4f0e8');
-  P(-3, -22 + y0 - prowl, '#9a9aa8');
-  R(-1, -29 + y0 - prowl, 4, 2, '#e8e8f0');
-}
-
-const drawers = {
-  ismark: drawIsmark,
-  hrdina: drawHrdina,
-  justinia: drawJustinia,
-  topsy: drawTopsy,
-  cliagh: drawCliagh,
-  vito: drawVito,
-  ireena: drawIreena,
-  spawn: drawSpawn
-};
-
-function stampSprite(a) {
-  sprCtx.setTransform(1, 0, 0, 1, 0, 0);
-  sprCtx.clearRect(0, 0, SPR_W, SPR_H);
-  sprCtx.save();
-  sprCtx.translate(SPR_W / 2, FOOT_Y);
-  sprCtx.scale(a.facing || 1, 1);
-  g = sprCtx;
-  (drawers[a.kind] || drawSpawn)(a);
-  sprCtx.restore();
-
-  silCtx.setTransform(1, 0, 0, 1, 0, 0);
-  silCtx.clearRect(0, 0, SPR_W, SPR_H);
-  silCtx.drawImage(sprCanvas, 0, 0);
-  silCtx.globalCompositeOperation = 'source-in';
-  silCtx.fillStyle = '#07070c';
-  silCtx.fillRect(0, 0, SPR_W, SPR_H);
-  silCtx.globalCompositeOperation = 'source-over';
+  return (Math.floor(tick / 22) % 2) ? -1 : 0;
 }
 
 function drawActor(a, isActive, isEnemy) {
-  stampSprite(a);
+  const sheet = sheets[a.kind];
+  if (!sheet || !sheet.complete || !sheet.naturalWidth) return;
+
+  const frame = spriteFrame(a);
+  const cellW = a.cellW || 128;
+  const dw = Math.round(cellW * SCALE);
+  const dh = DISPLAY_H;
+  const foot = FOOT_ROW * SCALE;
+  const bob = spriteBob(a);
+  const squash = a.landT > 4 ? 1 : 0;
   const cx = Math.round(a.x + a.w / 2);
   const feet = Math.round(a.y + a.h);
+
   ctx.save();
-  if (!isEnemy && !isActive) ctx.globalAlpha = 0.45;
+  if (!isEnemy && !isActive) ctx.globalAlpha = 0.7;
 
   ctx.fillStyle = isActive ? 'rgba(0,0,0,0.45)' : 'rgba(0,0,0,0.28)';
   ctx.beginPath();
-  ctx.ellipse(cx, feet - 1, Math.max(10, a.w * 0.32), 3, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, feet - 1, Math.max(12, a.w * 0.42), 3, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  const dx = cx - Math.round((SPR_W * PX) / 2);
-  const dy = feet - FOOT_Y * PX;
-  const blit = (img, ox, oy) => {
-    ctx.drawImage(img, dx + ox, dy + oy, SPR_W * PX, SPR_H * PX);
-  };
-  blit(silCanvas, -PX, 0);
-  blit(silCanvas, PX, 0);
-  blit(silCanvas, 0, -PX);
-  blit(silCanvas, 0, PX);
-  blit(sprCanvas, 0, 0);
+  ctx.translate(cx, feet);
+  ctx.scale((a.facing || 1) * (squash ? 1.06 : 1), squash ? 0.92 : 1);
+  ctx.drawImage(
+    sheet,
+    frame * cellW, 0, cellW, CELL_H,
+    Math.round(-dw / 2),
+    Math.round(-foot + bob + (squash ? 2 : 0)),
+    dw, dh
+  );
   ctx.restore();
 
   if (isActive) {
-    ctx.fillStyle = '#ffe9a0';
     ctx.font = '10px monospace';
     const label = a.name;
     const tw = ctx.measureText(label).width;
@@ -961,8 +417,8 @@ function draw() {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   ctx.fillStyle = 'rgba(30,30,50,0.35)';
-  for (let i = 0; i < 7; i++) {
-    ctx.fillRect(i * 100 - 10, 60 + Math.sin(i * 1.3) * 15, 36, 140);
+  for (let i = 0; i < 8; i++) {
+    ctx.fillRect(i * 110 - 10, 70 + Math.sin(i * 1.3) * 15, 40, 150);
   }
 
   ctx.fillStyle = '#2a2a3a';
@@ -993,7 +449,7 @@ function loop() {
   requestAnimationFrame(loop);
 }
 
-document.getElementById('startBtn').disabled = false;
+document.getElementById('startBtn').disabled = true;
 </script>
 </body>
 </html>
