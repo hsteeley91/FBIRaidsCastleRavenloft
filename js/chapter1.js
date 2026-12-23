@@ -1,4 +1,4 @@
-/* Chapter 1: Death House — isometric Svalich Woods, Barovia outskirts, and Death House 1F */
+/* Chapter 1: Death House — isometric Svalich Woods, Barovia outskirts, and Death House 1F/2F */
 (function (global) {
   let MAP_W = 26;
   let MAP_H = 26;
@@ -64,7 +64,20 @@
     inspectedDumbwaiter: false,
     inspectedDiningRoom: false,
     inspectedKitchen: false,
-    inspectedPantry: false
+    inspectedPantry: false,
+    inspectedUpperHall: false,
+    inspectedDurstFamilyPortrait: false,
+    inspectedUpperArmor: false,
+    inspectedServantsRoom: false,
+    inspectedServantsDumbwaiter: false,
+    inspectedLibrary: false,
+    librarySecretDiscovered: false,
+    inspectedSecretRoom: false,
+    lootedSecretChest: false,
+    inspectedConservatory: false,
+    inspectedHarpsichord: false,
+    inspectedBalcony: false,
+    inspectedThirdFloorStair: false
   };
 
   const PATH = [
@@ -113,6 +126,26 @@
   const Z3_EXIT_Y = 21.35;
   const Z2_HOUSE_RETURN_X = 5.35;
   const Z2_HOUSE_RETURN_Y = 5.25;
+  const Z4_SPAWN_X = 12.15;
+  const Z4_SPAWN_Y = 12.35;
+  const Z4_SERVANT_SPAWN_X = 12.15;
+  const Z4_SERVANT_SPAWN_Y = 7.15;
+  const Z3_GRAND_RETURN_X = 12.35;
+  const Z3_GRAND_RETURN_Y = 13.85;
+  const Z3_SERVANT_RETURN_X = 4.55;
+  const Z3_SERVANT_RETURN_Y = 10.15;
+  const Z3_GRAND_STAIR_X = 13.55;
+  const Z3_GRAND_STAIR_Y = 13.15;
+  const Z3_SERVANT_STAIR_X = 3.35;
+  const Z3_SERVANT_STAIR_Y = 9.15;
+  const Z4_GRAND_STAIR_X = 13.35;
+  const Z4_GRAND_STAIR_Y = 11.25;
+  const Z4_SERVANT_STAIR_X = 10.45;
+  const Z4_SERVANT_STAIR_Y = 6.55;
+  const Z4_THIRD_STAIR_X = 14.35;
+  const Z4_THIRD_STAIR_Y = 6.45;
+  const Z4_SECRET_DOOR_X = 8.55;
+  const Z4_SECRET_DOOR_Y = 3.45;
 
   const TALK_LINES = [
     { speaker: 'Rose Durst', text: 'Please... there is a monster in our basement. Mother and Father locked us out.' },
@@ -202,7 +235,15 @@
     ORIGIN_X = MAP_H * (TILE_W / 2);
   }
 
+  function isHouseZone() {
+    return currentZoneId === 'death_house_1f' || currentZoneId === 'death_house_2f' || zone === 3 || zone === 4;
+  }
+
   function buildMap() {
+    if (zone === 4 || currentZoneId === 'death_house_2f') {
+      buildDeathHouse2F();
+      return;
+    }
     if (zone === 3) {
       buildDeathHouse1F();
       return;
@@ -321,8 +362,17 @@
 
   function baseEnemyHp(kind) {
     if (kind === 'crawler' || kind === 'rat') return 3;
-    if (kind === 'stalker' || kind === 'hound') return 5;
+    if (kind === 'armor') return 8;
+    if (kind === 'stalker' || kind === 'hound' || kind === 'servant') return 5;
     return 4;
+  }
+
+  function enemyXp(kind) {
+    if (kind === 'crawler' || kind === 'rat') return 20;
+    if (kind === 'armor') return 50;
+    if (kind === 'stalker' || kind === 'hound') return 40;
+    if (kind === 'servant') return 35;
+    return 30;
   }
 
   function makeEnemy(kind, wx, wy, homeR) {
@@ -338,7 +388,7 @@
       flashT: 0, hurtT: 0, knockX: 0, knockY: 0,
       aggro: false, attackCool: 40, windupT: 0, strikeT: 0,
       dead: false, dissolveT: 0, showHpT: 0, rootT: 0,
-      xp: kind === 'crawler' || kind === 'rat' ? 20 : (kind === 'stalker' || kind === 'hound' ? 40 : 30),
+      xp: enemyXp(kind),
       id: kind + wx + ',' + wy
     };
   }
@@ -360,11 +410,13 @@
     if (!coopHost()) return;
     const extra = extraEnemyCount(coopPartyCount());
     if (extra <= 0 || !enemies.length) return;
-    const templates = zone === 3
-      ? [{ kind: 'rat', from: 1 }, { kind: 'crawler', from: 0 }]
-      : (zone === 2
-        ? [{ kind: 'hound', from: 0 }, { kind: 'hound', from: 0 }]
-        : [{ kind: 'wolf', from: 0 }, { kind: 'stalker', from: 1 }]);
+    const templates = zone === 4
+      ? [{ kind: 'shadow', from: 1 }, { kind: 'servant', from: 2 }]
+      : (zone === 3
+        ? [{ kind: 'rat', from: 1 }, { kind: 'crawler', from: 0 }]
+        : (zone === 2
+          ? [{ kind: 'hound', from: 0 }, { kind: 'hound', from: 0 }]
+          : [{ kind: 'wolf', from: 0 }, { kind: 'stalker', from: 1 }]));
     for (let i = 0; i < extra; i++) {
       const spec = templates[i] || templates[0];
       const src = enemies[Math.min(spec.from, enemies.length - 1)];
@@ -375,7 +427,15 @@
   }
 
   function spawnEncounters() {
-    if (zone === 3) {
+    if (zone === 4) {
+      enemies = [
+        makeEnemy('armor', 6.35, 11.15, 1.15),
+        makeEnemy('armor', 10.45, 10.85, 0.95),
+        makeEnemy('shadow', 5.25, 4.55, 0.85),
+        makeEnemy('servant', 13.15, 7.15, 0.78),
+        makeEnemy('shadow', 8.45, 15.55, 0.92)
+      ];
+    } else if (zone === 3) {
       enemies = [
         makeEnemy('crawler', 14.15, 3.15, 0.72),
         makeEnemy('rat', 15.25, 3.85, 0.64)
@@ -428,7 +488,7 @@
 
   function blocked(wx, wy, radius) {
     if (wx < 0.85 || wy < 0.85 || wx > MAP_W - 0.85 || wy > MAP_H - 0.85) return true;
-    if (zone === 3) {
+    if (isHouseZone()) {
       const reach = Math.max(0.12, radius * 0.92);
       const samples = [
         [0, 0], [reach, 0], [-reach, 0], [0, reach], [0, -reach],
@@ -952,7 +1012,7 @@
         e.attackCool = 70;
         return;
       }
-      const spd = (e.aggro ? 0.048 : 0.026) * (e.rootT > 0 ? 0 : 1);
+      const spd = (e.aggro ? 0.048 : 0.026) * (e.kind === 'armor' ? 0.72 : 1) * (e.rootT > 0 ? 0 : 1);
       if (d > 0.18 && spd > 0) {
         trySlide(e, (dx / d) * spd, (dy / d) * spd, 0.26);
         e.walkT++;
@@ -1503,6 +1563,7 @@
     gatesReached = !!storyFlags.openedIronGate;
     signRead = !!storyFlags.inspectedWoodsSign;
     if (currentZoneId === 'death_house_1f') syncServantStairGeometry();
+    if (currentZoneId === 'death_house_2f') syncLibrarySecretGeometry();
     lastSavedHp = player ? player.hp : null;
     lastSavedXp = player ? player.xp : null;
     lastSavedLevel = player ? player.level : null;
@@ -1510,6 +1571,7 @@
   }
 
   function zoneIdFromNum(zoneNum) {
+    if (zoneNum === 4) return 'death_house_2f';
     if (zoneNum === 3) return 'death_house_1f';
     if (zoneNum === 2) return 'outskirts';
     return 'woods';
@@ -1531,6 +1593,9 @@
     } else if (toZone === 3) {
       title = 'Death House';
       sub = 'First Floor';
+    } else if (toZone === 4) {
+      title = 'Death House';
+      sub = 'Second Floor';
     }
     transition = {
       t: 0,
@@ -1557,6 +1622,7 @@
   function zoneLabelFor(zoneNum) {
     const def = zoneDefByNum(zoneNum);
     if (def) return def.label;
+    if (zoneNum === 4) return 'Death House · 2F';
     if (zoneNum === 3) return 'Death House · 1F';
     return zoneNum === 2 ? 'Barovia Outskirts' : 'Svalich Woods';
   }
@@ -1564,6 +1630,7 @@
   function defaultSpawnFor(zoneNum) {
     const def = zoneDefByNum(zoneNum);
     if (def && def.spawn) return def.spawn;
+    if (zoneNum === 4) return { wx: Z4_SPAWN_X, wy: Z4_SPAWN_Y, facingX: -1, facingY: 0 };
     if (zoneNum === 3) return { wx: Z3_SPAWN_X, wy: Z3_SPAWN_Y, facingX: 0, facingY: -1 };
     if (zoneNum === 2) return { wx: Z2_SPAWN_X, wy: Z2_SPAWN_Y, facingX: -1, facingY: -1 };
     return { wx: SPAWN_X, wy: SPAWN_Y, facingX: -1, facingY: 1 };
@@ -1571,7 +1638,7 @@
 
   function syncZoneId() {
     const def = zoneDefByNum(zone);
-    currentZoneId = def ? def.id : (zone === 3 ? 'death_house_1f' : (zone === 2 ? 'outskirts' : 'woods'));
+    currentZoneId = def ? def.id : (zone === 4 ? 'death_house_2f' : (zone === 3 ? 'death_house_1f' : (zone === 2 ? 'outskirts' : 'woods')));
   }
 
   function placeAtSpawn(spawn, carry) {
@@ -1604,6 +1671,10 @@
     resetZoneRuntime(true);
     if (spawnOverride) {
       placeAtSpawn(spawnOverride, carry);
+    } else if (nextZone === 4) {
+      placeAtSpawn({ wx: Z4_SPAWN_X, wy: Z4_SPAWN_Y, facingX: -1, facingY: 0 }, carry);
+    } else if (nextZone === 3 && fromZone === 4) {
+      placeAtSpawn({ wx: Z3_GRAND_RETURN_X, wy: Z3_GRAND_RETURN_Y, facingX: -1, facingY: 1 }, carry);
     } else if (nextZone === 3) {
       placeAtSpawn({ wx: Z3_SPAWN_X, wy: Z3_SPAWN_Y, facingX: 0, facingY: -1 }, carry);
     } else if (nextZone === 2 && fromZone === 3) {
@@ -1622,12 +1693,13 @@
     seedAtmosphere();
     unlockZone(currentZoneId);
     if (nextZone === 2) setFlag('openedIronGate', true);
-    if (nextZone === 3) {
+    if (nextZone === 3 || nextZone === 4) {
       setFlag('openedIronGate', true);
       setFlag('inspectedDeathHouseDoor', true);
       setFlag('enteredDeathHouse', true);
       doorsOpen = true;
     }
+    if (nextZone === 4) unlockZone('death_house_1f');
     requestAutosave('zone');
     if (coopHost() && !applyingCoopZone) {
       global.Coop.send({ type: 'zone_change', zone: currentZoneId });
@@ -1660,12 +1732,13 @@
       return true;
     }
     loadZone(def.id, player ? carryState() : null, true);
-    if (def.id === 'outskirts' || def.id === 'death_house_1f') setFlag('openedIronGate', true);
-    if (def.id === 'death_house_1f') {
+    if (def.id === 'outskirts' || def.id === 'death_house_1f' || def.id === 'death_house_2f') setFlag('openedIronGate', true);
+    if (def.id === 'death_house_1f' || def.id === 'death_house_2f') {
       setFlag('inspectedDeathHouseDoor', true);
       setFlag('enteredDeathHouse', true);
       doorsOpen = true;
     }
+    if (def.id === 'death_house_2f') unlockZone('death_house_1f');
     requestAutosave('zone');
     syncHtmlHud();
     if (coopHost() && !applyingCoopZone) {
@@ -1735,6 +1808,8 @@
       updateOutskirtsInspect();
     } else if (zone === 3 && currentZoneId === 'death_house_1f') {
       updateDeathHouseInspect();
+    } else if (zone === 4 && currentZoneId === 'death_house_2f') {
+      updateDeathHouse2FInspect();
     }
 
     interactQueued = false;
@@ -1840,10 +1915,10 @@
       if (player.downT <= 0) {
         player.downed = false;
         player.hp = player.maxHp;
-        player.wx = zone === 3 ? Z3_SPAWN_X : (zone === 2 ? Z2_SPAWN_X : SPAWN_X);
-        player.wy = zone === 3 ? Z3_SPAWN_Y : (zone === 2 ? Z2_SPAWN_Y : SPAWN_Y);
-        player.facingX = zone === 3 ? 0 : -1;
-        player.facingY = zone === 3 ? -1 : (zone === 2 ? -1 : 1);
+        player.wx = zone === 4 ? Z4_SPAWN_X : (zone === 3 ? Z3_SPAWN_X : (zone === 2 ? Z2_SPAWN_X : SPAWN_X));
+        player.wy = zone === 4 ? Z4_SPAWN_Y : (zone === 3 ? Z3_SPAWN_Y : (zone === 2 ? Z2_SPAWN_Y : SPAWN_Y));
+        player.facingX = zone === 4 ? -1 : (zone === 3 ? 0 : -1);
+        player.facingY = zone === 4 ? 0 : (zone === 3 ? -1 : (zone === 2 ? -1 : 1));
         player.facing = -1;
         player.invulnT = 40;
         requestAutosave('hp');
@@ -1982,7 +2057,7 @@
   function tileColor(c, r) {
     const t = tiles[r][c];
     const n = hash(c, r);
-    if (zone === 3) {
+    if (isHouseZone()) {
       if (t === 1) return n > 0.5 ? '#7a5230' : '#6a4628';
       if (t === 2) return n > 0.55 ? '#8a2c38' : '#742430';
       if (t === 3) return n > 0.5 ? '#6a665c' : '#5a564e';
@@ -2010,7 +2085,7 @@
         if (x < -TILE_W || x > canvas.width + TILE_W || y < -TILE_H || y > canvas.height + 80) continue;
         const outside = c < 0 || r < 0 || c >= MAP_W || r >= MAP_H;
         if (outside) {
-          drawDiamond(c, r, zone === 3
+          drawDiamond(c, r, isHouseZone()
             ? (hash(c, r) > 0.5 ? '#100c0e' : '#0c0a0c')
             : (zone === 2
               ? (hash(c, r) > 0.5 ? '#1a1c18' : '#141612')
@@ -2018,16 +2093,16 @@
           continue;
         }
         drawDiamond(c, r, tileColor(c, r), 'rgba(0,0,0,0.18)');
-        if (zone === 3 && tiles[r][c] === 1) {
+        if (isHouseZone() && tiles[r][c] === 1) {
           ctx.strokeStyle = 'rgba(40, 22, 12, 0.38)';
           ctx.beginPath();
           ctx.moveTo(x - 12, y + 16);
           ctx.lineTo(x + 12, y + 16);
           ctx.stroke();
-        } else if (zone === 3 && tiles[r][c] === 2) {
+        } else if (isHouseZone() && tiles[r][c] === 2) {
           ctx.fillStyle = 'rgba(180, 70, 70, 0.16)';
           ctx.fillRect(Math.round(x - 6), Math.round(y + 14), 10, 3);
-        } else if (zone === 3 && tiles[r][c] === 3) {
+        } else if (isHouseZone() && tiles[r][c] === 3) {
           ctx.strokeStyle = 'rgba(20, 18, 16, 0.4)';
           ctx.strokeRect(Math.round(x - 7), Math.round(y + 13), 9, 5);
         } else if (tiles[r][c] === 1) {
@@ -2250,7 +2325,34 @@
     ctx.beginPath();
     ctx.ellipse(0, 0, e.kind === 'crawler' || e.kind === 'rat' ? 8 : 14, 4, 0, 0, Math.PI * 2);
     ctx.fill();
-    if (e.kind === 'crawler' || e.kind === 'rat') {
+    if (e.kind === 'armor') {
+      ctx.fillStyle = '#6a7078';
+      ctx.fillRect(-8, -28, 16, 18);
+      ctx.fillRect(-10, -12, 8, 12);
+      ctx.fillRect(2, -12, 8, 12);
+      ctx.fillStyle = '#8a9098';
+      ctx.fillRect(-7, -34, 14, 8);
+      ctx.fillStyle = '#c9a227';
+      ctx.fillRect(-3, -31, 6, 2);
+      ctx.fillStyle = '#2a1010';
+      ctx.fillRect(-4, -32, 3, 2);
+      ctx.fillRect(2, -32, 3, 2);
+      ctx.fillStyle = '#4a5058';
+      ctx.fillRect(-12, -24, 4, 10);
+      ctx.fillRect(8, -24, 4, 10);
+    } else if (e.kind === 'shadow' || e.kind === 'servant') {
+      ctx.globalAlpha = e.kind === 'shadow' ? 0.72 : 0.82;
+      ctx.fillStyle = e.kind === 'shadow' ? '#1a1428' : '#3a3048';
+      ctx.fillRect(-7, -22, 14, 16);
+      ctx.fillRect(-5, -28, 10, 8);
+      ctx.fillStyle = e.kind === 'shadow' ? '#c8b0ff' : '#e8d8a0';
+      ctx.fillRect(-3, -25, 2, 2);
+      ctx.fillRect(2, -25, 2, 2);
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = '#8a70c0';
+      ctx.fillRect(-10, -24, 20, 18);
+      ctx.globalAlpha = 1;
+    } else if (e.kind === 'crawler' || e.kind === 'rat') {
       ctx.fillStyle = e.kind === 'crawler' ? '#2a2434' : '#3a3028';
       ctx.fillRect(-7, -8, 12, 6);
       ctx.fillRect(4, -10, 6, 5);
@@ -2483,7 +2585,7 @@
   }
 
   function drawLighting() {
-    ctx.fillStyle = zone === 3 ? 'rgba(8, 4, 8, 0.22)' : 'rgba(4, 6, 12, 0.22)';
+    ctx.fillStyle = isHouseZone() ? 'rgba(8, 4, 8, 0.22)' : 'rgba(4, 6, 12, 0.22)';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.globalCompositeOperation = 'lighter';
     lanterns.forEach(l => {
@@ -2612,7 +2714,7 @@
 
   function zoneLabel() {
     if (zone === 1) return 'Ch. 1 · Svalich Woods';
-    if (zone === 3) return 'Ch. 1 · ' + deathHouseRoomLabel();
+    if (zone === 3 || zone === 4) return 'Ch. 1 · ' + deathHouseRoomLabel();
     if (player.wx + player.wy < 18.5) return 'Ch. 1 · Death House Approach';
     return 'Ch. 1 · Barovia Outskirts';
   }
@@ -2625,12 +2727,12 @@
     if (!running || !player) return;
     ctx.imageSmoothingEnabled = false;
     ctx.filter = 'none';
-    ctx.fillStyle = zone === 3 ? '#0c080a' : (zone === 2 ? '#0c0c12' : '#101610');
+    ctx.fillStyle = isHouseZone() ? '#0c080a' : (zone === 2 ? '#0c0c12' : '#101610');
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = zone === 3 ? '#161014' : (zone === 2 ? '#14141c' : '#101810');
+    ctx.fillStyle = isHouseZone() ? '#161014' : (zone === 2 ? '#14141c' : '#101810');
     for (let i = 0; i < 18; i++) {
       const tx = ((i * 97) - (camX * 0.15) % 97);
-      ctx.fillRect(tx, 18 + (i % 5) * 10, zone === 3 ? 12 : (zone === 2 ? 16 : 10), 70 + (i % 4) * 12);
+      ctx.fillRect(tx, 18 + (i % 5) * 10, isHouseZone() ? 12 : (zone === 2 ? 16 : 10), 70 + (i % 4) * 12);
     }
 
     drawTiles();
@@ -3171,7 +3273,7 @@
       vy: (Math.random() - 0.5) * 0.3,
       life: 40 + Math.random() * 80
     })) : [];
-    if (zone === 3) {
+    if (isHouseZone()) {
       fog = [
         { x: 80, y: 120, rx: 90, ry: 22, vx: 0.08, color: 'rgba(90,50,30,0.10)' },
         { x: 360, y: 220, rx: 110, ry: 24, vx: 0.06, color: 'rgba(70,40,28,0.09)' },
@@ -3228,11 +3330,12 @@
     loadZone(zoneId, carry, !!(opts && opts.zone && opts.zone !== 'woods') || !!(save && save.zone && save.zone !== 'woods'));
     if (save) applySaveState(save);
     else if (player) loadProgressionFor(player.kind);
-    if (currentZoneId === 'death_house_1f') {
+    if (currentZoneId === 'death_house_1f' || currentZoneId === 'death_house_2f') {
       doorsOpen = true;
       setFlag('inspectedDeathHouseDoor', true);
       setFlag('enteredDeathHouse', true);
-      syncServantStairGeometry();
+      if (currentZoneId === 'death_house_1f') syncServantStairGeometry();
+      if (currentZoneId === 'death_house_2f') syncLibrarySecretGeometry();
     }
     running = true;
     const hud = document.getElementById('ch1Hud');
@@ -3491,7 +3594,8 @@
 
 
   function deathHouseRoomLabel() {
-    if (!player) return 'Death House · 1F';
+    if (!player) return currentZoneId === 'death_house_2f' ? 'Death House · 2F' : 'Death House · 1F';
+    if (currentZoneId === 'death_house_2f' || zone === 4) return deathHouse2FRoomLabel();
     const c = Math.floor(player.wx);
     const r = Math.floor(player.wy);
     if (r >= 20 && c <= 6) return 'Death House · 1A Portico';
@@ -3716,9 +3820,9 @@
       { id: 'portrait', wx: 3.15, wy: 12.45, near: 1.25, flag: 'inspectedDurstPortrait', text: 'Durst family portrait: Gustav and Elisabeth stand behind Rose and Thorn, the children smiling as if the house were still kind.' },
       { id: 'hearth', wx: 2.7, wy: 12.55, near: 1.2, text: 'A red-marble fireplace crackles with warm, restless firelight.' },
       { id: 'panel', wx: 8.55, wy: 11.55, near: 1.2, flag: 'inspectedHallPaneling', text: 'Oak paneling carved with roses. Look closer: tiny skulls and serpentine vines hide among the blooms.' },
-      { id: 'grand', wx: 13.55, wy: 13.15, near: 1.35, flag: 'inspectedGrandStair', text: 'Stairs up to 2nd Floor. The grand red-marble spiral climbs into colder air. The landing waits for a later visit.' },
+      { id: 'grand', wx: Z3_GRAND_STAIR_X, wy: Z3_GRAND_STAIR_Y, near: 1.35, flag: 'inspectedGrandStair', text: 'Stairs up to 2nd Floor. Inspect [E] or step onto the grand red-marble spiral to climb to the Upper Hall.' },
       servantStairOpen()
-        ? { id: 'servant', wx: 3.35, wy: 9.15, near: 1.2, flag: 'inspectedServantStair', text: 'A narrow servant spiral staircase twists between the Main Hall and the dining wing.' }
+        ? { id: 'servant', wx: Z3_SERVANT_STAIR_X, wy: Z3_SERVANT_STAIR_Y, near: 1.2, flag: 'inspectedServantStair', text: 'A narrow servant spiral staircase climbs toward the Second Floor. Inspect [E] or step onto the stair.' }
         : { id: 'servant-secret', wx: 3.35, wy: 10.55, near: 1.25, text: 'Oak paneling carved with roses. A faint draft slips from a hairline seam.' },
       { id: 'cloak', wx: 7.15, wy: 8.7, near: 1.15, flag: 'inspectedCloakCloset', text: 'Cloak closet: black traveling cloaks and a lonely top hat on a high shelf.' },
       ...(servantStairOpen() ? [] : [
@@ -3761,6 +3865,18 @@
         }
       } else if (best.id === 'servant-secret') {
         discoverServantStair();
+      } else if (best.id === 'grand') {
+        if (transitionGrace <= 0) {
+          beginTransition(4, {
+            spawn: { wx: Z4_SPAWN_X, wy: Z4_SPAWN_Y, facingX: -1, facingY: 0 }
+          });
+        }
+      } else if (best.id === 'servant') {
+        if (transitionGrace <= 0) {
+          beginTransition(4, {
+            spawn: { wx: Z4_SERVANT_SPAWN_X, wy: Z4_SERVANT_SPAWN_Y, facingX: 1, facingY: 0 }
+          });
+        }
       } else if (best.id === 'exit') {
         if (transitionGrace <= 0 && deathHouseAtExitDoor()) {
           beginTransition(2, {
@@ -3778,6 +3894,289 @@
       beginTransition(2, {
         spawn: { wx: Z2_HOUSE_RETURN_X, wy: Z2_HOUSE_RETURN_Y, facingX: 1, facingY: 1 }
       });
+    }
+
+    const grandDist = Math.hypot(player.wx - Z3_GRAND_STAIR_X, player.wy - Z3_GRAND_STAIR_Y);
+    if (transitionGrace <= 0 && grandDist < 1.22) {
+      beginTransition(4, {
+        spawn: { wx: Z4_SPAWN_X, wy: Z4_SPAWN_Y, facingX: -1, facingY: 0 }
+      });
+    }
+    if (servantStairOpen()) {
+      const servantDist = Math.hypot(player.wx - Z3_SERVANT_STAIR_X, player.wy - Z3_SERVANT_STAIR_Y);
+      if (transitionGrace <= 0 && servantDist < 1.08) {
+        beginTransition(4, {
+          spawn: { wx: Z4_SERVANT_SPAWN_X, wy: Z4_SERVANT_SPAWN_Y, facingX: 1, facingY: 0 }
+        });
+      }
+    }
+  }
+
+  function deathHouse2FRoomLabel() {
+    if (!player) return 'Death House · 2F';
+    const c = Math.floor(player.wx);
+    const r = Math.floor(player.wy);
+    if (r >= 18) return 'Death House · 11 Balcony';
+    if (r >= 14) return 'Death House · 10 Conservatory';
+    if (r >= 9) return 'Death House · 6 Upper Hall';
+    if (c >= 10 && r <= 4) {
+      return librarySecretOpen() ? 'Death House · 9 Secret Room' : 'Death House · 7 Servants\' Room';
+    }
+    if (c >= 10) return 'Death House · 7 Servants\' Room';
+    return 'Death House · 8 Library';
+  }
+
+  function librarySecretOpen() {
+    return !!storyFlags.librarySecretDiscovered;
+  }
+
+  function isSecretRoomTile(c, r) {
+    return (c >= 10 && c <= 15 && r >= 2 && r <= 4) || (c === 9 && r === 3);
+  }
+
+  function syncLibrarySecretGeometry() {
+    if ((zone !== 4 && currentZoneId !== 'death_house_2f') || !tiles.length) return;
+    const open = librarySecretOpen();
+    paintTiles(10, 2, 15, 4, open ? 1 : 4);
+    paintTiles(9, 3, 9, 3, open ? 1 : 4);
+    props = props.filter(p => {
+      if (p.kind === 'dh_ironchest' || p.kind === 'dh_occultshelf' || p.kind === 'dh_secretloot') return open;
+      if (p.kind === 'iwall' && isSecretRoomTile(Math.floor(p.wx), Math.floor(p.wy))) return !open;
+      return true;
+    });
+    if (open) {
+      if (!props.some(p => p.kind === 'dh_ironchest')) {
+        addDeathHouseProp({ kind: 'dh_ironchest', wx: 12.55, wy: 2.55, r: 0.28, solid: true, sort: 12.55 + 2.55 });
+        addDeathHouseProp({ kind: 'dh_occultshelf', wx: 14.45, wy: 2.45, r: 0.26, solid: true, sort: 14.45 + 2.45 });
+        addDeathHouseProp({ kind: 'dh_occultshelf', wx: 10.55, wy: 2.45, r: 0.26, solid: true, sort: 10.55 + 2.45 });
+      }
+    } else {
+      for (let r = 2; r <= 4; r++) {
+        for (let c = 9; c <= 15; c++) {
+          if (c === 9 && r !== 3) continue;
+          if (props.some(p => p.kind === 'iwall' && Math.floor(p.wx) === c && Math.floor(p.wy) === r)) continue;
+          addDeathHouseProp({
+            kind: 'iwall',
+            wx: c + 0.5,
+            wy: r + 0.5,
+            solid: false,
+            sort: c + r + 0.15,
+            rose: (c + r) % 3 === 0
+          });
+        }
+      }
+    }
+    rebuildDeathHouseObstacles();
+  }
+
+  function discoverLibrarySecret() {
+    setFlag('librarySecretDiscovered', true);
+    setFlag('inspectedLibrary', true);
+    syncLibrarySecretGeometry();
+    banner = {
+      text: 'A seam behind the red-draped shelves yields—a hidden door swings into a cramped secret room!',
+      life: 180
+    };
+  }
+
+  function lootSecretChest() {
+    setFlag('inspectedSecretRoom', true);
+    if (storyFlags.lootedSecretChest) {
+      banner = { text: 'The iron chest stands open. Strahd\'s letter, the deeds, and the Durst will are already in your pack.', life: 140 };
+      return;
+    }
+    setFlag('lootedSecretChest', true);
+    addItem('Strahd\'s Letter');
+    addItem('Death House Deed');
+    addItem('Old Bonegrinder Deed');
+    addItem('Durst Family Will');
+    addItem('Healer\'s Kit');
+    grantXp(40);
+    banner = {
+      text: 'The iron chest yields Strahd\'s scathing letter to Gustav Durst, the deeds to Death House and the Old Bonegrinder, the Durst will, a healer\'s kit, and 40 XP.',
+      life: 220
+    };
+  }
+
+  function buildDeathHouse2F() {
+    setMapSize(18, 22);
+    tiles = [];
+    pathSet = {};
+    obstacles = [];
+    props = [];
+    lanterns = [];
+    npcs = [];
+
+    for (let r = 0; r < MAP_H; r++) {
+      tiles[r] = [];
+      for (let c = 0; c < MAP_W; c++) tiles[r][c] = 0;
+    }
+
+    paintTiles(1, 1, 16, 20, 4);
+
+    paintTiles(2, 2, 8, 7, 1);
+    paintTiles(3, 3, 7, 6, 2);
+    paintTiles(10, 5, 15, 8, 1);
+    paintTiles(2, 9, 15, 13, 1);
+    paintTiles(4, 10, 12, 12, 2);
+    paintTiles(2, 14, 15, 17, 1);
+    paintTiles(4, 15, 13, 16, 2);
+    paintTiles(3, 18, 14, 20, 3);
+
+    paintTiles(4, 8, 6, 8, 1);
+    paintTiles(11, 8, 13, 9, 1);
+    paintTiles(6, 13, 10, 14, 1);
+    paintTiles(6, 17, 10, 18, 3);
+
+    function addProp(p) {
+      props.push(p);
+      if (p.solid) obstacles.push({ wx: p.wx, wy: p.wy, r: p.r || 0.34 });
+    }
+
+    for (let r = 0; r < MAP_H; r++) {
+      for (let c = 0; c < MAP_W; c++) {
+        if (tiles[r][c] !== 4) continue;
+        addProp({
+          kind: 'iwall',
+          wx: c + 0.5,
+          wy: r + 0.5,
+          solid: false,
+          sort: c + r + 0.15,
+          rose: (c + r) % 3 === 0
+        });
+      }
+    }
+
+    addProp({ kind: 'dh_familyportrait', wx: 3.15, wy: 9.35, r: 0.12, solid: false, sort: 3.15 + 9.25 });
+    addProp({ kind: 'dh_armor', wx: 3.25, wy: 11.15, r: 0.22, solid: true, sort: 3.25 + 11.15 });
+    addProp({ kind: 'dh_armor', wx: 3.25, wy: 12.55, r: 0.22, solid: true, sort: 3.25 + 12.55 });
+    addProp({ kind: 'dh_armor', wx: 8.55, wy: 9.45, r: 0.22, solid: true, sort: 8.55 + 9.45 });
+    addProp({ kind: 'dh_armor', wx: 11.15, wy: 9.45, r: 0.22, solid: true, sort: 11.15 + 9.45 });
+    addProp({ kind: 'dh_oillamp', wx: 5.15, wy: 9.55, r: 0.1, solid: false, sort: 5.15 + 9.55, flicker: 5 });
+    addProp({ kind: 'dh_oillamp', wx: 9.85, wy: 12.55, r: 0.1, solid: false, sort: 9.85 + 12.55, flicker: 14 });
+    addProp({ kind: 'dh_grandstair', wx: 13.45, wy: 11.15, r: 0.78, solid: true, sort: 13.45 + 11.15, label: '1F' });
+
+    addProp({ kind: 'dh_bookshelf', wx: 2.45, wy: 3.15, r: 0.28, solid: true, sort: 2.45 + 3.15 });
+    addProp({ kind: 'dh_bookshelf', wx: 2.45, wy: 5.55, r: 0.28, solid: true, sort: 2.45 + 5.55 });
+    addProp({ kind: 'dh_bookshelf', wx: 7.55, wy: 2.45, r: 0.28, solid: true, sort: 7.55 + 2.45 });
+    addProp({ kind: 'dh_desk', wx: 5.15, wy: 4.55, r: 0.38, solid: true, sort: 5.15 + 4.55 });
+    addProp({ kind: 'dh_chair', wx: 5.15, wy: 5.35, r: 0.16, solid: true, sort: 5.15 + 5.35 });
+    addProp({ kind: 'dh_drapes', wx: 2.45, wy: 4.35, r: 0.12, solid: false, sort: 2.45 + 4.35 });
+    addProp({ kind: 'dh_secretdoor', wx: 8.45, wy: 3.45, r: 0.12, solid: false, sort: 8.45 + 3.45 });
+
+    addProp({ kind: 'dh_bed', wx: 13.55, wy: 5.55, r: 0.34, solid: true, sort: 13.55 + 5.55 });
+    addProp({ kind: 'dh_bed', wx: 13.55, wy: 7.45, r: 0.34, solid: true, sort: 13.55 + 7.45 });
+    addProp({ kind: 'dh_dumbwaiter', wx: 11.25, wy: 7.55, r: 0.22, solid: true, sort: 11.25 + 7.55 });
+    addProp({ kind: 'dh_servantstair', wx: 10.45, wy: 6.45, r: 0.42, solid: true, sort: 10.45 + 6.45, label: '1F' });
+    addProp({ kind: 'dh_thirdstair', wx: 14.45, wy: 6.45, r: 0.48, solid: true, sort: 14.45 + 6.45, label: '3F' });
+
+    addProp({ kind: 'dh_harpsichord', wx: 4.55, wy: 16.15, r: 0.42, solid: true, sort: 4.55 + 16.15 });
+    addProp({ kind: 'dh_stainedglass', wx: 2.45, wy: 15.15, r: 0.12, solid: false, sort: 2.45 + 15.15 });
+    addProp({ kind: 'dh_stainedglass', wx: 15.45, wy: 15.55, r: 0.12, solid: false, sort: 15.45 + 15.55 });
+    addProp({ kind: 'dh_stainedglass', wx: 8.55, wy: 17.45, r: 0.12, solid: false, sort: 8.55 + 17.45 });
+
+    addProp({ kind: 'dh_balconyrail', wx: 4.15, wy: 20.15, r: 0.16, solid: true, sort: 4.15 + 20.15 });
+    addProp({ kind: 'dh_balconyrail', wx: 8.55, wy: 20.25, r: 0.16, solid: true, sort: 8.55 + 20.25 });
+    addProp({ kind: 'dh_balconyrail', wx: 12.85, wy: 20.15, r: 0.16, solid: true, sort: 12.85 + 20.15 });
+
+    const lights = [
+      { wx: 5.15, wy: 9.55, flicker: 5 },
+      { wx: 9.85, wy: 12.55, flicker: 14 },
+      { wx: 13.2, wy: 11.2, flicker: 21 },
+      { wx: 5.15, wy: 4.55, flicker: 8 },
+      { wx: 12.4, wy: 6.6, flicker: 12 },
+      { wx: 8.4, wy: 15.6, flicker: 17 },
+      { wx: 8.5, wy: 19.2, flicker: 3 }
+    ];
+    lights.forEach(l => {
+      const lamp = { kind: 'lantern', wx: l.wx, wy: l.wy, r: 0.04, solid: false, flicker: l.flicker, sort: l.wx + l.wy };
+      lanterns.push(lamp);
+    });
+    syncLibrarySecretGeometry();
+  }
+
+  function descendServantStairFrom2F() {
+    if (!servantStairOpen()) discoverServantStair();
+    beginTransition(3, {
+      spawn: { wx: Z3_SERVANT_RETURN_X, wy: Z3_SERVANT_RETURN_Y, facingX: 1, facingY: 1 }
+    });
+  }
+
+  function updateDeathHouse2FInspect() {
+    if (zone !== 4 || currentZoneId !== 'death_house_2f') return;
+    const secretOpen = librarySecretOpen();
+    const spots = [
+      { id: 'hall', wx: 7.55, wy: 11.15, near: 1.35, flag: 'inspectedUpperHall', text: 'The Upper Hall landing: grand marble stair, ornate oil lamps, and black plate armor standing watch.' },
+      { id: 'portrait', wx: 3.25, wy: 9.55, near: 1.25, flag: 'inspectedDurstFamilyPortrait', text: 'Durst family portrait: Gustav and Elisabeth, Elisabeth holding baby Walter, with Rose and Thorn posed before the dark hall.' },
+      { id: 'armor', wx: 3.35, wy: 11.25, near: 1.15, flag: 'inspectedUpperArmor', text: 'Black suits of plate armor line the hall. One visor seems to follow you.' },
+      { id: 'grand', wx: Z4_GRAND_STAIR_X, wy: Z4_GRAND_STAIR_Y, near: 1.35, text: 'Grand marble staircase down to the First Floor Main Hall. Inspect [E] or step onto the landing.' },
+      { id: 'servants', wx: 13.15, wy: 6.55, near: 1.3, flag: 'inspectedServantsRoom', text: 'Modest servants\' quarters: narrow beds, a cold hearth-stone, and the hush of old labor.' },
+      { id: 'dumb2', wx: 11.25, wy: 7.55, near: 1.15, flag: 'inspectedServantsDumbwaiter', text: 'The dumbwaiter shaft continues through the house, rope vanishing into the dark above and below.' },
+      { id: 'servant', wx: Z4_SERVANT_STAIR_X, wy: Z4_SERVANT_STAIR_Y, near: 1.2, text: 'Servant spiral staircase down to the First Floor. Inspect [E] or step onto the stair.' },
+      { id: 'third', wx: Z4_THIRD_STAIR_X, wy: Z4_THIRD_STAIR_Y, near: 1.25, flag: 'inspectedThirdFloorStair', text: 'A narrow stairwell climbs toward the Third Floor. That landing is coming next — the way is barred for now.' },
+      { id: 'library', wx: 5.15, wy: 4.55, near: 1.35, flag: 'inspectedLibrary', text: 'Red-draped mahogany library: crowded shelves, a writing desk, and the smell of old vellum.' },
+      secretOpen
+        ? { id: 'secretdoor', wx: Z4_SECRET_DOOR_X, wy: Z4_SECRET_DOOR_Y, near: 1.2, text: 'The hidden library door stands open into the Secret Room.' }
+        : { id: 'secret-find', wx: Z4_SECRET_DOOR_X, wy: Z4_SECRET_DOOR_Y, near: 1.25, text: 'A red-draped bookshelf sits flush with the wall. A hairline seam runs behind the molding. Inspect [E].' },
+      ...(secretOpen ? [
+        { id: 'chest', wx: 12.55, wy: 2.65, near: 1.25, text: storyFlags.lootedSecretChest
+          ? 'The iron chest is empty. The Durst papers are already in your pack.'
+          : 'Heavy iron chest. Inspect [E] to lift the lid.' },
+        { id: 'occult', wx: 14.35, wy: 2.65, near: 1.2, flag: 'inspectedSecretRoom', text: 'Occult shelves: ritual knives, a cracked crystal, and notes in Gustav Durst\'s cramped hand.' }
+      ] : []),
+      { id: 'conservatory', wx: 8.45, wy: 15.55, near: 1.35, flag: 'inspectedConservatory', text: 'The conservatory is cold. Stained-glass doors hold back the fog, and a harpsichord waits in the gloom.' },
+      { id: 'harp', wx: 4.65, wy: 16.15, near: 1.25, flag: 'inspectedHarpsichord', text: 'The harpsichord keys dip by themselves. A few ghostly notes hang in the air, then die.' },
+      { id: 'balcony', wx: 8.55, wy: 19.25, near: 1.35, flag: 'inspectedBalcony', text: 'Stone balcony overlooking the foggy Barovian street. Lanterns below smear into the mist.' }
+    ];
+
+    let best = null;
+    let bestDist = 99;
+    spots.forEach(spot => {
+      const dist = Math.hypot(player.wx - spot.wx, player.wy - spot.wy);
+      if (dist < spot.near && dist < bestDist) {
+        best = spot;
+        bestDist = dist;
+      }
+    });
+
+    if (best) inspect = best.text;
+
+    if (best && interactQueued) {
+      if (best.flag) setFlag(best.flag, true);
+      if (best.id === 'secret-find') {
+        discoverLibrarySecret();
+      } else if (best.id === 'chest') {
+        lootSecretChest();
+      } else if (best.id === 'grand') {
+        if (transitionGrace <= 0) {
+          beginTransition(3, {
+            spawn: { wx: Z3_GRAND_RETURN_X, wy: Z3_GRAND_RETURN_Y, facingX: -1, facingY: 1 }
+          });
+        }
+      } else if (best.id === 'servant') {
+        if (transitionGrace <= 0) descendServantStairFrom2F();
+      } else if (best.id === 'third') {
+        banner = { text: best.text, life: 150 };
+      } else if (best.id === 'secretdoor' && secretOpen) {
+        banner = { text: best.text, life: 120 };
+      } else {
+        banner = { text: best.text, life: 130 };
+      }
+    }
+
+    const grandDist = Math.hypot(player.wx - Z4_GRAND_STAIR_X, player.wy - Z4_GRAND_STAIR_Y);
+    if (transitionGrace <= 0 && grandDist < 1.22) {
+      beginTransition(3, {
+        spawn: { wx: Z3_GRAND_RETURN_X, wy: Z3_GRAND_RETURN_Y, facingX: -1, facingY: 1 }
+      });
+    }
+    const servantDist = Math.hypot(player.wx - Z4_SERVANT_STAIR_X, player.wy - Z4_SERVANT_STAIR_Y);
+    if (transitionGrace <= 0 && servantDist < 1.08) {
+      descendServantStairFrom2F();
+    }
+    const thirdDist = Math.hypot(player.wx - Z4_THIRD_STAIR_X, player.wy - Z4_THIRD_STAIR_Y);
+    if (thirdDist < 1.05 && !interactQueued) {
+      inspect = inspect || 'A narrow stairwell climbs toward the Third Floor. That landing is coming next — the way is barred for now.';
     }
   }
 
@@ -3925,9 +4324,9 @@
       ctx.fillRect(x - 2, y - 16, 3, 3);
       return;
     }
-    if (p.kind === 'dh_grandstair' || p.kind === 'dh_servantstair') {
-      const steps = p.kind === 'dh_grandstair' ? 11 : 6;
-      const rad = p.kind === 'dh_grandstair' ? 34 : 14;
+    if (p.kind === 'dh_grandstair' || p.kind === 'dh_servantstair' || p.kind === 'dh_thirdstair') {
+      const steps = p.kind === 'dh_grandstair' ? 11 : (p.kind === 'dh_thirdstair' ? 8 : 6);
+      const rad = p.kind === 'dh_grandstair' ? 34 : (p.kind === 'dh_thirdstair' ? 18 : 14);
       ctx.fillStyle = 'rgba(0,0,0,0.28)';
       ctx.beginPath();
       ctx.ellipse(x, y, rad + 4, 8, 0, 0, Math.PI * 2);
@@ -3936,12 +4335,13 @@
         const ang = -0.4 + i * 0.28;
         const sx = x + Math.cos(ang) * rad;
         const sy = y - 6 - i * 4 + Math.sin(ang) * 6;
-        ctx.fillStyle = p.kind === 'dh_grandstair' ? (i % 2 ? '#8a3038' : '#6a242c') : '#4a3428';
+        ctx.fillStyle = p.kind === 'dh_grandstair' ? (i % 2 ? '#8a3038' : '#6a242c') : (p.kind === 'dh_thirdstair' ? (i % 2 ? '#5a4030' : '#3a281c') : '#4a3428');
         ctx.fillRect(Math.round(sx - 10), Math.round(sy - 5), 20, 6);
       }
       ctx.fillStyle = '#c9a227';
       ctx.font = '8px monospace';
-      ctx.fillText(p.kind === 'dh_grandstair' ? '2F' : 'UP', x - 6, y - 8 - steps * 4);
+      const stairLabel = p.label || (p.kind === 'dh_grandstair' ? '2F' : (p.kind === 'dh_thirdstair' ? '3F' : 'UP'));
+      ctx.fillText(stairLabel, x - 6, y - 8 - steps * 4);
       return;
     }
     if (p.kind === 'dh_wolf') {
@@ -4087,6 +4487,170 @@
       ctx.fillStyle = '#c8b080';
       ctx.fillRect(x - 8, y - 14, 6, 5);
       ctx.fillRect(x + 2, y - 13, 6, 5);
+      return;
+    }
+    if (p.kind === 'dh_familyportrait') {
+      ctx.fillStyle = '#3a2418';
+      ctx.fillRect(x - 30, y - 82, 60, 36);
+      ctx.strokeStyle = '#c9a227';
+      ctx.strokeRect(x - 30, y - 82, 60, 36);
+      ctx.fillStyle = '#c8b090';
+      ctx.fillRect(x - 24, y - 70, 8, 10);
+      ctx.fillRect(x - 12, y - 70, 8, 10);
+      ctx.fillStyle = '#f0d8c8';
+      ctx.fillRect(x - 8, y - 64, 5, 5);
+      ctx.fillStyle = '#e8d0c0';
+      ctx.fillRect(x + 4, y - 66, 6, 8);
+      ctx.fillRect(x + 14, y - 66, 6, 8);
+      ctx.fillStyle = '#2a3040';
+      ctx.fillRect(x - 24, y - 60, 8, 12);
+      ctx.fillRect(x - 12, y - 60, 8, 12);
+      ctx.fillStyle = '#7a3850';
+      ctx.fillRect(x + 4, y - 58, 6, 10);
+      ctx.fillStyle = '#3e4254';
+      ctx.fillRect(x + 14, y - 58, 6, 10);
+      return;
+    }
+    if (p.kind === 'dh_armor') {
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, 10, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#2a2e34';
+      ctx.fillRect(x - 8, y - 34, 16, 22);
+      ctx.fillRect(x - 10, y - 16, 8, 16);
+      ctx.fillRect(x + 2, y - 16, 8, 16);
+      ctx.fillStyle = '#4a5058';
+      ctx.fillRect(x - 7, y - 42, 14, 10);
+      ctx.fillStyle = '#c9a227';
+      ctx.fillRect(x - 3, y - 38, 6, 2);
+      ctx.fillStyle = '#1a1010';
+      ctx.fillRect(x - 4, y - 39, 3, 2);
+      ctx.fillRect(x + 2, y - 39, 3, 2);
+      return;
+    }
+    if (p.kind === 'dh_oillamp') {
+      const flick = 0.65 + 0.35 * Math.sin((tick + (p.flicker || 0)) / 5);
+      ctx.fillStyle = '#3a3020';
+      ctx.fillRect(x - 3, y - 28, 6, 18);
+      ctx.fillStyle = flick > 0.8 ? '#ffe08a' : '#e0a040';
+      ctx.fillRect(x - 5, y - 34, 10, 8);
+      ctx.fillStyle = '#fff0b0';
+      ctx.fillRect(x - 2, y - 32, 4, 4);
+      return;
+    }
+    if (p.kind === 'dh_bookshelf') {
+      ctx.fillStyle = '#4a2c1c';
+      ctx.fillRect(x - 14, y - 36, 28, 36);
+      ctx.fillStyle = '#6a2030';
+      ctx.fillRect(x - 14, y - 38, 28, 4);
+      ctx.fillStyle = '#c8b080';
+      ctx.fillRect(x - 11, y - 32, 5, 10);
+      ctx.fillStyle = '#8a3040';
+      ctx.fillRect(x - 4, y - 31, 5, 9);
+      ctx.fillStyle = '#3a4a68';
+      ctx.fillRect(x + 3, y - 32, 5, 10);
+      ctx.fillStyle = '#d8c8a0';
+      ctx.fillRect(x - 10, y - 18, 6, 8);
+      ctx.fillStyle = '#7a5030';
+      ctx.fillRect(x - 2, y - 17, 5, 7);
+      ctx.fillStyle = '#5a6840';
+      ctx.fillRect(x + 5, y - 18, 5, 8);
+      return;
+    }
+    if (p.kind === 'dh_desk') {
+      ctx.fillStyle = '#5a2c1c';
+      ctx.fillRect(x - 16, y - 12, 32, 10);
+      ctx.fillStyle = '#3a1c12';
+      ctx.fillRect(x - 14, y - 2, 4, 8);
+      ctx.fillRect(x + 10, y - 2, 4, 8);
+      ctx.fillStyle = '#e8dcc0';
+      ctx.fillRect(x - 6, y - 10, 10, 6);
+      return;
+    }
+    if (p.kind === 'dh_secretdoor') {
+      if (librarySecretOpen()) {
+        ctx.fillStyle = '#1a1010';
+        ctx.fillRect(x - 8, y - 32, 16, 32);
+        ctx.strokeStyle = '#c9a227';
+        ctx.strokeRect(x - 8, y - 32, 16, 32);
+      } else {
+        ctx.fillStyle = '#4a2c1c';
+        ctx.fillRect(x - 12, y - 34, 24, 34);
+        ctx.fillStyle = '#6a2030';
+        ctx.fillRect(x - 12, y - 36, 24, 4);
+        ctx.fillStyle = '#c8b080';
+        ctx.fillRect(x - 8, y - 28, 5, 9);
+        ctx.fillStyle = '#8a3040';
+        ctx.fillRect(x - 1, y - 27, 5, 8);
+        ctx.fillStyle = '#3a4a68';
+        ctx.fillRect(x + 6, y - 28, 4, 9);
+      }
+      return;
+    }
+    if (p.kind === 'dh_ironchest') {
+      ctx.fillStyle = storyFlags.lootedSecretChest ? '#3a3a40' : '#2a2a30';
+      ctx.fillRect(x - 12, y - 16, 24, 16);
+      ctx.fillStyle = '#4a4a52';
+      ctx.fillRect(x - 12, y - 20, 24, 6);
+      ctx.fillStyle = '#c9a227';
+      ctx.fillRect(x - 2, y - 12, 4, 4);
+      return;
+    }
+    if (p.kind === 'dh_occultshelf') {
+      ctx.fillStyle = '#2a2030';
+      ctx.fillRect(x - 12, y - 30, 24, 30);
+      ctx.fillStyle = '#8a70c0';
+      ctx.fillRect(x - 8, y - 26, 6, 8);
+      ctx.fillStyle = '#c8b080';
+      ctx.fillRect(x + 1, y - 24, 7, 6);
+      ctx.fillStyle = '#6a2030';
+      ctx.fillRect(x - 7, y - 14, 14, 4);
+      return;
+    }
+    if (p.kind === 'dh_bed') {
+      ctx.fillStyle = '#3a2418';
+      ctx.fillRect(x - 14, y - 10, 28, 12);
+      ctx.fillStyle = '#6a3040';
+      ctx.fillRect(x - 12, y - 8, 24, 8);
+      ctx.fillStyle = '#d8d0c8';
+      ctx.fillRect(x - 12, y - 12, 8, 5);
+      return;
+    }
+    if (p.kind === 'dh_harpsichord') {
+      ctx.fillStyle = '#3a2014';
+      ctx.fillRect(x - 18, y - 14, 36, 12);
+      ctx.fillStyle = '#5a3020';
+      ctx.fillRect(x - 16, y - 22, 20, 10);
+      ctx.fillStyle = '#e8e0d0';
+      for (let i = 0; i < 7; i++) ctx.fillRect(x - 14 + i * 3, y - 12, 2, 6);
+      ctx.fillStyle = '#2a1810';
+      ctx.fillRect(x - 14, y - 2, 3, 8);
+      ctx.fillRect(x + 10, y - 2, 3, 8);
+      return;
+    }
+    if (p.kind === 'dh_stainedglass') {
+      ctx.fillStyle = '#1a2030';
+      ctx.fillRect(x - 10, y - 40, 20, 36);
+      ctx.fillStyle = '#3a6a88';
+      ctx.fillRect(x - 8, y - 36, 7, 12);
+      ctx.fillStyle = '#8a3040';
+      ctx.fillRect(x + 1, y - 36, 7, 12);
+      ctx.fillStyle = '#c9a227';
+      ctx.fillRect(x - 8, y - 22, 7, 12);
+      ctx.fillStyle = '#4a6840';
+      ctx.fillRect(x + 1, y - 22, 7, 12);
+      return;
+    }
+    if (p.kind === 'dh_balconyrail') {
+      ctx.fillStyle = '#6a665c';
+      ctx.fillRect(x - 16, y - 18, 32, 4);
+      ctx.fillStyle = '#4a463e';
+      ctx.fillRect(x - 14, y - 14, 3, 14);
+      ctx.fillRect(x - 2, y - 14, 3, 14);
+      ctx.fillRect(x + 10, y - 14, 3, 14);
+      ctx.fillStyle = 'rgba(170,180,200,0.28)';
+      ctx.fillRect(x - 18, y - 8, 36, 10);
     }
   }
 

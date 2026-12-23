@@ -1,6 +1,7 @@
 # Patch Notes
 
 ## December 23, 2026
+- **Death House Second Floor:** The grand marble staircase and the hidden servant spiral now climb into Map B.1's second floor. Explore the Upper Hall, Servants' Room, Library, Conservatory, and Balcony, find the concealed library door into the Secret Room, and face Animated Armor with the rest of the haunted household. The Third Floor stair notes that the next landing is still ahead.
 - **Co-op / Arena room sync:** Switching into Chapter 1 or Castle Courtyard now leaves an Arena room, and entering Blood Moon Arena leaves a Chapter 1 Co-op party. Joining a room whose mode does not match the current screen opens the matching lobby or Chapter 1. Guests who join a Chapter 1 party warp into the host's current zone so both hunters appear on screen immediately.
 - **Easier hosting on PC and phones:** The co-op server picks up a Cloudflare Quick Tunnel URL automatically, Copy Invite Link prefers that public `wss://` address when the host is on localhost, and live Co-op / Arena panels show a scannable QR code. Pasting a full invite link into Room Code fills the server URL and room, the last working `wss://` address is remembered, and phones that try `localhost` get a clear hint to use the host invite or tunnel URL.
 - **Attack & skill tooltips:** Hover or focus Attack (`J`), Level 2 (`K`), and Level 3 (`L`) to read a gothic tooltip with the active hunter's live attack, ATK, cooldown, and ability effect. Locked `K` / `L` buttons still explain what unlocks next in Chapter 1, the Blood Moon Arena, and the Castle Courtyard.
