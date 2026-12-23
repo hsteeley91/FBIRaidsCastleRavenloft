@@ -16,7 +16,20 @@
     inspectedWoodsSign: false,
     inspectedOutskirtsSign: false,
     inspectedWell: false,
-    inspectedBoardedDoor: false
+    inspectedBoardedDoor: false,
+    enteredDeathHouse: false,
+    inspectedDurstArms: false,
+    inspectedDurstPortrait: false,
+    inspectedHallPaneling: false,
+    inspectedGrandStair: false,
+    inspectedServantStair: false,
+    inspectedCloakCloset: false,
+    inspectedHuntingCabinet: false,
+    lootedHuntingCabinet: false,
+    inspectedDumbwaiter: false,
+    inspectedDiningRoom: false,
+    inspectedKitchen: false,
+    inspectedPantry: false
   };
 
   let saveModalOpen = false;
@@ -244,6 +257,9 @@
       if (zn) return zn.id;
     }
     const key = String(raw || '').toLowerCase();
+    if (key === 'death_house_1f' || key === '3' || key === '1f' || key === 'deathhouse1f' || key === 'death_house') {
+      return 'death_house_1f';
+    }
     if (key === 'outskirts' || key === '2' || key === 'barovia') return 'outskirts';
     return 'woods';
   }
@@ -254,6 +270,7 @@
       const zn = global.RavenloftZones.zone(String(chapter || 1), zone);
       if (zn) return zn.label;
     }
+    if (zone === 'death_house_1f') return 'Death House · 1F';
     return zone === 'outskirts' ? 'Barovia Outskirts' : 'Svalich Woods';
   }
 
