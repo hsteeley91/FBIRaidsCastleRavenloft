@@ -1142,7 +1142,10 @@
   }
 
   function joinArena() {
-    const code = (($('arenaRoomInput') && $('arenaRoomInput').value) || '').trim().toUpperCase();
+    const raw = (($('arenaRoomInput') && $('arenaRoomInput').value) || '').trim();
+    if (global.Coop && Coop.applyInviteText) Coop.applyInviteText(raw, 'arenaRoomInput', 'arenaServer');
+    const parsed = global.Coop && Coop.parseInviteText ? Coop.parseInviteText(raw) : null;
+    const code = String((parsed && parsed.room) || raw).trim().toUpperCase();
     if (!code) return;
     const nameEl = $('arenaName');
     const serverEl = $('arenaServer');
@@ -1205,6 +1208,8 @@
 
   async function copyInvite() {
     if (!global.Coop || !Coop.roomCode) return;
+    if (Coop.refreshPublicUrl) await Coop.refreshPublicUrl();
+    if (Coop.refreshInviteUi) Coop.refreshInviteUi();
     const link = Coop.arenaInviteLink();
     try { await navigator.clipboard.writeText(link); }
     catch (err) {
@@ -1216,7 +1221,10 @@
       tmp.remove();
     }
     const status = $('arenaStatus');
-    if (status) status.textContent = 'Arena invite link copied.';
+    const localHint = /localhost|127\.0\.0\.1/i.test(link)
+      ? ' localhost links only work on the same PC. Paste the trycloudflare.com URL for phones and friends.'
+      : '';
+    if (status) status.textContent = 'Arena invite link copied.' + localHint;
   }
 
   function setLevel(lv) {
@@ -1358,6 +1366,7 @@
     document.body.classList.toggle('arenaSpectator', isSpectator());
     const joinFight = $('arenaJoinFighterBtn');
     if (joinFight) joinFight.hidden = !isSpectator() || localPhase === 'fighting' || localPhase === 'countdown';
+    if (global.Coop && Coop.refreshInviteUi) Coop.refreshInviteUi();
   }
 
   function escapeHtml(text) {

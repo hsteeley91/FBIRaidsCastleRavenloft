@@ -289,6 +289,7 @@
   }
 
   function enterSandbox() {
+    if (window.Coop && Coop.leaveIfMismatched) Coop.leaveIfMismatched('coop');
     Chapter1.stop();
     if (window.Arena) Arena.stop();
     els.canvas.width = 800;
@@ -320,6 +321,7 @@
   }
 
   function enterArena(opts) {
+    if (window.Coop && Coop.leaveIfMismatched) Coop.leaveIfMismatched('arena');
     if (window.Sandbox) Sandbox.pause();
     Chapter1.stop();
     setMode('arena');
@@ -333,6 +335,7 @@
   }
 
   function enterChapter1(zoneId, opts) {
+    if (window.Coop && Coop.leaveIfMismatched) Coop.leaveIfMismatched('coop');
     if (window.Sandbox) Sandbox.pause();
     if (window.Arena) Arena.stop();
     const save = chapter1SaveToResume(opts);
