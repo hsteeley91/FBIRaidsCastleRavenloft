@@ -24,15 +24,43 @@
     user-select: none;
     -webkit-user-select: none;
   }
+  #stage {
+    position: relative;
+    width: min(800px, calc(100vw - 16px));
+  }
   canvas {
     border: 4px solid #333;
     background: #1a1a2e;
     image-rendering: pixelated;
     image-rendering: crisp-edges;
-    width: min(800px, calc(100vw - 16px));
+    width: 100%;
     height: auto;
+    display: block;
     touch-action: none;
   }
+  #aggroBtn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 4;
+    margin: 0;
+    min-width: 92px;
+    min-height: 30px;
+    padding: 4px 8px;
+    font-size: 11px;
+    letter-spacing: 0.4px;
+    border-color: #555;
+    background: rgba(18, 18, 26, 0.88);
+    color: #c8c8d0;
+  }
+  #aggroBtn[hidden] { display: none; }
+  #aggroBtn.on {
+    border-color: #ff3a3a;
+    background: #4a1014;
+    color: #ffd4d4;
+    box-shadow: 0 0 10px rgba(220, 36, 48, 0.85), 0 0 18px rgba(160, 16, 28, 0.45);
+  }
+  #aggroBtn.on:hover { background: #5c1418; }
   .ui { margin-top: 10px; text-align: center; font-size: 13px; width: min(800px, calc(100vw - 16px)); }
   button {
     background: #222; color: #eee; border: 2px solid #555;
@@ -45,7 +73,7 @@
     background: #3a3020;
     color: #ffe9a0;
   }
-  .hint { color: #888; font-size: 11px; margin-top: 6px; }
+  .hint { color: #888; font-size: 11px; margin-top: 0; }
   #title {
     position: absolute; top: 0; left: 0; width: 100%; height: 100%;
     background: #0a0a12; display: flex; flex-direction: column;
@@ -76,20 +104,37 @@
     font-weight: bold;
   }
   #attackBtn:hover, #attackBtn.held { background: #5a2020; }
-  #notesRow {
-    margin-top: 6px;
+  .footerLine {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 4px;
   }
-  #patchNotesBtn, #titlePatchNotesBtn {
-    border-color: #c9a227;
-    background: #2a2414;
-    color: #ffe9a0;
-    min-height: 36px;
-    padding: 6px 14px;
+  .notesLink {
+    appearance: none;
+    -webkit-appearance: none;
+    margin: 0;
+    padding: 0 2px;
+    min-height: 0;
+    min-width: 0;
+    height: auto;
+    line-height: 1.2;
+    border: none;
+    background: transparent;
+    color: #6a6570;
+    font-size: 10px;
+    letter-spacing: 0.3px;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    opacity: 0.72;
   }
-  #patchNotesBtn:hover, #titlePatchNotesBtn:hover {
-    background: #3a3020;
+  .notesLink:hover {
+    background: transparent;
+    color: #9a93a0;
+    opacity: 1;
   }
-  #titlePatchNotesBtn { margin-top: 12px; }
+  #titlePatchNotesBtn { margin-top: 14px; }
   #patchNotesOverlay {
     position: fixed;
     inset: 0;
@@ -195,6 +240,8 @@
     body { justify-content: flex-start; padding-top: 6px; }
     .ui { margin-top: 6px; }
     #charBtns button { padding: 6px 8px; font-size: 12px; }
+    #aggroBtn { top: 8px; right: 8px; min-height: 32px; font-size: 10px; min-width: 84px; }
+    .footerLine { margin-top: 2px; }
     #patchNotesModal { max-height: min(82vh, 640px); }
     #patchNotesBody li { font-size: 12px; }
   }
@@ -205,11 +252,14 @@
   <h1>THE FBI RAIDS</h1>
   <h2>CASTLE RAVENLOFT</h2>
   <button id="startBtn" onclick="startGame()">PRESS TO ENTER</button>
-  <button id="titlePatchNotesBtn" type="button">Patch Notes</button>
+  <button id="titlePatchNotesBtn" class="notesLink" type="button">patch notes</button>
   <div class="hint" style="margin-top:20px;">16-bit Barovia demo • party of six + Ireena</div>
 </div>
 
-<canvas id="game" width="800" height="400"></canvas>
+<div id="stage">
+  <canvas id="game" width="800" height="400"></canvas>
+  <button id="aggroBtn" type="button" hidden aria-pressed="false">Aggro: OFF</button>
+</div>
 <div class="ui">
   <div id="charBtns"></div>
   <div id="touchPad">
@@ -218,10 +268,10 @@
     <button id="jumpBtn" type="button">Jump</button>
     <button id="attackBtn" type="button">Attack</button>
   </div>
-  <div id="notesRow">
-    <button id="patchNotesBtn" type="button">Patch Notes</button>
+  <div class="footerLine">
+    <div class="hint">Arrows/WASD move • Space jump • J attack • G aggro • 1-7 switch</div>
+    <button id="patchNotesBtn" class="notesLink" type="button">patch notes</button>
   </div>
-  <div class="hint">Arrows/WASD move • Space jump • J attack • 1-7 switch • Tap Attack</div>
 </div>
 
 <div id="patchNotesOverlay" hidden>
@@ -354,7 +404,15 @@ charData.forEach((d, i) => {
     attackFrameT: 0,
     attackCool: 0,
     attackFired: false,
-    hitIds: {}
+    hitIds: {},
+    hp: 8,
+    maxHp: 8,
+    flashT: 0,
+    invulnT: 0,
+    hurtT: 0,
+    knockVx: 0,
+    downed: false,
+    downT: 0
   });
   spawnX += d.w + 28;
 });
@@ -375,7 +433,9 @@ function makeEnemy(x, vx, walkT, lungeT, lungeWait) {
     lungeT, lungeWait, stepPhase: -1, vy: 0,
     hp: 6, maxHp: 6, flashT: 0, hurtT: 0, knockVx: 0,
     showHpT: 0, dead: false, dissolveT: 0, respawnT: 0,
-    homeX: x, homeVx: vx, id: x
+    homeX: x, homeVx: vx, id: x,
+    windupT: 0, strikeT: 0, attackCool: 0, attackFired: false,
+    jumpCool: 0, chasing: false
   };
 }
 function spawnEnemies() {
@@ -394,9 +454,23 @@ let jumpQueued = false;
 let attackQueued = false;
 let enemiesFrozen = false;
 let patchNotesOpen = false;
+let aggroOn = false;
 const GRAVITY = 0.48;
 const JUMP = -9.5;
 const SPEED = 2.1;
+const AGGRO_SPEED = 1.95;
+const SPAWN_JUMP = -9.1;
+const SPAWN_BODY_GAP = 10;
+const SPAWN_ATTACK_PAD = 16;
+const SPAWN_FACE_DEADZONE = 12;
+const SPAWN_ENEMY_GAP = 10;
+const SPAWN_WINDUP = 20;
+const SPAWN_STRIKE = 12;
+const SPAWN_ATTACK_COOL = 82;
+const SPAWN_LUNGE_SPEED = 1.15;
+const PLAYER_IFRAMES = 52;
+const PLAYER_DOWN_TICKS = 90;
+const PLAYER_HIT_DAMAGE = 1;
 const dust = [];
 const sparks = [];
 const floats = [];
@@ -425,6 +499,10 @@ window.addEventListener('keydown', e => {
   }
   if (ATTACK_KEYS[k]) {
     attackQueued = true;
+    e.preventDefault();
+  }
+  if (k === 'g' && gameStarted) {
+    toggleAggro();
     e.preventDefault();
   }
 });
@@ -487,10 +565,48 @@ function startGame() {
   gameStarted = true;
   spawnEnemies();
   buildButtons();
+  setAggro(false);
+  updateAggroButton();
   if (!loopStarted) {
     loopStarted = true;
     requestAnimationFrame(loop);
   }
+}
+
+function updateAggroButton() {
+  const btn = document.getElementById('aggroBtn');
+  if (!btn) return;
+  btn.hidden = !gameStarted;
+  btn.textContent = aggroOn ? 'Aggro: ON' : 'Aggro: OFF';
+  btn.classList.toggle('on', aggroOn);
+  btn.setAttribute('aria-pressed', aggroOn ? 'true' : 'false');
+}
+
+function calmEnemies() {
+  enemies.forEach(e => {
+    e.windupT = 0;
+    e.strikeT = 0;
+    e.attackCool = 0;
+    e.attackFired = false;
+    e.chasing = false;
+    e.jumpCool = 0;
+    if (!e.dead) {
+      e.vx = e.homeVx || (e.facing >= 0 ? 1.1 : -1.1);
+      e.facing = e.vx > 0 ? 1 : -1;
+      e.lungeT = 0;
+    }
+  });
+}
+
+function setAggro(on) {
+  aggroOn = !!on;
+  updateAggroButton();
+  if (!aggroOn) calmEnemies();
+}
+
+function toggleAggro() {
+  if (!gameStarted || patchNotesOpen) return;
+  setAggro(!aggroOn);
 }
 
 function escapeHtml(text) {
@@ -583,6 +699,11 @@ function closePatchNotes() {
   clearHeldInput();
 }
 
+document.getElementById('aggroBtn').addEventListener('click', e => {
+  e.preventDefault();
+  e.stopPropagation();
+  toggleAggro();
+});
 document.getElementById('patchNotesBtn').addEventListener('click', openPatchNotes);
 document.getElementById('titlePatchNotesBtn').addEventListener('click', openPatchNotes);
 document.getElementById('patchNotesCloseX').addEventListener('click', closePatchNotes);
@@ -705,6 +826,204 @@ function hurtEnemy(e, damage, knockDir, knock, sparkColor) {
     e.dissolveT = 0;
     e.respawnT = 0;
     spawnAsh(e);
+  }
+}
+
+function hurtPlayer(p, damage, knockDir) {
+  if (!p || p.downed || p.invulnT > 0) return;
+  p.hp = Math.max(0, p.hp - damage);
+  p.flashT = 10;
+  p.invulnT = PLAYER_IFRAMES;
+  p.hurtT = 12;
+  p.knockVx = knockDir * 3.4;
+  spawnSparks(p.x + p.w / 2, p.y + p.h * 0.38, '#ff4060', 10, 2.6);
+  spawnSparks(p.x + p.w / 2, p.y + p.h * 0.38, '#ffffff', 4, 2.0);
+  spawnFloat(p.x + p.w / 2, p.y - 6, String(damage), '#ff8a8a');
+  if (p.hp <= 0) {
+    p.hp = 0;
+    p.downed = true;
+    p.downT = PLAYER_DOWN_TICKS;
+    p.attacking = false;
+    p.vx = 0;
+    spawnFloat(p.x + p.w / 2, p.y - 18, 'Downed!', '#ff6060');
+  }
+}
+
+function recoverCharacter(c) {
+  c.downed = false;
+  c.downT = 0;
+  c.hp = c.maxHp;
+  c.flashT = 0;
+  c.hurtT = 0;
+  c.knockVx = 0;
+  c.invulnT = 36;
+}
+
+function spawnClawFx(e) {
+  const cx = e.x + e.w / 2;
+  const cy = e.y + e.h * 0.42;
+  for (let i = 0; i < 9; i++) {
+    const t = i / 8;
+    sparks.push({
+      x: cx + e.facing * (16 + t * 28),
+      y: cy - 10 + t * 22,
+      vx: e.facing * (1.1 + t * 0.6),
+      vy: (t - 0.45) * 1.3,
+      life: 7 + i,
+      color: i % 2 ? '#ffd0d0' : '#e02040',
+      size: i % 3 === 0 ? 3 : 2
+    });
+  }
+  spawnSparks(cx + e.facing * 30, cy, '#ff3050', 8, 2.4);
+}
+
+function spriteWidth(a) {
+  return Math.round((a.cellW || 128) * SCALE);
+}
+
+function spawnStandoff(e, p) {
+  return spriteWidth(e) * 0.46 + spriteWidth(p) * 0.46 + SPAWN_BODY_GAP;
+}
+
+function spawnAttackRange(e, p) {
+  return spawnStandoff(e, p) + SPAWN_ATTACK_PAD;
+}
+
+function spawnStrikeBox(e, p) {
+  const reach = Math.max(62, spawnStandoff(e, p) - e.w * 0.12);
+  const h = 52;
+  const y = e.y + 14;
+  if (e.facing > 0) return { x: e.x + e.w * 0.28, y, w: reach, h };
+  return { x: e.x + e.w * 0.72 - reach, y, w: reach, h };
+}
+
+function updateSpawnFacing(e, dx) {
+  if (e.windupT > 0 || e.strikeT > 0) return;
+  if (dx > SPAWN_FACE_DEADZONE) e.facing = 1;
+  else if (dx < -SPAWN_FACE_DEADZONE) e.facing = -1;
+}
+
+function clampActorX(a) {
+  if (a.x < 0) a.x = 0;
+  if (a.x > canvas.width - a.w) a.x = canvas.width - a.w;
+}
+
+function separateSpawnFromPlayer(e, p) {
+  if (!e || e.dead || !p) return;
+  if (Math.abs((e.y + e.h) - (p.y + p.h)) > 42) return;
+  const px = p.x + p.w / 2;
+  const ex = e.x + e.w / 2;
+  let dx = px - ex;
+  const minDist = spawnStandoff(e, p);
+  if (Math.abs(dx) >= minDist) return;
+  if (Math.abs(dx) < 1) dx = e.facing >= 0 ? 1 : -1;
+  const dir = dx >= 0 ? 1 : -1;
+  e.x -= dir * (minDist - Math.abs(dx));
+  clampActorX(e);
+}
+
+function separateSpawnsFromEachOther() {
+  const live = enemies.filter(e => !e.dead);
+  for (let i = 0; i < live.length; i++) {
+    for (let j = i + 1; j < live.length; j++) {
+      const a = live[i];
+      const b = live[j];
+      if (Math.abs((a.y + a.h) - (b.y + b.h)) > 42) continue;
+      const ac = a.x + a.w / 2;
+      const bc = b.x + b.w / 2;
+      let d = bc - ac;
+      const minSep = spriteWidth(a) * 0.46 + spriteWidth(b) * 0.46 + SPAWN_ENEMY_GAP;
+      if (Math.abs(d) >= minSep) continue;
+      if (Math.abs(d) < 1) d = (a.id || 0) <= (b.id || 0) ? 1 : -1;
+      const dir = d > 0 ? 1 : -1;
+      const push = (minSep - Math.abs(d)) * 0.5;
+      a.x -= dir * push;
+      b.x += dir * push;
+      clampActorX(a);
+      clampActorX(b);
+    }
+  }
+}
+
+function separateAggroBodies() {
+  if (!aggroOn) return;
+  const p = characters[active];
+  enemies.forEach(e => separateSpawnFromPlayer(e, p));
+  separateSpawnsFromEachOther();
+  enemies.forEach(e => separateSpawnFromPlayer(e, p));
+}
+
+function updateAggroEnemy(e, p) {
+  const px = p.x + p.w / 2;
+  const ex = e.x + e.w / 2;
+  const dx = px - ex;
+  const dist = Math.abs(dx);
+  const playerFeet = p.y + p.h;
+  const spawnFeet = e.y + e.h;
+  const elevated = playerFeet < spawnFeet - 22;
+  const standoff = spawnStandoff(e, p);
+  const attackRange = spawnAttackRange(e, p);
+
+  updateSpawnFacing(e, dx);
+  e.chasing = true;
+
+  if (e.attackCool > 0) e.attackCool--;
+  if (e.jumpCool > 0) e.jumpCool--;
+
+  if (e.windupT > 0) {
+    e.windupT--;
+    e.vx = 0;
+    if (e.windupT === 0) {
+      e.strikeT = SPAWN_STRIKE;
+      e.lungeT = SPAWN_STRIKE;
+      e.attackFired = false;
+      spawnClawFx(e);
+    }
+    return;
+  }
+
+  if (e.strikeT > 0) {
+    e.strikeT--;
+    e.lungeT = Math.max(e.lungeT, e.strikeT);
+    e.vx = e.facing * SPAWN_LUNGE_SPEED;
+    e.x += e.vx;
+    separateSpawnFromPlayer(e, p);
+    if (!e.attackFired && overlap(spawnStrikeBox(e, p), p) && !p.downed) {
+      e.attackFired = true;
+      hurtPlayer(p, PLAYER_HIT_DAMAGE, e.facing);
+    }
+    if (e.strikeT === 0) {
+      e.attackCool = SPAWN_ATTACK_COOL;
+      e.lungeT = 0;
+    }
+    e.walkT++;
+    maybeFootstep(e);
+    return;
+  }
+
+  const inRange = dist <= attackRange && Math.abs(playerFeet - spawnFeet) < 36;
+  if (inRange && e.attackCool <= 0 && e.onGround) {
+    e.windupT = SPAWN_WINDUP;
+    e.vx = 0;
+    e.lungeT = 0;
+    return;
+  }
+
+  if (dist > standoff + 1) {
+    const dir = dx > 0 ? 1 : -1;
+    e.vx = dir * AGGRO_SPEED;
+    e.x += e.vx;
+    e.walkT += 1.35;
+    maybeFootstep(e);
+  } else {
+    e.vx = 0;
+  }
+
+  if (elevated && e.onGround && e.jumpCool <= 0 && dist < 120) {
+    e.vy = SPAWN_JUMP;
+    e.onGround = false;
+    e.jumpCool = 26;
+    spawnDust(e.x + e.w / 2, e.y + e.h, 4);
   }
 }
 
@@ -854,23 +1173,41 @@ function update() {
   tick++;
   const p = characters[active];
 
-  if (attackQueued) tryAttack();
-  attackQueued = false;
+  if (p.downed) {
+    attackQueued = false;
+    jumpQueued = false;
+    p.vx = 0;
+    p.attacking = false;
+  } else {
+    if (attackQueued) tryAttack();
+    attackQueued = false;
 
-  p.vx = 0;
-  if (keys['arrowleft'] || keys['a']) { p.vx = -SPEED; if (!p.attacking) p.facing = -1; }
-  if (keys['arrowright'] || keys['d']) { p.vx = SPEED; if (!p.attacking) p.facing = 1; }
-  if ((jumpQueued || keys['arrowup'] || keys['w'] || keys[' ']) && p.onGround) {
-    p.vy = JUMP;
-    p.onGround = false;
+    p.vx = 0;
+    if (keys['arrowleft'] || keys['a']) { p.vx = -SPEED; if (!p.attacking) p.facing = -1; }
+    if (keys['arrowright'] || keys['d']) { p.vx = SPEED; if (!p.attacking) p.facing = 1; }
+    if ((jumpQueued || keys['arrowup'] || keys['w'] || keys[' ']) && p.onGround) {
+      p.vy = JUMP;
+      p.onGround = false;
+    }
+    jumpQueued = false;
+
+    updateAttack(p);
   }
-  jumpQueued = false;
-
-  updateAttack(p);
 
   characters.forEach((c, i) => {
     const controlled = i === active;
+    if (c.flashT > 0) c.flashT--;
+    if (c.invulnT > 0) c.invulnT--;
+    if (c.downed) {
+      c.downT--;
+      if (c.downT <= 0) recoverCharacter(c);
+    }
     if (!controlled) c.vx = 0;
+    if (c.hurtT > 0) {
+      c.x += c.knockVx;
+      c.knockVx *= 0.82;
+      c.hurtT--;
+    }
     c.vy += GRAVITY;
     c.x += c.vx;
     c.y += c.vy;
@@ -881,7 +1218,7 @@ function update() {
       spawnDust(c.x + c.w / 2, c.y + c.h);
     }
     if (c.landT > 0) c.landT--;
-    const moving = controlled && Math.abs(c.vx) > 0 && c.onGround && !c.attacking;
+    const moving = controlled && !c.downed && Math.abs(c.vx) > 0 && c.onGround && !c.attacking;
     if (moving) {
       c.walkT++;
       maybeFootstep(c);
@@ -911,6 +1248,12 @@ function update() {
           e.dissolveT = 0;
           e.respawnT = 0;
           e.showHpT = 0;
+          e.windupT = 0;
+          e.strikeT = 0;
+          e.attackCool = aggroOn ? 24 : 0;
+          e.attackFired = false;
+          e.jumpCool = 0;
+          e.chasing = false;
         }
       }
       return;
@@ -922,27 +1265,35 @@ function update() {
       e.x += e.knockVx;
       e.knockVx *= 0.84;
       e.facing = e.knockVx >= 0 ? -1 : 1;
+      e.windupT = 0;
+      e.strikeT = 0;
     } else if (!enemiesFrozen) {
-      const prevFacing = e.facing;
-      e.x += e.vx;
-      if (e.x < 16 || e.x > canvas.width - e.w - 16) e.vx *= -1;
-      e.facing = e.vx > 0 ? 1 : -1;
-      e.walkT++;
-      maybeFootstep(e);
-      if (e.lungeT > 0) e.lungeT--;
-      else {
-        e.lungeWait--;
-        if (e.facing !== prevFacing || e.lungeWait <= 0) {
-          e.lungeT = 14;
-          e.lungeWait = 80 + Math.floor(Math.random() * 50);
+      if (aggroOn) {
+        updateAggroEnemy(e, characters[active]);
+      } else {
+        const prevFacing = e.facing;
+        e.x += e.vx;
+        if (e.x < 16 || e.x > canvas.width - e.w - 16) e.vx *= -1;
+        e.facing = e.vx > 0 ? 1 : -1;
+        e.walkT++;
+        maybeFootstep(e);
+        if (e.lungeT > 0) e.lungeT--;
+        else {
+          e.lungeWait--;
+          if (e.facing !== prevFacing || e.lungeWait <= 0) {
+            e.lungeT = 14;
+            e.lungeWait = 80 + Math.floor(Math.random() * 50);
+          }
         }
       }
     }
     e.y += e.vy;
     collideActor(e);
     e.pose = e.onGround ? 'walk' : (e.vy < 0 ? 'jump' : 'fall');
-    e.moving = e.onGround && e.hurtT <= 0 && !enemiesFrozen;
+    e.moving = e.onGround && e.hurtT <= 0 && !enemiesFrozen && e.windupT <= 0;
   });
+
+  separateAggroBodies();
 
   updateBolts();
 
@@ -978,7 +1329,8 @@ function update() {
 
 function spriteFrame(a) {
   if (a.kind === 'spawn') {
-    if (a.lungeT > 0) return 3;
+    if (a.strikeT > 0 || a.lungeT > 0) return 3;
+    if (a.windupT > 0) return 0;
     return WALK_CYCLE[walkPhase(a)];
   }
   if (!a.onGround) return 3;
@@ -987,7 +1339,7 @@ function spriteFrame(a) {
 }
 
 function spriteBob(a) {
-  if (a.attacking) return 0;
+  if (a.attacking || a.windupT > 0) return 0;
   if (!a.onGround) return 0;
   if (a.moving) {
     const phase = walkPhase(a);
@@ -1016,9 +1368,21 @@ function drawActor(a, isActive, isEnemy) {
   let alpha = 1;
   if (!isEnemy && !isActive) alpha = 0.7;
   if (isEnemy && a.dead) alpha = Math.max(0, 1 - a.dissolveT / 36);
+  if (!isEnemy && a.invulnT > 0 && a.flashT <= 0 && Math.floor(tick / 3) % 2 === 0) alpha *= 0.45;
+  if (!isEnemy && a.downed) alpha *= 0.55;
 
   ctx.save();
   ctx.globalAlpha = alpha;
+
+  if (isEnemy && !a.dead && aggroOn) {
+    const pulse = 0.2 + 0.1 * Math.sin(tick / 7);
+    ctx.globalAlpha = alpha * pulse;
+    ctx.fillStyle = a.windupT > 0 ? '#ff2040' : '#a01028';
+    ctx.beginPath();
+    ctx.ellipse(cx, feet - 8, a.w * 0.72, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = alpha;
+  }
 
   if (!(isEnemy && a.dead)) {
     ctx.fillStyle = isActive ? 'rgba(0,0,0,0.45)' : 'rgba(0,0,0,0.28)';
@@ -1029,7 +1393,7 @@ function drawActor(a, isActive, isEnemy) {
 
   ctx.translate(cx, feet);
   ctx.scale((a.facing || 1) * (squash ? 1.06 : 1), squash ? 0.92 : 1);
-  if (isEnemy && a.flashT > 0) ctx.filter = 'brightness(6) saturate(0)';
+  if (a.flashT > 0) ctx.filter = 'brightness(6) saturate(0)';
   ctx.drawImage(
     sheet,
     frame * cellW, 0, cellW, CELL_H,
@@ -1038,6 +1402,22 @@ function drawActor(a, isActive, isEnemy) {
     dw, dh
   );
   ctx.restore();
+
+  if (isEnemy && !a.dead && aggroOn) {
+    const eyeY = Math.round(a.y + 12 + bob);
+    const eyeX = Math.round(a.x + a.w / 2 + a.facing * 6);
+    ctx.fillStyle = a.windupT > 0 ? '#ff6060' : '#ff2020';
+    ctx.fillRect(eyeX - 1, eyeY, 3, 3);
+    ctx.fillRect(eyeX + a.facing * 5 - 1, eyeY, 3, 3);
+    ctx.fillStyle = '#ffd0d0';
+    ctx.fillRect(eyeX, eyeY + 1, 1, 1);
+    ctx.fillRect(eyeX + a.facing * 5, eyeY + 1, 1, 1);
+    if (a.windupT > 0) {
+      ctx.font = '12px monospace';
+      ctx.fillStyle = '#ff5060';
+      ctx.fillText('!', Math.round(a.x + a.w / 2 - 3), Math.round(a.y - 12));
+    }
+  }
 
   if (isEnemy && !a.dead && (a.hp < a.maxHp || a.showHpT > 0)) {
     const bw = 30, bh = 4;
@@ -1049,6 +1429,14 @@ function drawActor(a, isActive, isEnemy) {
     ctx.fillRect(bx, by, bw, bh);
     ctx.fillStyle = a.hp > 2 ? '#e04040' : '#ff7070';
     ctx.fillRect(bx, by, Math.max(0, Math.round(bw * a.hp / a.maxHp)), bh);
+  }
+
+  if (!isEnemy && a.downed) {
+    ctx.font = '11px monospace';
+    ctx.fillStyle = '#ff7070';
+    const down = 'Downed!';
+    const dwid = ctx.measureText(down).width;
+    ctx.fillText(down, Math.round(a.x + a.w / 2 - dwid / 2), Math.round(a.y - 22));
   }
 
   if (isActive) {
@@ -1066,6 +1454,30 @@ function drawActor(a, isActive, isEnemy) {
     ctx.fillRect(mx - 1, ly + 3, 3, 2);
     ctx.fillRect(mx, ly + 5, 1, 2);
   }
+}
+
+function drawClawOverlay(e) {
+  if (!e || e.dead || e.strikeT <= 0) return;
+  const cx = e.x + e.w / 2;
+  const cy = e.y + e.h * 0.42;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(e.facing, 1);
+  ctx.globalAlpha = e.strikeT > 6 ? 0.95 : 0.55;
+  ctx.strokeStyle = '#e02040';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(12, -12);
+  ctx.lineTo(38, 2);
+  ctx.moveTo(14, -4);
+  ctx.lineTo(42, 8);
+  ctx.moveTo(12, 4);
+  ctx.lineTo(36, 16);
+  ctx.stroke();
+  ctx.strokeStyle = '#ffd0d0';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawAttackOverlay(p) {
@@ -1126,10 +1538,10 @@ function drawHud() {
   const p = characters[active];
   const spec = ATTACKS[p.kind];
   ctx.fillStyle = 'rgba(8,8,14,0.78)';
-  ctx.fillRect(6, 6, 168, 46);
-  ctx.strokeStyle = '#c9a227';
+  ctx.fillRect(6, 6, 176, 62);
+  ctx.strokeStyle = p.downed ? '#c04040' : '#c9a227';
   ctx.lineWidth = 2;
-  ctx.strokeRect(7, 7, 166, 44);
+  ctx.strokeRect(7, 7, 174, 60);
   ctx.strokeStyle = '#5a4a20';
   ctx.strokeRect(10, 10, 36, 36);
   if (p.img.complete && p.img.naturalWidth) {
@@ -1137,12 +1549,27 @@ function drawHud() {
   }
   ctx.fillStyle = '#ffe9a0';
   ctx.font = '11px monospace';
-  ctx.fillText(p.name, 52, 24);
+  ctx.fillText(p.name, 52, 22);
   ctx.fillStyle = '#888';
   ctx.font = '9px monospace';
-  ctx.fillText('ACTIVE', 52, 36);
+  ctx.fillText(p.downed ? 'DOWNED' : 'ACTIVE', 52, 33);
+
+  const bw = 86, bh = 6;
+  const bx = 52, by = 38;
+  ctx.fillStyle = '#1a0808';
+  ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+  ctx.fillStyle = '#3a1010';
+  ctx.fillRect(bx, by, bw, bh);
+  const ratio = Math.max(0, p.hp / p.maxHp);
+  ctx.fillStyle = ratio > 0.5 ? '#3ecf6a' : (ratio > 0.25 ? '#e0b040' : '#e04040');
+  ctx.fillRect(bx, by, Math.round(bw * ratio), bh);
+  ctx.fillStyle = '#d8d0c0';
+  ctx.font = '8px monospace';
+  ctx.fillText(p.hp + '/' + p.maxHp, bx + bw + 4, by + 6);
+
   ctx.fillStyle = '#c9a227';
-  ctx.fillText(spec.label, 52, 46);
+  ctx.font = '9px monospace';
+  ctx.fillText(spec.label, 52, 58);
 }
 
 function draw() {
@@ -1191,6 +1618,7 @@ function draw() {
   });
 
   enemies.forEach(e => drawActor(e, false, true));
+  enemies.forEach(e => drawClawOverlay(e));
   characters.forEach((c, i) => drawActor(c, i === active, false));
   characters.forEach((c, i) => { if (i === active) drawAttackOverlay(c); });
   drawBolts();
@@ -1233,6 +1661,9 @@ window.__ravenloft = {
   get enemies() { return enemies; },
   get bolts() { return bolts; },
   get tick() { return tick; },
+  get aggro() { return aggroOn; },
+  setAggro,
+  toggleAggro,
   freezeEnemies(v) { enemiesFrozen = !!v; },
   placePlayer(x, facing) {
     const p = characters[active];
