@@ -1992,7 +1992,7 @@
       syncPrisonSecretGeometry();
       syncPortcullisGeometry();
       spawnEncounters();
-      if (storyFlags.lorghothDefeated) showEscapePrompt({ auto: false });
+      if (storyFlags.lorghothDefeated) showEscapePrompt();
     }
     lastSavedHp = player ? player.hp : null;
     lastSavedXp = player ? player.xp : null;
@@ -3854,20 +3854,40 @@
     const s = isoToScreen(n.wx, n.wy);
     const x = Math.round(s.x - camX);
     const y = Math.round(s.y - camY + TILE_H / 2);
-    const bob = (Math.floor(tick / 16) % 2) ? -1 : 0;
+    const phase = tick / 18 + (n.wx + n.wy);
+    const bob = Math.round(Math.sin(phase) * 2.4);
+    const sway = Math.round(Math.sin(phase * 0.7) * 1.8);
     ctx.save();
-    ctx.globalAlpha = 0.62;
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.globalAlpha = 0.72 + 0.12 * Math.sin(phase * 1.3);
+    ctx.fillStyle = 'rgba(150, 120, 220, 0.28)';
     ctx.beginPath();
-    ctx.ellipse(x, y, 10, 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + sway, y - 20 + bob, 20, 28, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#2a2030';
-    ctx.fillRect(x - 7, y - 28 + bob, 14, 20);
-    ctx.fillStyle = '#d8c8b0';
-    ctx.fillRect(x - 4, y - 34 + bob, 8, 8);
-    ctx.fillStyle = '#c8b0ff';
-    ctx.fillRect(x - 2, y - 31 + bob, 2, 2);
-    ctx.fillRect(x + 1, y - 31 + bob, 2, 2);
+    ctx.fillStyle = 'rgba(20, 12, 28, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 13, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(92, 68, 138, 0.92)';
+    ctx.beginPath();
+    ctx.moveTo(x - 12 + sway, y - 8 + bob);
+    ctx.lineTo(x - 9 + sway, y - 34 + bob);
+    ctx.lineTo(x + 9 + sway, y - 34 + bob);
+    ctx.lineTo(x + 12 + sway, y - 8 + bob);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(196, 176, 255, 0.7)';
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(64, 46, 102, 0.95)';
+    ctx.beginPath();
+    ctx.moveTo(x - 10 + sway, y - 32 + bob);
+    ctx.quadraticCurveTo(x + sway, y - 52 + bob, x + 10 + sway, y - 32 + bob);
+    ctx.lineTo(x + 8 + sway, y - 26 + bob);
+    ctx.lineTo(x - 8 + sway, y - 26 + bob);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(214, 232, 255, 0.95)';
+    ctx.fillRect(x - 4 + sway, y - 36 + bob, 3, 3);
+    ctx.fillRect(x + 2 + sway, y - 36 + bob, 3, 3);
     ctx.restore();
   }
 
@@ -3993,7 +4013,7 @@
         syncPrisonSecretGeometry();
         syncPortcullisGeometry();
         unlockDeathHousePath(8);
-        if (storyFlags.lorghothDefeated) showEscapePrompt({ auto: false });
+        if (storyFlags.lorghothDefeated) showEscapePrompt();
       }
     }
     running = true;
@@ -4427,7 +4447,10 @@
     props.forEach(p => {
       if (p.solid) obstacles.push({ wx: p.wx, wy: p.wy, r: p.r || 0.34 });
     });
-    npcs.forEach(n => obstacles.push({ wx: n.wx, wy: n.wy, r: 0.22 }));
+    npcs.forEach(n => {
+      if (n.kind === 'cultist') return;
+      obstacles.push({ wx: n.wx, wy: n.wy, r: 0.22 });
+    });
   }
 
   function addDeathHouseProp(p) {
@@ -6433,15 +6456,32 @@
     };
   }
 
-  function discoverDungeonSecret() {
-    if (dungeonSecretOpen() && storyFlags.dungeonSecretDiscovered) return;
+  function discoverDungeonSecret(source) {
+    if (storyFlags.dungeonSecretDiscovered) {
+      syncDungeonSecretGeometry();
+      return;
+    }
     setFlag('dungeonSecretDiscovered', true);
     syncDungeonSecretGeometry();
     grantXp(30);
     banner = {
-      text: 'The dollhouse shows a hidden stair behind the attic wall—the secret spiral down to the Dungeon is revealed! +30 XP.',
+      text: source === 'wall'
+        ? 'The seam in the attic wall gives way. The secret spiral stair down to the Dungeon is revealed! +30 XP.'
+        : 'The dollhouse shows a hidden stair behind the attic wall—the secret spiral down to the Dungeon is revealed! +30 XP.',
       life: 210
     };
+  }
+
+  function inspectDungeonSecretWall() {
+    if (dungeonSecretOpen()) {
+      banner = { text: 'The secret door stands open. The spiral stair drops into the Dungeon.', life: 150 };
+      return;
+    }
+    if (!storyFlags.metAtticRoseAndThorn) {
+      banner = { text: 'The west attic wall is cold stone and old plaster. Nothing yields.', life: 160 };
+      return;
+    }
+    discoverDungeonSecret('wall');
   }
 
   function inspectDollhouse() {
@@ -6476,8 +6516,8 @@
     addItem('Rose & Thorn\'s Locket');
     grantXp(30);
     banner = {
-      text: 'Rose and Thorn\'s ghosts: "Please don\'t leave us here, the monster is in the basement!" You keep their locket. +30 XP.',
-      life: 220
+      text: 'Rose and Thorn\'s ghosts: "Please don\'t leave us here, the monster is in the basement!" Search the west attic wall if you want a way down. +30 XP.',
+      life: 240
     };
   }
 
@@ -6624,18 +6664,7 @@
     }
   }
 
-  let escapePromptTimer = 0;
-  let escapeAutoTimer = 0;
-
   function hideEscapePrompt() {
-    if (escapePromptTimer) {
-      clearTimeout(escapePromptTimer);
-      escapePromptTimer = 0;
-    }
-    if (escapeAutoTimer) {
-      clearTimeout(escapeAutoTimer);
-      escapeAutoTimer = 0;
-    }
     const prompt = document.getElementById('ch1EscapePrompt');
     if (prompt) prompt.hidden = true;
   }
@@ -6648,30 +6677,21 @@
   }
 
   function cancelEscapeAuto() {
-    if (escapeAutoTimer) {
-      clearTimeout(escapeAutoTimer);
-      escapeAutoTimer = 0;
-    }
-    const text = document.getElementById('ch1EscapeText');
-    if (text) text.textContent = 'Death House is cleared. Escape the manor and watch the Chapter 1 finale.';
+    hideEscapePrompt();
+    banner = {
+      text: 'You remain in the dungeon. Inspect the altar when you are ready to escape Death House and complete Chapter 1.',
+      life: 220
+    };
   }
 
-  function showEscapePrompt(opts) {
+  function showEscapePrompt() {
     const prompt = document.getElementById('ch1EscapePrompt');
     const text = document.getElementById('ch1EscapeText');
     if (!prompt) return;
     if (text) {
-      text.textContent = (opts && opts.auto)
-        ? 'Death House is turning on the living. Escape the manor — the cutscene begins in a moment.'
-        : 'Death House is cleared. Escape the manor and watch the Chapter 1 finale.';
+      text.textContent = 'Death House is cleared. Stay in the dungeon, or escape and complete Chapter 1.';
     }
     prompt.hidden = false;
-    if (opts && opts.auto) {
-      escapeAutoTimer = setTimeout(() => {
-        escapeAutoTimer = 0;
-        if (!prompt.hidden) launchDeathHouseEscape();
-      }, 2800);
-    }
   }
 
   function applyCutsceneRewards() {
@@ -6683,7 +6703,7 @@
 
   function onLorghothDefeated() {
     if (storyFlags.lorghothDefeated) {
-      showEscapePrompt({ auto: false });
+      showEscapePrompt();
       return;
     }
     setFlag('lorghothDefeated', true);
@@ -6692,17 +6712,14 @@
     addItem('Death House Cleared');
     grantXp(80);
     banner = { text: 'Death House Cleared! Lorghoth the Decayer collapses into roots and grave-soil. +80 XP.', life: 260 };
-    hideEscapePrompt();
-    escapePromptTimer = setTimeout(() => {
-      escapePromptTimer = 0;
-      showEscapePrompt({ auto: !storyFlags.ch1Cleared });
-    }, 700);
+    showEscapePrompt();
   }
 
   function awakenLorghoth() {
     setFlag('inspectedRitualAltar', true);
     if (storyFlags.lorghothDefeated) {
       banner = { text: 'The bloodstained altar is quiet. The mound is dead, and the chanting apparitions are gone.', life: 160 };
+      showEscapePrompt();
       return;
     }
     if (!storyFlags.lorghothAwakened) {
@@ -7028,10 +7045,14 @@
     addProp({ kind: 'dh_wheel', wx: 12.45, wy: 8.45, r: 0.22, solid: true, sort: 12.45 + 8.45 });
     addProp({ kind: 'dh_altar', wx: Z8_ALTAR_X, wy: Z8_ALTAR_Y, r: 0.34, solid: true, sort: Z8_ALTAR_X + Z8_ALTAR_Y });
     npcs = [
-      { kind: 'cultist', wx: 6.55, wy: 14.15, sort: 6.55 + 14.15, ghost: true },
-      { kind: 'cultist', wx: 15.55, wy: 14.15, sort: 15.55 + 14.15, ghost: true },
-      { kind: 'cultist', wx: 8.15, wy: 16.25, sort: 8.15 + 16.25, ghost: true },
-      { kind: 'cultist', wx: 14.15, wy: 16.25, sort: 14.15 + 16.25, ghost: true }
+      { kind: 'cultist', wx: 3.55, wy: 12.35, sort: 3.55 + 12.35, ghost: true },
+      { kind: 'cultist', wx: 3.55, wy: 15.85, sort: 3.55 + 15.85, ghost: true },
+      { kind: 'cultist', wx: 6.45, wy: 11.45, sort: 6.45 + 11.45, ghost: true },
+      { kind: 'cultist', wx: 15.55, wy: 11.45, sort: 15.55 + 11.45, ghost: true },
+      { kind: 'cultist', wx: 17.45, wy: 12.45, sort: 17.45 + 12.45, ghost: true },
+      { kind: 'cultist', wx: 17.45, wy: 15.75, sort: 17.45 + 15.75, ghost: true },
+      { kind: 'cultist', wx: 6.55, wy: 16.75, sort: 6.55 + 16.75, ghost: true },
+      { kind: 'cultist', wx: 15.45, wy: 16.75, sort: 15.45 + 16.75, ghost: true }
     ];
     addDungeonLights([
       { wx: 10.45, wy: 3.55, flicker: 6 },
@@ -7138,10 +7159,10 @@
         ? 'The iron portcullis is raised. Inspect [E] to pass the wheel.'
         : 'An iron portcullis bars the flooded chamber. Inspect [E] to turn the raised wheel.' },
       { id: 'altar', wx: Z8_ALTAR_X, wy: Z8_ALTAR_Y, near: 1.4, text: storyFlags.lorghothDefeated
-        ? 'The bloodstained altar is silent. Death House is cleared.'
+        ? 'The bloodstained altar is silent. Inspect [E] to escape Death House and complete Chapter 1, or stay in the dungeon.'
         : 'A bloodstained altar on a raised octagonal dais. Cultist apparitions chant: "One must die!" Inspect [E].' },
       { id: 'chant', wx: 11.15, wy: 15.55, near: 1.6, text: storyFlags.deathHouseCleared
-        ? 'The flooded chamber is still. The chant has ended.'
+        ? 'The flooded chamber is still. Inspect [E] to escape Death House and complete Chapter 1, or stay in the dungeon.'
         : '"He is the Ancient. He is the Land. One must die!"' }
     ];
 
@@ -7162,6 +7183,7 @@
       else if (best.id === 'prison-find') discoverPrisonSecret();
       else if (best.id === 'portcullis') raisePortcullis();
       else if (best.id === 'altar') awakenLorghoth();
+      else if (best.id === 'chant' && storyFlags.lorghothDefeated) showEscapePrompt();
       else banner = { text: best.text, life: 150 };
     }
   }
@@ -7366,7 +7388,9 @@
         : { id: 'children-lock', wx: Z6_CHILDREN_DOOR_X, wy: 6.85, near: 1.25, text: 'A rusted padlock bars the children\'s room from the outside. Inspect [E] to pick or force it.' },
       ...(secretOpen
         ? [{ id: 'dungeonstair', wx: Z6_DUNGEON_STAIR_X, wy: Z6_DUNGEON_STAIR_Y, near: 1.55, flag: 'inspectedDungeonStair', text: 'Dungeon Stair — Press Inspect [E] to take stairs' }]
-        : [])
+        : [{ id: 'dungeonwall', wx: 3.15, wy: 8.55, near: 1.25, text: storyFlags.metAtticRoseAndThorn
+          ? 'A hairline seam runs down the west attic wall. Rose and Thorn said the monster is in the basement. Inspect [E] to search.'
+          : 'The west attic wall is cold stone and old plaster. Inspect [E] to search it.' }])
     ];
     if (roomOpen) {
       spots.push(
@@ -7398,6 +7422,8 @@
         openStairPrompt('attic');
       } else if (best.id === 'dungeonstair') {
         openStairPrompt('dungeon');
+      } else if (best.id === 'dungeonwall') {
+        inspectDungeonSecretWall();
       } else if (best.id === 'children-lock') {
         unlockChildrenRoom();
       } else if (best.id === 'trunk') {
