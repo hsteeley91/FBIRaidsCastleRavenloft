@@ -93,6 +93,7 @@
     background: rgba(42, 36, 20, 0.9);
   }
   body[data-mode="chapter1"] #chaptersBtn,
+  body[data-mode="chapter2"] #chaptersBtn,
   body[data-mode="arena"] #chaptersBtn { right: 10px; }
   #zoneSelect {
     position: absolute;
@@ -184,7 +185,24 @@
     color: #ffe9a0;
     pointer-events: none;
   }
-  #ch1Hud[hidden], #ch1Banner[hidden], #ch1Dialogue[hidden], #ch1ZoneTitle[hidden] { display: none !important; }
+  #ch1Hud[hidden], #ch1Banner[hidden], #ch1Dialogue[hidden], #ch1ZoneTitle[hidden], #ch2Complete[hidden] { display: none !important; }
+  #ch2Complete {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 7;
+    width: min(420px, calc(100% - 24px));
+    padding: 16px 16px 14px;
+    background: rgba(10, 8, 16, 0.94);
+    border: 3px solid #c9a227;
+    text-align: center;
+    box-sizing: border-box;
+  }
+  #ch2CompleteKicker { color: #c9a227; font-size: 12px; letter-spacing: 1.4px; margin-bottom: 6px; }
+  #ch2CompleteTitle { color: #ffe9a0; font-size: 20px; margin-bottom: 8px; }
+  #ch2CompleteSub { color: #c8bdd0; font-size: 12px; line-height: 1.4; margin-bottom: 12px; }
+  #ch2CompleteBtn { min-height: 40px; min-width: 180px; }
   #ch1Portrait {
     width: 42px;
     height: 42px;
@@ -402,8 +420,10 @@
     -webkit-user-select: none;
   }
   body[data-mode="chapter1"] #sandboxControls,
+  body[data-mode="chapter2"] #sandboxControls,
   body[data-mode="arena"] #sandboxControls { display: none; }
   body[data-mode="chapter1"] #chapterControls,
+  body[data-mode="chapter2"] #chapterControls,
   body[data-mode="arena"] #chapterControls { display: flex; }
   body.arenaSpectator #chapterControls { display: none !important; }
   #chapterControls.spectatorLocked { display: none !important; }
@@ -979,12 +999,13 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     gap: 10px;
-    padding: 10px;
+    padding: 12px 10px 16px;
     background: #07060c;
     box-sizing: border-box;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
   }
   #cutsceneOverlay[hidden] { display: none !important; }
   #cutsceneStage {
@@ -993,13 +1014,14 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    flex: 0 1 auto;
+    flex: 0 0 auto;
     min-height: 0;
+    gap: 8px;
   }
   #cutsceneCanvas {
-    width: min(960px, calc(100vw - 24px), calc((100dvh - 188px) * 16 / 9));
+    width: min(960px, calc(100vw - 24px), calc((100dvh - 220px) * 16 / 9));
     height: auto;
-    max-height: calc(100dvh - 188px);
+    max-height: calc(100dvh - 220px);
     aspect-ratio: 16 / 9;
     object-fit: contain;
     border: 4px solid #3a3020;
@@ -1011,7 +1033,7 @@
   #cutsceneCaption {
     width: min(960px, 100%);
     min-height: 52px;
-    margin-top: 10px;
+    margin-top: 2px;
     padding: 8px 12px;
     background: rgba(10, 8, 16, 0.92);
     border: 2px solid #c9a227;
@@ -1021,13 +1043,16 @@
     text-align: center;
     box-sizing: border-box;
     flex: 0 0 auto;
+    cursor: pointer;
   }
   #cutsceneCaption[hidden] { display: none !important; }
   #cutscenePips {
     display: flex;
     gap: 6px;
-    margin-top: 8px;
+    margin: 2px 0 0;
     flex: 0 0 auto;
+    position: relative;
+    z-index: 1;
   }
   .cutscenePip {
     width: 10px;
@@ -1057,18 +1082,29 @@
   }
   #cutsceneEndCard {
     width: min(520px, 100%);
-    padding: 14px 16px;
+    padding: 16px 16px 14px;
+    margin-top: 4px;
     background: rgba(10, 8, 16, 0.94);
     border: 3px solid #c9a227;
     text-align: center;
     box-sizing: border-box;
+    flex: 0 0 auto;
+    position: relative;
+    z-index: 2;
+    overflow: visible;
   }
   #cutsceneEndCard[hidden] { display: none !important; }
+  #cutsceneOverlay[data-end="1"] #cutsceneCanvas {
+    width: min(960px, calc(100vw - 24px), calc((100dvh - 280px) * 16 / 9));
+    max-height: min(280px, calc(100dvh - 280px));
+  }
   #cutsceneEndKicker {
     color: #c9a227;
     font-size: 12px;
     letter-spacing: 1.4px;
-    margin-bottom: 6px;
+    margin: 0 0 6px;
+    line-height: 1.35;
+    overflow: visible;
   }
   #cutsceneEndTitle {
     color: #ffe9a0;
@@ -1087,23 +1123,34 @@
     gap: 8px;
   }
   @media (max-width: 520px) {
-    #cutsceneOverlay { padding: 8px; justify-content: flex-start; }
+    #cutsceneOverlay { padding: 10px 8px 18px; justify-content: flex-start; gap: 8px; }
     #cutsceneCaption { font-size: 12px; min-height: 64px; }
     #cutsceneEndTitle { font-size: 18px; }
     #cutsceneCanvas {
       width: min(100%, calc(100vw - 16px));
+      max-height: min(46dvh, 360px);
       aspect-ratio: 6 / 7;
     }
+    #cutsceneOverlay[data-end="1"] #cutsceneCanvas {
+      width: min(100%, calc(100vw - 16px));
+      max-height: min(34dvh, 260px);
+      aspect-ratio: 6 / 7;
+    }
+    #cutsceneEndCard { padding: 16px 12px 14px; margin-top: 6px; }
     #cutsceneControls button,
     #cutsceneEndCard button { min-width: 140px; min-height: 48px; }
   }
   @media (max-height: 680px) {
     #cutsceneOverlay { padding: 8px; gap: 8px; }
-    #cutsceneCaption { min-height: 44px; font-size: 12px; margin-top: 8px; }
-    #cutscenePips { margin-top: 8px; }
+    #cutsceneCaption { min-height: 44px; font-size: 12px; margin-top: 2px; }
+    #cutscenePips { margin-top: 2px; }
     #cutsceneCanvas {
-      width: min(960px, calc(100vw - 20px), calc((100dvh - 176px) * 16 / 9));
-      max-height: calc(100dvh - 176px);
+      width: min(960px, calc(100vw - 20px), calc((100dvh - 196px) * 16 / 9));
+      max-height: calc(100dvh - 196px);
+    }
+    #cutsceneOverlay[data-end="1"] #cutsceneCanvas {
+      width: min(720px, calc(100vw - 20px), calc((100dvh - 250px) * 16 / 9));
+      max-height: min(220px, calc(100dvh - 250px));
     }
   }
   .selectFooter {
@@ -1754,6 +1801,7 @@
     #aggroBtn { top: 8px; right: 8px; min-height: 32px; font-size: 10px; min-width: 84px; }
     #chaptersBtn { top: 8px; right: 98px; min-height: 32px; font-size: 10px; min-width: 76px; }
     body[data-mode="chapter1"] #chaptersBtn,
+    body[data-mode="chapter2"] #chaptersBtn,
     body[data-mode="arena"] #chaptersBtn { right: 8px; }
     #zoneSelect {
       top: 8px;
@@ -1908,6 +1956,12 @@
   <div id="ch1ZoneTitle" hidden>
     <div class="zoneKicker">CHAPTER 1</div>
     <div class="zoneName">Village of Barovia</div>
+  </div>
+  <div id="ch2Complete" hidden>
+    <div id="ch2CompleteKicker">CHAPTER 2 COMPLETE</div>
+    <div id="ch2CompleteTitle">Village of Barovia</div>
+    <div id="ch2CompleteSub">Doru is laid to rest. The road east leads to Tser Pool Encampment, where Madam Eva waits among the Vistani tents.</div>
+    <button id="ch2CompleteBtn" type="button">Return to Chapter Select</button>
   </div>
   <button id="chaptersBtn" type="button" hidden>Chapters</button>
   <select id="zoneSelect" hidden aria-label="Chapter zone"></select>
@@ -2141,7 +2195,7 @@
     <div id="cutsceneEndTitle">CHAPTER 2</div>
     <div id="cutsceneEndSub">Chapter 2: Village of Barovia</div>
     <div id="cutsceneEndActions">
-      <button id="cutsceneContinueBtn" type="button">Continue to Chapter Select</button>
+      <button id="cutsceneContinueBtn" type="button">Continue to Chapter 2</button>
       <button id="cutsceneReplayEndBtn" type="button">Replay Cutscene</button>
     </div>
   </div>
@@ -2173,6 +2227,7 @@
 <script src="./js/zones.js"></script>
 <script src="./js/save.js"></script>
 <script src="./js/chapter1.js"></script>
+<script src="./js/chapter2.js"></script>
 <script src="./js/cutscene.js"></script>
 <script src="./js/inventory.js"></script>
 <script src="./js/qr.js"></script>

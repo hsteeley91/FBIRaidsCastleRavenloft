@@ -211,6 +211,7 @@ window.addEventListener('keydown', e => {
   if (ATTACK_KEYS[k]) {
     if (inSandbox) attackQueued = true;
     else if (window.Ravenloft && window.Ravenloft.mode === 'chapter1' && window.Chapter1) Chapter1.queueAttack();
+    else if (window.Ravenloft && window.Ravenloft.mode === 'chapter2' && window.Chapter2) Chapter2.queueAttack();
     else if (window.Ravenloft && window.Ravenloft.mode === 'arena' && window.Arena) Arena.queueAttack();
     e.preventDefault();
   }
@@ -234,6 +235,7 @@ bindHold(document.getElementById('rightBtn'), () => { keys['arrowright'] = true;
 bindHold(document.getElementById('jumpBtn'), () => { jumpQueued = true; keys[' '] = true; }, () => { keys[' '] = false; });
 bindHold(document.getElementById('attackBtn'), () => {
   if (window.Ravenloft && window.Ravenloft.mode === 'chapter1' && window.Chapter1) Chapter1.queueAttack();
+  else if (window.Ravenloft && window.Ravenloft.mode === 'chapter2' && window.Chapter2) Chapter2.queueAttack();
   else attackQueued = true;
   document.getElementById('attackBtn').classList.add('held');
 }, () => document.getElementById('attackBtn').classList.remove('held'));
