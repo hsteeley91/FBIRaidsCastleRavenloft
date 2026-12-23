@@ -170,6 +170,10 @@
   const Z5_GRAND_STAIR_Y = 10.25;
   const Z5_SERVANT_STAIR_X = 3.35;
   const Z5_SERVANT_STAIR_Y = 8.55;
+  const Z4_GRAND_LANDING_X = 12.15;
+  const Z4_GRAND_LANDING_Y = 12.35;
+  const Z5_GRAND_LANDING_X = 11.85;
+  const Z5_GRAND_LANDING_Y = 10.45;
   const Z5_SECRET_DOOR_X = 13.55;
   const Z5_SECRET_DOOR_Y = 12.45;
   const Z5_ATTIC_STAIR_X = 14.15;
@@ -230,6 +234,8 @@
   let applyingCoopZone = false;
   let lastEnemySync = 0;
   let lastScaledPartyCount = 1;
+  let stairPrompt = null;
+  let stairPromptIndex = 0;
 
   function hash(x, y) {
     let n = (x * 374761393 + y * 668265263) | 0;
@@ -1897,9 +1903,9 @@
     if (spawnOverride) {
       placeAtSpawn(spawnOverride, carry);
     } else if (nextZone === 5) {
-      placeAtSpawn({ wx: Z5_SPAWN_X, wy: Z5_SPAWN_Y, facingX: 1, facingY: 0 }, carry);
+      placeAtSpawn({ wx: Z5_GRAND_LANDING_X, wy: Z5_GRAND_LANDING_Y, facingX: -1, facingY: 0 }, carry);
     } else if (nextZone === 4 && fromZone === 5) {
-      placeAtSpawn({ wx: Z4_THIRD_RETURN_X, wy: Z4_THIRD_RETURN_Y, facingX: -1, facingY: 1 }, carry);
+      placeAtSpawn({ wx: Z4_GRAND_LANDING_X, wy: Z4_GRAND_LANDING_Y, facingX: -1, facingY: 0 }, carry);
     } else if (nextZone === 4) {
       placeAtSpawn({ wx: Z4_SPAWN_X, wy: Z4_SPAWN_Y, facingX: -1, facingY: 0 }, carry);
     } else if (nextZone === 3 && fromZone === 4) {
@@ -1914,6 +1920,7 @@
       placeAtSpawn({ wx: WOODS_RETURN_X, wy: WOODS_RETURN_Y, facingX: 1, facingY: 1 }, carry);
     }
     transitionGrace = 50;
+    closeStairPrompt();
     zoneTitle = {
       kicker: 'CHAPTER 1',
       name: zoneLabelFor(nextZone),
@@ -2125,7 +2132,7 @@
 
   function update() {
     if (!running || !player) return;
-    if (global.Ravenloft && (global.Ravenloft.patchNotesOpen || global.Ravenloft.saveModalOpen || global.Ravenloft.coopModalOpen || global.Ravenloft.inventoryModalOpen)) {
+    if (global.Ravenloft && (global.Ravenloft.patchNotesOpen || global.Ravenloft.saveModalOpen || global.Ravenloft.coopModalOpen || global.Ravenloft.inventoryModalOpen || global.Ravenloft.stairModalOpen)) {
       tick++;
       return;
     }
@@ -3618,6 +3625,7 @@
     dialogue = null;
     transition = null;
     zoneTitle = null;
+    closeStairPrompt();
     const hud = document.getElementById('ch1Hud');
     const bannerEl = document.getElementById('ch1Banner');
     const dialogueEl = document.getElementById('ch1Dialogue');
@@ -3626,6 +3634,7 @@
     if (bannerEl) bannerEl.hidden = true;
     if (dialogueEl) dialogueEl.hidden = true;
     if (titleEl) titleEl.hidden = true;
+    closeStairPrompt();
     if (global.RavenloftInventory && RavenloftInventory.close) RavenloftInventory.close();
     if (global.RavenloftInventory && RavenloftInventory.sync) RavenloftInventory.sync();
   }
@@ -3963,7 +3972,7 @@
     addProp({ kind: 'dh_hearth', wx: 2.55, wy: 12.55, r: 0.42, solid: true, sort: 2.55 + 12.55, flicker: 7, red: true });
     addProp({ kind: 'dh_portrait', wx: 2.55, wy: 12.15, r: 0.1, solid: false, sort: 2.55 + 12.05 });
     addProp({ kind: 'dh_panel', wx: 8.55, wy: 11.35, r: 0.12, solid: false, sort: 8.55 + 11.35 });
-    addProp({ kind: 'dh_grandstair', wx: 14.55, wy: 12.85, r: 0.78, solid: true, sort: 14.55 + 12.85 });
+    addProp({ kind: 'dh_grandstair', wx: 14.55, wy: 12.85, r: 0.88, solid: true, sort: 14.55 + 12.85, badge: '▲ 2F', dir: 'up' });
     addProp({ kind: 'dh_cloakhooks', wx: 7.15, wy: 8.45, r: 0.16, solid: false, sort: 7.15 + 8.45 });
 
     addProp({ kind: 'dh_wolf', wx: 9.15, wy: 16.55, r: 0.28, solid: true, sort: 9.15 + 16.55, face: 1 });
@@ -4046,7 +4055,7 @@
     });
     if (open) {
       if (!props.some(p => p.kind === 'dh_servantstair')) {
-        addDeathHouseProp({ kind: 'dh_servantstair', wx: 3.15, wy: 8.85, r: 0.42, solid: true, sort: 3.15 + 8.85 });
+        addDeathHouseProp({ kind: 'dh_servantstair', wx: 3.15, wy: 8.85, r: 0.52, solid: true, sort: 3.15 + 8.85, badge: '▲ 2F', dir: 'up' });
       }
     } else {
       for (let r = 8; r <= 9; r++) {
@@ -4076,6 +4085,211 @@
     };
   }
 
+  function stairFloorLabel() {
+    if (zone === 5) return '3F';
+    if (zone === 4) return '2F';
+    return '1F';
+  }
+
+  function takeStairs(toZone, spawn) {
+    closeStairPrompt();
+    if (transitionGrace <= 0) beginTransition(toZone, { spawn: spawn });
+  }
+
+  function stairPromptSpec(kind) {
+    const floor = stairFloorLabel();
+    if (kind === 'attic') {
+      return {
+        title: 'Attic Stair · ' + floor,
+        note: 'Narrow dust-choked stairs ascend into the Attic (coming next).',
+        options: [
+          { label: 'Inspect Attic Stairs', stay: true, run: function () {
+            banner = { text: 'Narrow dust-choked stairs ascend into the Attic (coming next).', life: 150 };
+          } },
+          { label: 'Stay on ' + floor, stay: true }
+        ]
+      };
+    }
+    if (zone === 3 && kind === 'grand') {
+      return {
+        title: 'Main Staircase · 1F',
+        note: 'The grand red-marble stair climbs to the Upper Hall.',
+        options: [
+          { label: 'Go Up to 2F', run: function () {
+            takeStairs(4, { wx: Z4_GRAND_LANDING_X, wy: Z4_GRAND_LANDING_Y, facingX: -1, facingY: 0 });
+          } },
+          { label: 'Stay on 1F', stay: true }
+        ]
+      };
+    }
+    if (zone === 3 && kind === 'servant') {
+      return {
+        title: 'Servant Spiral Stair · 1F',
+        note: 'A narrow servant spiral climbs toward the Second Floor.',
+        options: [
+          { label: 'Go Up to 2F', run: function () {
+            takeStairs(4, { wx: Z4_SERVANT_SPAWN_X, wy: Z4_SERVANT_SPAWN_Y, facingX: 1, facingY: 0 });
+          } },
+          { label: 'Stay on 1F', stay: true }
+        ]
+      };
+    }
+    if (zone === 4 && kind === 'grand') {
+      return {
+        title: 'Main Staircase · 2F',
+        note: 'The grand stair climbs to the Third Floor and descends to the Main Hall.',
+        options: [
+          { label: 'Go Up to 3F', run: function () {
+            takeStairs(5, { wx: Z5_GRAND_LANDING_X, wy: Z5_GRAND_LANDING_Y, facingX: -1, facingY: 0 });
+          } },
+          { label: 'Go Down to 1F', run: function () {
+            takeStairs(3, { wx: Z3_GRAND_RETURN_X, wy: Z3_GRAND_RETURN_Y, facingX: -1, facingY: 1 });
+          } },
+          { label: 'Stay on 2F', stay: true }
+        ]
+      };
+    }
+    if (zone === 4 && kind === 'servant') {
+      return {
+        title: 'Servant Spiral Stair · 2F',
+        note: 'The servant spiral climbs to the Third Floor and descends to the First Floor.',
+        options: [
+          { label: 'Go Up to 3F', run: function () {
+            takeStairs(5, { wx: Z5_SERVANT_SPAWN_X, wy: Z5_SERVANT_SPAWN_Y, facingX: 1, facingY: 0 });
+          } },
+          { label: 'Go Down to 1F', run: function () {
+            if (!servantStairOpen()) discoverServantStair();
+            takeStairs(3, { wx: Z3_SERVANT_RETURN_X, wy: Z3_SERVANT_RETURN_Y, facingX: 1, facingY: 1 });
+          } },
+          { label: 'Stay on 2F', stay: true }
+        ]
+      };
+    }
+    if (zone === 4 && kind === 'third') {
+      return {
+        title: 'Third Floor Stair · 2F',
+        note: 'A narrow stairwell climbs toward the Third Floor landing.',
+        options: [
+          { label: 'Go Up to 3F', run: function () {
+            takeStairs(5, { wx: Z5_GRAND_LANDING_X, wy: Z5_GRAND_LANDING_Y, facingX: -1, facingY: 0 });
+          } },
+          { label: 'Stay on 2F', stay: true }
+        ]
+      };
+    }
+    if (zone === 5 && kind === 'grand') {
+      return {
+        title: 'Main Staircase · 3F',
+        note: 'The curved stair descends to the Second Floor landing.',
+        options: [
+          { label: 'Go Down to 2F', run: function () {
+            takeStairs(4, { wx: Z4_GRAND_LANDING_X, wy: Z4_GRAND_LANDING_Y, facingX: -1, facingY: 0 });
+          } },
+          { label: 'Stay on 3F', stay: true }
+        ]
+      };
+    }
+    if (zone === 5 && kind === 'servant') {
+      return {
+        title: 'Servant Spiral Stair · 3F',
+        note: 'The servant spiral descends to the Second Floor. The shaft continues upward toward the Attic.',
+        options: [
+          { label: 'Go Down to 2F', run: function () {
+            takeStairs(4, { wx: Z4_SERVANT_SPAWN_X, wy: Z4_SERVANT_SPAWN_Y, facingX: 1, facingY: 0 });
+          } },
+          { label: 'Stay on 3F', stay: true }
+        ]
+      };
+    }
+    return null;
+  }
+
+  function renderStairPrompt() {
+    const overlay = document.getElementById('stairOverlay');
+    const title = document.getElementById('stairModalTitle');
+    const note = document.getElementById('stairModalNote');
+    const actions = document.getElementById('stairModalActions');
+    if (!overlay || !title || !note || !actions) return;
+    if (!stairPrompt) {
+      overlay.hidden = true;
+      actions.innerHTML = '';
+      return;
+    }
+    overlay.hidden = false;
+    title.textContent = stairPrompt.title;
+    note.textContent = stairPrompt.note || '';
+    actions.innerHTML = '';
+    stairPrompt.options.forEach(function (opt, i) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = (i + 1) + '. ' + opt.label;
+      if (opt.stay) btn.className = 'stairStay';
+      if (i === stairPromptIndex) btn.style.outline = '2px solid #ffe9a0';
+      btn.addEventListener('pointerdown', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        chooseStairOption(i);
+      });
+      actions.appendChild(btn);
+    });
+  }
+
+  function openStairPrompt(kind) {
+    const spec = stairPromptSpec(kind);
+    if (!spec) return;
+    stairPrompt = spec;
+    stairPromptIndex = 0;
+    interactQueued = false;
+    if (global.Ravenloft) global.Ravenloft.stairModalOpen = true;
+    renderStairPrompt();
+  }
+
+  function closeStairPrompt() {
+    stairPrompt = null;
+    stairPromptIndex = 0;
+    if (global.Ravenloft) global.Ravenloft.stairModalOpen = false;
+    renderStairPrompt();
+  }
+
+  function chooseStairOption(index) {
+    if (!stairPrompt || !stairPrompt.options[index]) return;
+    const opt = stairPrompt.options[index];
+    closeStairPrompt();
+    if (opt.run) opt.run();
+  }
+
+  function handleStairKey(e) {
+    if (!stairPrompt) return;
+    const key = e.key;
+    if (key === 'Escape') {
+      e.preventDefault();
+      closeStairPrompt();
+      return;
+    }
+    if (key === 'ArrowDown' || key === 'ArrowRight') {
+      e.preventDefault();
+      stairPromptIndex = (stairPromptIndex + 1) % stairPrompt.options.length;
+      renderStairPrompt();
+      return;
+    }
+    if (key === 'ArrowUp' || key === 'ArrowLeft') {
+      e.preventDefault();
+      stairPromptIndex = (stairPromptIndex + stairPrompt.options.length - 1) % stairPrompt.options.length;
+      renderStairPrompt();
+      return;
+    }
+    if (key === 'Enter' || key === ' ') {
+      e.preventDefault();
+      chooseStairOption(stairPromptIndex);
+      return;
+    }
+    const num = Number(key);
+    if (num >= 1 && num <= stairPrompt.options.length) {
+      e.preventDefault();
+      chooseStairOption(num - 1);
+    }
+  }
+
   function deathHouseAtExitDoor() {
     if (!player || zone !== 3 || currentZoneId !== 'death_house_1f') return false;
     // Front doors sit on the south edge of the 1A portico.
@@ -4091,9 +4305,9 @@
       { id: 'portrait', wx: 3.15, wy: 12.45, near: 1.25, flag: 'inspectedDurstPortrait', text: 'Durst family portrait: Gustav and Elisabeth stand behind Rose and Thorn, the children smiling as if the house were still kind.' },
       { id: 'hearth', wx: 2.7, wy: 12.55, near: 1.2, text: 'A red-marble fireplace crackles with warm, restless firelight.' },
       { id: 'panel', wx: 8.55, wy: 11.55, near: 1.2, flag: 'inspectedHallPaneling', text: 'Oak paneling carved with roses. Look closer: tiny skulls and serpentine vines hide among the blooms.' },
-      { id: 'grand', wx: Z3_GRAND_STAIR_X, wy: Z3_GRAND_STAIR_Y, near: 1.35, flag: 'inspectedGrandStair', text: 'Stairs up to 2nd Floor. Inspect [E] or step onto the grand red-marble spiral to climb to the Upper Hall.' },
+      { id: 'grand', wx: Z3_GRAND_STAIR_X, wy: Z3_GRAND_STAIR_Y, near: 1.45, flag: 'inspectedGrandStair', text: 'Main Staircase — Press Inspect [E] to take stairs' },
       servantStairOpen()
-        ? { id: 'servant', wx: Z3_SERVANT_STAIR_X, wy: Z3_SERVANT_STAIR_Y, near: 1.2, flag: 'inspectedServantStair', text: 'A narrow servant spiral staircase climbs toward the Second Floor. Inspect [E] or step onto the stair.' }
+        ? { id: 'servant', wx: Z3_SERVANT_STAIR_X, wy: Z3_SERVANT_STAIR_Y, near: 1.35, flag: 'inspectedServantStair', text: 'Servant Spiral Stair — Press Inspect [E] to take stairs' }
         : { id: 'servant-secret', wx: 3.35, wy: 10.55, near: 1.25, text: 'Oak paneling carved with roses. A faint draft slips from a hairline seam.' },
       { id: 'cloak', wx: 7.15, wy: 8.7, near: 1.15, flag: 'inspectedCloakCloset', text: 'Cloak closet: black traveling cloaks and a lonely top hat on a high shelf.' },
       ...(servantStairOpen() ? [] : [
@@ -4137,17 +4351,9 @@
       } else if (best.id === 'servant-secret') {
         discoverServantStair();
       } else if (best.id === 'grand') {
-        if (transitionGrace <= 0) {
-          beginTransition(4, {
-            spawn: { wx: Z4_SPAWN_X, wy: Z4_SPAWN_Y, facingX: -1, facingY: 0 }
-          });
-        }
+        openStairPrompt('grand');
       } else if (best.id === 'servant') {
-        if (transitionGrace <= 0) {
-          beginTransition(4, {
-            spawn: { wx: Z4_SERVANT_SPAWN_X, wy: Z4_SERVANT_SPAWN_Y, facingX: 1, facingY: 0 }
-          });
-        }
+        openStairPrompt('servant');
       } else if (best.id === 'exit') {
         if (transitionGrace <= 0 && deathHouseAtExitDoor()) {
           beginTransition(2, {
@@ -4167,20 +4373,6 @@
       });
     }
 
-    const grandDist = Math.hypot(player.wx - Z3_GRAND_STAIR_X, player.wy - Z3_GRAND_STAIR_Y);
-    if (transitionGrace <= 0 && grandDist < 1.22) {
-      beginTransition(4, {
-        spawn: { wx: Z4_SPAWN_X, wy: Z4_SPAWN_Y, facingX: -1, facingY: 0 }
-      });
-    }
-    if (servantStairOpen()) {
-      const servantDist = Math.hypot(player.wx - Z3_SERVANT_STAIR_X, player.wy - Z3_SERVANT_STAIR_Y);
-      if (transitionGrace <= 0 && servantDist < 1.08) {
-        beginTransition(4, {
-          spawn: { wx: Z4_SERVANT_SPAWN_X, wy: Z4_SERVANT_SPAWN_Y, facingX: 1, facingY: 0 }
-        });
-      }
-    }
   }
 
   function deathHouse2FRoomLabel() {
@@ -4326,7 +4518,7 @@
     addProp({ kind: 'dh_armor', wx: 11.15, wy: 9.45, r: 0.22, solid: true, sort: 11.15 + 9.45 });
     addProp({ kind: 'dh_oillamp', wx: 5.15, wy: 9.55, r: 0.1, solid: false, sort: 5.15 + 9.55, flicker: 5 });
     addProp({ kind: 'dh_oillamp', wx: 9.85, wy: 12.55, r: 0.1, solid: false, sort: 9.85 + 12.55, flicker: 14 });
-    addProp({ kind: 'dh_grandstair', wx: 13.45, wy: 11.15, r: 0.78, solid: true, sort: 13.45 + 11.15, label: '1F' });
+    addProp({ kind: 'dh_grandstair', wx: 13.45, wy: 11.15, r: 0.88, solid: true, sort: 13.45 + 11.15, badge: '▲ 3F / ▼ 1F', dir: 'both' });
 
     addProp({ kind: 'dh_bookshelf', wx: 2.45, wy: 3.15, r: 0.28, solid: true, sort: 2.45 + 3.15 });
     addProp({ kind: 'dh_bookshelf', wx: 2.45, wy: 5.55, r: 0.28, solid: true, sort: 2.45 + 5.55 });
@@ -4339,8 +4531,8 @@
     addProp({ kind: 'dh_bed', wx: 13.55, wy: 5.55, r: 0.34, solid: true, sort: 13.55 + 5.55 });
     addProp({ kind: 'dh_bed', wx: 13.55, wy: 7.45, r: 0.34, solid: true, sort: 13.55 + 7.45 });
     addProp({ kind: 'dh_dumbwaiter', wx: 11.25, wy: 7.55, r: 0.22, solid: true, sort: 11.25 + 7.55 });
-    addProp({ kind: 'dh_servantstair', wx: 10.45, wy: 6.45, r: 0.42, solid: true, sort: 10.45 + 6.45, label: '1F' });
-    addProp({ kind: 'dh_thirdstair', wx: 14.45, wy: 6.45, r: 0.48, solid: true, sort: 14.45 + 6.45, label: '3F' });
+    addProp({ kind: 'dh_servantstair', wx: 10.45, wy: 6.45, r: 0.52, solid: true, sort: 10.45 + 6.45, badge: '▲ 3F / ▼ 1F', dir: 'both' });
+    addProp({ kind: 'dh_thirdstair', wx: 14.45, wy: 6.45, r: 0.55, solid: true, sort: 14.45 + 6.45, badge: '▲ 3F', dir: 'up' });
 
     addProp({ kind: 'dh_harpsichord', wx: 4.55, wy: 16.15, r: 0.42, solid: true, sort: 4.55 + 16.15 });
     addProp({ kind: 'dh_stainedglass', wx: 2.45, wy: 15.15, r: 0.12, solid: false, sort: 2.45 + 15.15 });
@@ -4367,13 +4559,6 @@
     syncLibrarySecretGeometry();
   }
 
-  function descendServantStairFrom2F() {
-    if (!servantStairOpen()) discoverServantStair();
-    beginTransition(3, {
-      spawn: { wx: Z3_SERVANT_RETURN_X, wy: Z3_SERVANT_RETURN_Y, facingX: 1, facingY: 1 }
-    });
-  }
-
   function updateDeathHouse2FInspect() {
     if (zone !== 4 || currentZoneId !== 'death_house_2f') return;
     const secretOpen = librarySecretOpen();
@@ -4381,11 +4566,11 @@
       { id: 'hall', wx: 7.55, wy: 11.15, near: 1.35, flag: 'inspectedUpperHall', text: 'The Upper Hall landing: grand marble stair, ornate oil lamps, and black plate armor standing watch.' },
       { id: 'portrait', wx: 3.25, wy: 9.55, near: 1.25, flag: 'inspectedDurstFamilyPortrait', text: 'Durst family portrait: Gustav and Elisabeth, Elisabeth holding baby Walter, with Rose and Thorn posed before the dark hall.' },
       { id: 'armor', wx: 3.35, wy: 11.25, near: 1.15, flag: 'inspectedUpperArmor', text: 'Black suits of plate armor line the hall. One visor seems to follow you.' },
-      { id: 'grand', wx: Z4_GRAND_STAIR_X, wy: Z4_GRAND_STAIR_Y, near: 1.35, text: 'Grand marble staircase down to the First Floor Main Hall. Inspect [E] or step onto the landing.' },
+      { id: 'grand', wx: Z4_GRAND_STAIR_X, wy: Z4_GRAND_STAIR_Y, near: 1.45, text: 'Main Staircase — Press Inspect [E] to take stairs' },
       { id: 'servants', wx: 13.15, wy: 6.55, near: 1.3, flag: 'inspectedServantsRoom', text: 'Modest servants\' quarters: narrow beds, a cold hearth-stone, and the hush of old labor.' },
       { id: 'dumb2', wx: 11.25, wy: 7.55, near: 1.15, flag: 'inspectedServantsDumbwaiter', text: 'The dumbwaiter shaft continues through the house, rope vanishing into the dark above and below.' },
-      { id: 'servant', wx: Z4_SERVANT_STAIR_X, wy: Z4_SERVANT_STAIR_Y, near: 1.2, text: 'Servant spiral staircase down to the First Floor. Inspect [E] or step onto the stair.' },
-      { id: 'third', wx: Z4_THIRD_STAIR_X, wy: Z4_THIRD_STAIR_Y, near: 1.25, flag: 'inspectedThirdFloorStair', text: 'A narrow stairwell climbs toward the Third Floor landing. Inspect [E] or step onto the stair.' },
+      { id: 'servant', wx: Z4_SERVANT_STAIR_X, wy: Z4_SERVANT_STAIR_Y, near: 1.35, text: 'Servant Spiral Stair — Press Inspect [E] to take stairs' },
+      { id: 'third', wx: Z4_THIRD_STAIR_X, wy: Z4_THIRD_STAIR_Y, near: 1.4, flag: 'inspectedThirdFloorStair', text: 'Third Floor Stair — Press Inspect [E] to take stairs' },
       { id: 'library', wx: 5.15, wy: 4.55, near: 1.35, flag: 'inspectedLibrary', text: 'Red-draped mahogany library: crowded shelves, a writing desk, and the smell of old vellum.' },
       secretOpen
         ? { id: 'secretdoor', wx: Z4_SECRET_DOOR_X, wy: Z4_SECRET_DOOR_Y, near: 1.2, text: 'The hidden library door stands open into the Secret Room.' }
@@ -4420,19 +4605,11 @@
       } else if (best.id === 'chest') {
         lootSecretChest();
       } else if (best.id === 'grand') {
-        if (transitionGrace <= 0) {
-          beginTransition(3, {
-            spawn: { wx: Z3_GRAND_RETURN_X, wy: Z3_GRAND_RETURN_Y, facingX: -1, facingY: 1 }
-          });
-        }
+        openStairPrompt('grand');
       } else if (best.id === 'servant') {
-        if (transitionGrace <= 0) descendServantStairFrom2F();
+        openStairPrompt('servant');
       } else if (best.id === 'third') {
-        if (transitionGrace <= 0) {
-          beginTransition(5, {
-            spawn: { wx: Z5_SPAWN_X, wy: Z5_SPAWN_Y, facingX: 1, facingY: 0 }
-          });
-        }
+        openStairPrompt('third');
       } else if (best.id === 'secretdoor' && secretOpen) {
         banner = { text: best.text, life: 120 };
       } else {
@@ -4440,22 +4617,6 @@
       }
     }
 
-    const grandDist = Math.hypot(player.wx - Z4_GRAND_STAIR_X, player.wy - Z4_GRAND_STAIR_Y);
-    if (transitionGrace <= 0 && grandDist < 1.22) {
-      beginTransition(3, {
-        spawn: { wx: Z3_GRAND_RETURN_X, wy: Z3_GRAND_RETURN_Y, facingX: -1, facingY: 1 }
-      });
-    }
-    const servantDist = Math.hypot(player.wx - Z4_SERVANT_STAIR_X, player.wy - Z4_SERVANT_STAIR_Y);
-    if (transitionGrace <= 0 && servantDist < 1.08) {
-      descendServantStairFrom2F();
-    }
-    const thirdDist = Math.hypot(player.wx - Z4_THIRD_STAIR_X, player.wy - Z4_THIRD_STAIR_Y);
-    if (transitionGrace <= 0 && thirdDist < 1.05) {
-      beginTransition(5, {
-        spawn: { wx: Z5_SPAWN_X, wy: Z5_SPAWN_Y, facingX: 1, facingY: 0 }
-      });
-    }
   }
 
   function deathHouse3FRoomLabel() {
@@ -4494,7 +4655,7 @@
     });
     if (open) {
       if (!props.some(p => p.kind === 'dh_atticstair')) {
-        addDeathHouseProp({ kind: 'dh_atticstair', wx: Z5_ATTIC_STAIR_X, wy: Z5_ATTIC_STAIR_Y, r: 0.42, solid: true, sort: Z5_ATTIC_STAIR_X + Z5_ATTIC_STAIR_Y, label: 'ATTIC' });
+        addDeathHouseProp({ kind: 'dh_atticstair', wx: Z5_ATTIC_STAIR_X, wy: Z5_ATTIC_STAIR_Y, r: 0.55, solid: true, sort: Z5_ATTIC_STAIR_X + Z5_ATTIC_STAIR_Y, badge: '▲ ATTIC', dir: 'up' });
       }
     } else {
       for (let r = 12; r <= 13; r++) {
@@ -4641,9 +4802,9 @@
     addProp({ kind: 'dh_crate', wx: 2.55, wy: 7.45, r: 0.26, solid: true, sort: 2.55 + 7.45 });
     addProp({ kind: 'dh_crate', wx: 5.55, wy: 9.55, r: 0.26, solid: true, sort: 5.55 + 9.55 });
     addProp({ kind: 'dh_chair', wx: 5.45, wy: 7.55, r: 0.16, solid: true, sort: 5.45 + 7.55 });
-    addProp({ kind: 'dh_servantstair', wx: Z5_SERVANT_STAIR_X, wy: Z5_SERVANT_STAIR_Y, r: 0.42, solid: true, sort: Z5_SERVANT_STAIR_X + Z5_SERVANT_STAIR_Y, label: '2F' });
+    addProp({ kind: 'dh_servantstair', wx: Z5_SERVANT_STAIR_X, wy: Z5_SERVANT_STAIR_Y, r: 0.52, solid: true, sort: Z5_SERVANT_STAIR_X + Z5_SERVANT_STAIR_Y, badge: '▼ 2F', dir: 'down' });
 
-    addProp({ kind: 'dh_grandstair', wx: Z5_GRAND_STAIR_X, wy: Z5_GRAND_STAIR_Y, r: 0.78, solid: true, sort: Z5_GRAND_STAIR_X + Z5_GRAND_STAIR_Y, label: '2F' });
+    addProp({ kind: 'dh_grandstair', wx: Z5_GRAND_STAIR_X, wy: Z5_GRAND_STAIR_Y, r: 0.88, solid: true, sort: Z5_GRAND_STAIR_X + Z5_GRAND_STAIR_Y, badge: '▼ 2F', dir: 'down' });
     addProp({ kind: 'dh_oillamp', wx: 9.15, wy: 8.55, r: 0.1, solid: false, sort: 9.15 + 8.55, flicker: 6 });
     addProp({ kind: 'dh_oillamp', wx: 12.35, wy: 11.55, r: 0.1, solid: false, sort: 12.35 + 11.55, flicker: 15 });
     addProp({ kind: 'dh_atticdoor', wx: Z5_SECRET_DOOR_X, wy: Z5_SECRET_DOOR_Y, r: 0.12, solid: false, sort: Z5_SECRET_DOOR_X + Z5_SECRET_DOOR_Y });
@@ -4677,24 +4838,12 @@
     syncAtticSecretGeometry();
   }
 
-  function descendFrom3FLanding() {
-    beginTransition(4, {
-      spawn: { wx: Z4_THIRD_RETURN_X, wy: Z4_THIRD_RETURN_Y, facingX: -1, facingY: 1 }
-    });
-  }
-
-  function descendServantStairFrom3F() {
-    beginTransition(4, {
-      spawn: { wx: Z4_SERVANT_SPAWN_X, wy: Z4_SERVANT_SPAWN_Y, facingX: 1, facingY: 0 }
-    });
-  }
-
   function updateDeathHouse3FInspect() {
     if (zone !== 5 || currentZoneId !== 'death_house_3f') return;
     const secretOpen = atticSecretOpen();
     const spots = [
       { id: 'landing', wx: 10.25, wy: 10.45, near: 1.35, flag: 'inspectedThirdLanding', text: 'The third-floor landing: a curved stair down, oil lamps, and doors to the master suite, storage, and nursemaid\'s rooms.' },
-      { id: 'grand', wx: Z5_GRAND_STAIR_X, wy: Z5_GRAND_STAIR_Y, near: 1.35, text: 'Curved staircase down to the Second Floor stairwell. Inspect [E] or step onto the landing.' },
+      { id: 'grand', wx: Z5_GRAND_STAIR_X, wy: Z5_GRAND_STAIR_Y, near: 1.45, text: 'Main Staircase — Press Inspect [E] to take stairs' },
       { id: 'master', wx: 9.55, wy: 4.15, near: 1.35, flag: 'inspectedMasterSuite', text: 'Master suite: a four-poster bed, bearskin rug, cold hearth, and Elisabeth\'s vanity.' },
       { id: 'jewelry', wx: 11.55, wy: 4.65, near: 1.2, text: storyFlags.lootedJewelryBox
         ? 'The jewelry box is empty. The locket and holy water are already in your pack.'
@@ -4704,7 +4853,7 @@
         ? 'Dusty hangers and cedar. The Durst mourning clothes are already in your pack.'
         : 'Master closet: dusty Durst garments hang in the dark. Inspect [E] to search them.' },
       { id: 'storage', wx: 4.15, wy: 8.55, near: 1.3, flag: 'inspectedStorageRoom', text: 'Storage room: spare furniture, crates, and the servant spiral. The shaft continues up toward the Attic.' },
-      { id: 'servant', wx: Z5_SERVANT_STAIR_X, wy: Z5_SERVANT_STAIR_Y, near: 1.2, text: 'Servant spiral staircase down to the Second Floor. The shaft continues upward toward the Attic. Inspect [E] or step onto the stair to descend.' },
+      { id: 'servant', wx: Z5_SERVANT_STAIR_X, wy: Z5_SERVANT_STAIR_Y, near: 1.35, text: 'Servant Spiral Stair — Press Inspect [E] to take stairs' },
       { id: 'broom', wx: 3.15, wy: 13.15, near: 1.2, flag: 'inspectedBroomCloset', text: 'Broom closet: buckets, a cracked dustpan, and a broom that does not stay still.' },
       { id: 'nurse', wx: 11.25, wy: 15.55, near: 1.35, flag: 'inspectedNursemaidSuite', text: 'Nursemaid\'s suite: a narrow bed, vanity, and hearth. The air is colder here, as if someone still keeps watch.' },
       { id: 'nursery', wx: 3.65, wy: 16.25, near: 1.25, text: storyFlags.lootedSwaddledBundle
@@ -4712,7 +4861,7 @@
         : 'A wooden crib holds an empty swaddled bundle. Inspect [E] to examine it.' },
       { id: 'balcony3', wx: 4.15, wy: 19.45, near: 1.3, flag: 'inspectedThirdBalcony', text: 'Stone balcony overlooking misty Barovia. The village lanterns smear into the fog below.' },
       secretOpen
-        ? { id: 'attic', wx: Z5_ATTIC_STAIR_X, wy: Z5_ATTIC_STAIR_Y, near: 1.25, flag: 'inspectedAtticStair', text: 'Narrow dust-choked stairs ascend into the Attic (coming next).' }
+        ? { id: 'attic', wx: Z5_ATTIC_STAIR_X, wy: Z5_ATTIC_STAIR_Y, near: 1.4, flag: 'inspectedAtticStair', text: 'Attic Stair — Press Inspect [E] to take stairs' }
         : { id: 'attic-find', wx: Z5_SECRET_DOOR_X, wy: Z5_SECRET_DOOR_Y, near: 1.25, text: 'The landing wall looks ordinary, but a hairline seam runs behind the molding. Inspect [E].' }
     ];
 
@@ -4739,30 +4888,16 @@
       } else if (best.id === 'nursery') {
         lootSwaddledBundle();
       } else if (best.id === 'grand') {
-        if (transitionGrace <= 0) descendFrom3FLanding();
+        openStairPrompt('grand');
       } else if (best.id === 'servant') {
-        if (transitionGrace <= 0) descendServantStairFrom3F();
+        openStairPrompt('servant');
       } else if (best.id === 'attic') {
-        banner = { text: best.text, life: 150 };
+        openStairPrompt('attic');
       } else {
         banner = { text: best.text, life: 130 };
       }
     }
 
-    const grandDist = Math.hypot(player.wx - Z5_GRAND_STAIR_X, player.wy - Z5_GRAND_STAIR_Y);
-    if (transitionGrace <= 0 && grandDist < 1.22) {
-      descendFrom3FLanding();
-    }
-    const servantDist = Math.hypot(player.wx - Z5_SERVANT_STAIR_X, player.wy - Z5_SERVANT_STAIR_Y);
-    if (transitionGrace <= 0 && servantDist < 1.08) {
-      descendServantStairFrom3F();
-    }
-    if (secretOpen) {
-      const atticDist = Math.hypot(player.wx - Z5_ATTIC_STAIR_X, player.wy - Z5_ATTIC_STAIR_Y);
-      if (atticDist < 1.05 && !interactQueued) {
-        inspect = inspect || 'Narrow dust-choked stairs ascend into the Attic (coming next).';
-      }
-    }
   }
 
   function paintHouseFloorDetails(c, r, x, y) {
@@ -5002,6 +5137,68 @@
     };
   }
 
+  function drawHouseStair(p, x, y) {
+    const grand = p.kind === 'dh_grandstair';
+    const attic = p.kind === 'dh_atticstair';
+    const steps = grand ? 9 : (attic || p.kind === 'dh_thirdstair' ? 7 : 6);
+    const rise = grand ? 5 : 4;
+    const treadW = grand ? 28 : 18;
+    const goingUp = p.dir !== 'down';
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 2, grand ? 34 : 20, grand ? 11 : 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = goingUp ? 'rgba(18, 12, 10, 0.55)' : '#0a080c';
+    ctx.beginPath();
+    ctx.ellipse(x, y - 2, grand ? 22 : 13, grand ? 8 : 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (!goingUp) {
+      ctx.fillStyle = '#050406';
+      ctx.fillRect(x - (grand ? 16 : 10), y - (grand ? 18 : 14), grand ? 32 : 20, grand ? 16 : 12);
+    }
+    for (let i = 0; i < steps; i++) {
+      const t = goingUp ? i : (steps - 1 - i);
+      const sx = x - treadW / 2 + (grand ? i * 1.4 : i * 0.8);
+      const sy = y - 4 - t * rise;
+      const tread = grand ? (i % 2 ? '#b04850' : '#8a3038') : (attic ? (i % 2 ? '#8a6840' : '#6a4a28') : (i % 2 ? '#7a5434' : '#5a3c24'));
+      const riser = grand ? '#4a1820' : '#2a1c12';
+      ctx.fillStyle = riser;
+      ctx.fillRect(Math.round(sx), Math.round(sy + 3), treadW, rise);
+      ctx.fillStyle = tread;
+      ctx.fillRect(Math.round(sx), Math.round(sy), treadW, 4);
+      ctx.fillStyle = grand ? '#f0c8c0' : '#e8d2a0';
+      ctx.fillRect(Math.round(sx), Math.round(sy), treadW, 1);
+    }
+    const railH = steps * rise + 10;
+    ctx.strokeStyle = grand ? '#c9a227' : '#8a8070';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x - treadW / 2 - 3, y - 2);
+    ctx.lineTo(x - treadW / 2 + 4, y - railH);
+    ctx.moveTo(x + treadW / 2 + 2, y - 2);
+    ctx.lineTo(x + treadW / 2 + 8, y - railH);
+    ctx.stroke();
+    ctx.fillStyle = grand ? '#8a7030' : '#5a5040';
+    for (let i = 0; i < steps; i++) {
+      const t = goingUp ? i : (steps - 1 - i);
+      const by = y - 4 - t * rise;
+      ctx.fillRect(x - treadW / 2 - 4, by - 8, 2, 10);
+      ctx.fillRect(x + treadW / 2 + 2, by - 8, 2, 10);
+    }
+    const badge = p.badge || (grand ? 'STAIR' : 'UP');
+    ctx.font = '8px monospace';
+    const bw = Math.max(28, badge.length * 6 + 8);
+    const bx = x - bw / 2;
+    const by = y - railH - 12;
+    ctx.fillStyle = 'rgba(12, 8, 16, 0.92)';
+    ctx.fillRect(bx, by, bw, 11);
+    ctx.strokeStyle = '#c9a227';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx, by, bw, 11);
+    ctx.fillStyle = '#ffe9a0';
+    ctx.fillText(badge, bx + 4, by + 8);
+  }
+
   function drawDeathHouseProp(p) {
     const a = dhAnchor(p);
     const x = a.x;
@@ -5095,29 +5292,7 @@
       return;
     }
     if (p.kind === 'dh_grandstair' || p.kind === 'dh_servantstair' || p.kind === 'dh_thirdstair' || p.kind === 'dh_atticstair') {
-      const steps = p.kind === 'dh_grandstair' ? 11 : ((p.kind === 'dh_thirdstair' || p.kind === 'dh_atticstair') ? 8 : 6);
-      const rad = p.kind === 'dh_grandstair' ? 34 : (p.kind === 'dh_atticstair' ? 22 : ((p.kind === 'dh_thirdstair') ? 18 : 14));
-      ctx.fillStyle = 'rgba(0,0,0,0.28)';
-      ctx.beginPath();
-      ctx.ellipse(x, y, rad + 4, 8, 0, 0, Math.PI * 2);
-      ctx.fill();
-      if (p.kind === 'dh_atticstair') {
-        ctx.fillStyle = '#120c0c';
-        ctx.fillRect(x - 16, y - 46, 32, 28);
-        ctx.strokeStyle = '#c9a227';
-        ctx.strokeRect(x - 16, y - 46, 32, 28);
-      }
-      for (let i = 0; i < steps; i++) {
-        const ang = -0.4 + i * 0.28;
-        const sx = x + Math.cos(ang) * rad;
-        const sy = y - 6 - i * 4 + Math.sin(ang) * 6;
-        ctx.fillStyle = p.kind === 'dh_grandstair' ? (i % 2 ? '#8a3038' : '#6a242c') : (p.kind === 'dh_atticstair' ? (i % 2 ? '#8a6840' : '#5a4030') : (p.kind === 'dh_thirdstair' ? (i % 2 ? '#5a4030' : '#3a281c') : '#4a3428'));
-        ctx.fillRect(Math.round(sx - 10), Math.round(sy - 5), 20, 6);
-      }
-      ctx.fillStyle = '#c9a227';
-      ctx.font = '8px monospace';
-      const stairLabel = p.label || (p.kind === 'dh_grandstair' ? '2F' : (p.kind === 'dh_atticstair' ? 'ATTIC' : (p.kind === 'dh_thirdstair' ? '3F' : 'UP')));
-      ctx.fillText(stairLabel, x - (p.kind === 'dh_atticstair' ? 12 : 6), y - 8 - steps * 4);
+      drawHouseStair(p, x, y);
       return;
     }
     if (p.kind === 'dh_wolf') {
@@ -5582,6 +5757,8 @@
     queueAttack,
     queueInteract,
     queueSkill,
+    handleStairKey,
+    closeStairPrompt,
     get running() { return running; },
     get player() { return player; },
     get partyProgression() {
