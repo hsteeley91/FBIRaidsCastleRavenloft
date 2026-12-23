@@ -157,21 +157,94 @@
     margin-top: 8px;
     flex-wrap: wrap;
   }
-  #touchPad button {
+  #sandboxControls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  #chapterControls {
+    display: none;
+    width: min(420px, 100%);
+    margin: 0 auto;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  body[data-mode="chapter1"] #sandboxControls { display: none; }
+  body[data-mode="chapter1"] #chapterControls { display: flex; }
+  #dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 54px);
+    grid-template-rows: repeat(3, 54px);
+    gap: 4px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #dpad button {
+    margin: 0;
+    min-width: 0;
+    min-height: 0;
+    width: 54px;
+    height: 54px;
+    padding: 0;
+    font-size: 18px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #dpad button.held, #dpad button:active {
+    background: #3a3020;
+    border-color: #c9a227;
+    color: #ffe9a0;
+  }
+  .dpadEmpty { display: block; }
+  #dpadHub {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: #16161e;
+    border: 2px solid #3a3a46;
+    box-shadow: inset 0 0 0 8px #101018;
+    pointer-events: none;
+  }
+  #chapterActions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #chapterActions button {
+    margin: 0;
+    min-width: 108px;
+    min-height: 48px;
+    font-size: 15px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #sandboxControls button {
     min-width: 64px;
     min-height: 44px;
     font-size: 16px;
     padding: 8px 14px;
   }
   #touchPad button[hidden] { display: none; }
-  #attackBtn {
+  #attackBtn, #chAttackBtn {
     min-width: 108px;
     border-color: #a33;
     background: #3a1818;
     color: #ffd0d0;
     font-weight: bold;
   }
-  #attackBtn:hover, #attackBtn.held { background: #5a2020; }
+  #attackBtn:hover, #attackBtn.held, #chAttackBtn:hover, #chAttackBtn.held { background: #5a2020; }
   .footerLine {
     display: flex;
     align-items: center;
@@ -452,7 +525,14 @@
     .footerLine { margin-top: 2px; }
     #patchNotesModal { max-height: min(82vh, 640px); }
     #patchNotesBody li { font-size: 12px; }
-    #touchPad button { min-width: 52px; padding: 8px 10px; }
+    #sandboxControls button { min-width: 52px; padding: 8px 10px; }
+    #chapterControls { width: 100%; padding: 0 4px; gap: 10px; }
+    #dpad {
+      grid-template-columns: repeat(3, 48px);
+      grid-template-rows: repeat(3, 48px);
+    }
+    #dpad button, #dpadHub { width: 48px; height: 48px; }
+    #chapterActions button { min-width: 96px; min-height: 44px; font-size: 14px; }
   }
 </style>
 </head>
@@ -510,13 +590,29 @@
 <div class="ui" id="playUi" hidden>
   <div id="charBtns"></div>
   <div id="touchPad">
-    <button id="leftBtn" type="button" aria-label="Move left">◀</button>
-    <button id="upBtn" type="button" hidden aria-label="Move up">▲</button>
-    <button id="downBtn" type="button" hidden aria-label="Move down">▼</button>
-    <button id="rightBtn" type="button" aria-label="Move right">▶</button>
-    <button id="jumpBtn" type="button">Jump</button>
-    <button id="interactBtn" type="button" hidden>Inspect</button>
-    <button id="attackBtn" type="button">Attack</button>
+    <div id="sandboxControls">
+      <button id="leftBtn" type="button" aria-label="Move left">◀</button>
+      <button id="rightBtn" type="button" aria-label="Move right">▶</button>
+      <button id="jumpBtn" type="button">Jump</button>
+      <button id="attackBtn" type="button">Attack</button>
+    </div>
+    <div id="chapterControls">
+      <div id="dpad" aria-label="Directional pad">
+        <span class="dpadEmpty"></span>
+        <button id="upBtn" type="button" aria-label="Move up">▲</button>
+        <span class="dpadEmpty"></span>
+        <button id="chLeftBtn" type="button" aria-label="Move left">◀</button>
+        <div id="dpadHub" aria-hidden="true"></div>
+        <button id="chRightBtn" type="button" aria-label="Move right">▶</button>
+        <span class="dpadEmpty"></span>
+        <button id="downBtn" type="button" aria-label="Move down">▼</button>
+        <span class="dpadEmpty"></span>
+      </div>
+      <div id="chapterActions">
+        <button id="interactBtn" type="button">Inspect</button>
+        <button id="chAttackBtn" type="button">Attack</button>
+      </div>
+    </div>
   </div>
   <div class="footerLine">
     <div class="hint" id="playHint">Arrows/WASD move • Space jump • J attack • G aggro • 1-7 switch</div>

@@ -63,6 +63,9 @@
     jumpBtn: document.getElementById('jumpBtn'),
     upBtn: document.getElementById('upBtn'),
     downBtn: document.getElementById('downBtn'),
+    chLeftBtn: document.getElementById('chLeftBtn'),
+    chRightBtn: document.getElementById('chRightBtn'),
+    chAttackBtn: document.getElementById('chAttackBtn'),
     interactBtn: document.getElementById('interactBtn')
   };
 
@@ -77,9 +80,6 @@
     els.chaptersBtn.hidden = next !== 'sandbox' && next !== 'chapter1';
     els.aggroBtn.hidden = next !== 'sandbox';
     if (els.jumpBtn) els.jumpBtn.hidden = next !== 'sandbox';
-    if (els.upBtn) els.upBtn.hidden = next !== 'chapter1';
-    if (els.downBtn) els.downBtn.hidden = next !== 'chapter1';
-    if (els.interactBtn) els.interactBtn.hidden = next !== 'chapter1';
     if (els.hint) {
       els.hint.textContent = next === 'chapter1'
         ? 'WASD/Arrows move (north is up) • J attack • E inspect • 1-7 switch'
@@ -271,8 +271,19 @@
 
   function bindHold(btn, onDown, onUp) {
     if (!btn) return;
-    const down = e => { e.preventDefault(); onDown(); };
-    const up = e => { e.preventDefault(); if (onUp) onUp(); };
+    const down = e => {
+      e.preventDefault();
+      btn.classList.add('held');
+      if (btn.setPointerCapture) {
+        try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+      onDown();
+    };
+    const up = e => {
+      e.preventDefault();
+      btn.classList.remove('held');
+      if (onUp) onUp();
+    };
     btn.addEventListener('pointerdown', down);
     btn.addEventListener('pointerup', up);
     btn.addEventListener('pointerleave', up);
@@ -280,4 +291,14 @@
   }
   bindHold(els.upBtn, () => { keys['arrowup'] = true; }, () => { keys['arrowup'] = false; });
   bindHold(els.downBtn, () => { keys['arrowdown'] = true; }, () => { keys['arrowdown'] = false; });
+  bindHold(els.chLeftBtn, () => { keys['arrowleft'] = true; }, () => { keys['arrowleft'] = false; });
+  bindHold(els.chRightBtn, () => { keys['arrowright'] = true; }, () => { keys['arrowright'] = false; });
+  bindHold(els.chAttackBtn, () => {
+    if (mode === 'chapter1') Chapter1.queueAttack();
+  });
+  if (els.chAttackBtn) {
+    els.chAttackBtn.addEventListener('pointerdown', () => els.chAttackBtn.classList.add('held'));
+    els.chAttackBtn.addEventListener('pointerup', () => els.chAttackBtn.classList.remove('held'));
+    els.chAttackBtn.addEventListener('pointercancel', () => els.chAttackBtn.classList.remove('held'));
+  }
 })();
