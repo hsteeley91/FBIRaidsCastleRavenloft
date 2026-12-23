@@ -42,9 +42,9 @@ GitHub Pages is HTTPS, so remote guests need **wss://**. A free Cloudflare Quick
 cloudflared tunnel --url http://localhost:8787
 ```
 
-4. Copy the printed `https://….trycloudflare.com` URL.
-5. Host and guests paste that URL into **Server URL**. The game converts `https://` to `wss://` automatically.
-6. Host clicks **Host Party**, then **Copy Invite Link**.
+4. `start-coop.bat` starts `node start-tunnel.js` when `cloudflared` is on PATH. The helper writes the printed URL to `server/tunnel-url.txt`.
+5. The game reads that public `wss://` URL from the server, so **Copy Invite Link** and the host QR code work on phones without pasting the tunnel URL on the PC.
+6. Guests can scan the QR code, open the invite link, or paste the full invite URL into **Room Code**.
 
 Quick Tunnel URLs change each time `cloudflared` starts. Share the new link after a restart.
 
@@ -63,4 +63,4 @@ Enemy HP scales with party size: 2 hunters fight 1.6× HP foes, 3 hunters 2.2×,
 
 ## Health check
 
-[http://localhost:8787/health](http://localhost:8787/health) returns `{ "ok": true, "rooms": 0, "players": 0 }`.
+[http://localhost:8787/health](http://localhost:8787/health) returns `{ "ok": true, "rooms": 0, "players": 0 }` and includes `publicUrl` when a tunnel URL is available.

@@ -24,13 +24,45 @@
   let roomMode = 'coop';
   let myRole = 'fighter';
   let myTeam = 'crimson';
+  let publicUrl = '';
+  const LOCALHOST_HINT = 'localhost links only work on the same PC. Paste the trycloudflare.com URL for phones and friends.';
+  const PHONE_CONNECT_HINT = 'On a phone or another PC, paste the host\'s invite link or trycloudflare.com URL instead of localhost.';
 
   function $(id) { return document.getElementById(id); }
 
+  function isLoopbackHost(host) {
+    const name = String(host || '').toLowerCase();
+    return !name || name === 'localhost' || name === '127.0.0.1' || name === '::1';
+  }
+
   function isLocalHostName() {
     const host = (global.location && global.location.hostname) || '';
-    return !host || host === 'localhost' || host === '127.0.0.1' || host === '::1' ||
+    return isLoopbackHost(host) ||
       /^192\.168\./.test(host) || /^10\./.test(host) || /^172\.(1[6-9]|2\d|3[0-1])\./.test(host);
+  }
+
+  function pageIsLoopback() {
+    return isLoopbackHost((global.location && global.location.hostname) || '');
+  }
+
+  function serverHost(url) {
+    try {
+      return new URL(normalizeServerUrl(url)).hostname;
+    } catch (err) {
+      return '';
+    }
+  }
+
+  function isLoopbackServer(url) {
+    return isLoopbackHost(serverHost(url || serverUrl()));
+  }
+
+  function httpFromWs(url) {
+    return String(url || '').replace(/^ws/i, 'http');
+  }
+
+  function httpsFromWss(url) {
+    return String(url || '').replace(/^wss:/i, 'https:').replace(/^ws:/i, 'http:');
   }
 
   function normalizeServerUrl(raw) {
@@ -51,10 +83,14 @@
     if (fromQuery) return normalizeServerUrl(fromQuery);
     const saved = localStorage.getItem(URL_KEY);
     if (saved) return normalizeServerUrl(saved);
+    const pageHost = (global.location && global.location.hostname) || '';
+    if (pageHost && !/\.github\.io$/i.test(pageHost) && !isLoopbackHost(pageHost)) {
+      const proto = global.location.protocol === 'https:' ? 'wss://' : 'ws://';
+      return proto + (global.location.host || pageHost);
+    }
     if (isLocalHostName()) {
       const proto = global.location.protocol === 'https:' ? 'wss://' : 'ws://';
       const host = global.location.hostname || 'localhost';
-      const port = global.location.port === '8787' || !global.location.port ? '8787' : '8787';
       if (global.location.port === '8787') return proto + host + ':8787';
       return 'ws://localhost:8787';
     }
@@ -90,7 +126,118 @@
 
   function persistFields() {
     localStorage.setItem(NAME_KEY, playerName());
+  }
+
+  function persistWorkingUrl() {
     localStorage.setItem(URL_KEY, serverUrl());
+  }
+
+  function parseInviteText(raw) {
+    const text = String(raw || '').trim();
+    if (!text) return null;
+    let coop = '';
+    let room = '';
+    try {
+      const url = new URL(text);
+      coop = url.searchParams.get('coop') || '';
+      room = url.searchParams.get('room') || '';
+    } catch (err) {
+      const coopMatch = text.match(/[?&]coop=([^&\s]+)/i);
+      const roomMatch = text.match(/[?&]room=([^&\s]+)/i);
+      if (coopMatch) coop = decodeURIComponent(coopMatch[1]);
+      if (roomMatch) room = decodeURIComponent(roomMatch[1]);
+    }
+    if (!room) {
+      const codeMatch = text.toUpperCase().match(/RAVEN-[A-Z0-9]{4}/);
+      if (codeMatch) room = codeMatch[0];
+    }
+    if (!coop && !room) return null;
+    return {
+      server: coop ? normalizeServerUrl(coop) : '',
+      room: room ? String(room).trim().toUpperCase() : ''
+    };
+  }
+
+  function applyInviteText(raw, roomInputId, serverInputId) {
+    const parsed = parseInviteText(raw);
+    if (!parsed) return false;
+    if (parsed.server) {
+      if ($(serverInputId || 'coopServer')) $(serverInputId || 'coopServer').value = parsed.server;
+      if ($('coopServer')) $('coopServer').value = parsed.server;
+      if ($('arenaServer')) $('arenaServer').value = parsed.server;
+    }
+    if (parsed.room) {
+      if ($(roomInputId || 'coopRoomInput')) $(roomInputId || 'coopRoomInput').value = parsed.room;
+      pendingJoinRoom = parsed.room;
+    }
+    return !!(parsed.server || parsed.room);
+  }
+
+  function inviteServerUrl() {
+    if (isLoopbackServer(serverUrl()) && publicUrl) return publicUrl;
+    return serverUrl();
+  }
+
+  function invitePageBase() {
+    if (isLoopbackServer(serverUrl()) && publicUrl) {
+      return httpsFromWss(publicUrl).replace(/\/+$/, '') + '/';
+    }
+    if (pageIsLoopback() && global.location && global.location.origin && global.location.origin !== 'null') {
+      return global.location.origin + global.location.pathname;
+    }
+    if (global.location && global.location.origin && global.location.origin !== 'null' &&
+        !/\.github\.io$/i.test(global.location.hostname || '')) {
+      return global.location.origin + global.location.pathname;
+    }
+    return PAGES_INVITE;
+  }
+
+  function inviteUsesLocalhost() {
+    return isLoopbackServer(inviteServerUrl()) || /localhost|127\.0\.0\.1/i.test(invitePageBase());
+  }
+
+  function connectFailMessage(url) {
+    if (isLoopbackServer(url) && !pageIsLoopback()) return PHONE_CONNECT_HINT;
+    if (isLoopbackServer(url) && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '')) return PHONE_CONNECT_HINT;
+    return 'Could not reach the co-op server. Is start-coop.bat running?';
+  }
+
+  function refreshPublicUrl() {
+    const base = httpFromWs(serverUrl()).replace(/\/+$/, '');
+    if (!base) return Promise.resolve(publicUrl);
+    return fetch(base + '/health', { cache: 'no-store' }).then(res => res.json()).then(data => {
+      if (data && data.publicUrl) publicUrl = normalizeServerUrl(data.publicUrl);
+      return publicUrl;
+    }).catch(() => publicUrl);
+  }
+
+  let lastQrKey = '';
+  function drawInviteQr(canvasId, link) {
+    const canvas = $(canvasId);
+    if (!canvas || !global.RavenloftQR || !link) return;
+    const key = canvasId + '|' + link;
+    if (lastQrKey === key && canvas.width > 0) return;
+    try {
+      RavenloftQR.draw(canvas, link, { scale: canvasId === 'arenaQr' ? 3 : 4, quiet: 4 });
+      lastQrKey = key;
+    } catch (err) {}
+  }
+
+  function refreshInviteUi() {
+    const live = connected && !!roomCode;
+    const coopShare = $('coopInviteShare');
+    const arenaShare = $('arenaInviteShare');
+    if (coopShare) coopShare.hidden = !live || roomMode === 'arena';
+    if (arenaShare) arenaShare.hidden = !live || roomMode !== 'arena';
+    if (!live) return;
+    const link = roomMode === 'arena' ? arenaInviteLink() : inviteLink();
+    drawInviteQr(roomMode === 'arena' ? 'arenaQr' : 'coopQr', link);
+    const hint = $(roomMode === 'arena' ? 'arenaInviteHint' : 'coopInviteHint');
+    if (hint) {
+      hint.textContent = inviteUsesLocalhost()
+        ? LOCALHOST_HINT
+        : 'Scan to join from a phone.';
+    }
   }
 
   function setStatus(text, isError) {
@@ -188,19 +335,19 @@
     renderRoster();
     refreshBadge();
     refreshCharLocks();
+    if (!connected) lastQrKey = '';
+    refreshInviteUi();
+    if (connected) refreshPublicUrl().then(() => refreshInviteUi());
   }
 
   function inviteLink() {
-    const server = encodeURIComponent(serverUrl());
-    return PAGES_INVITE + '?coop=' + server + '&room=' + encodeURIComponent(roomCode);
+    const server = encodeURIComponent(inviteServerUrl());
+    return invitePageBase() + '?coop=' + server + '&room=' + encodeURIComponent(roomCode);
   }
 
   function arenaInviteLink() {
-    const server = encodeURIComponent(serverUrl());
-    const origin = (global.location && global.location.origin && global.location.origin !== 'null')
-      ? (global.location.origin + global.location.pathname)
-      : PAGES_INVITE;
-    return origin + '?mode=arena&coop=' + server + '&room=' + encodeURIComponent(roomCode);
+    const server = encodeURIComponent(inviteServerUrl());
+    return invitePageBase() + '?mode=arena&coop=' + server + '&room=' + encodeURIComponent(roomCode);
   }
 
   function applyAssignedChar(kind) {
@@ -241,6 +388,7 @@
     if (!msg || !msg.type) return;
     if (msg.type === 'hello') {
       playerId = msg.playerId;
+      if (msg.publicUrl) publicUrl = normalizeServerUrl(msg.publicUrl);
       return;
     }
     if (msg.type === 'error') {
@@ -257,31 +405,21 @@
       roomMode = msg.mode === 'arena' ? 'arena' : 'coop';
       myRole = msg.role || 'fighter';
       myTeam = msg.team || (roomMode === 'arena' ? 'crimson' : 'ffa');
+      if (msg.publicUrl) publicUrl = normalizeServerUrl(msg.publicUrl);
       if (msg.char) applyAssignedChar(msg.char);
       persistFields();
+      persistWorkingUrl();
       setStatus(msg.type === 'hosted'
         ? (roomMode === 'arena' ? 'Arena hosted. Share the room code.' : 'Party hosted. Share the room code.')
         : ((roomMode === 'arena' ? 'Joined arena ' : 'Joined party ') + roomCode + '.'));
       showConnectedUi();
-      if (roomMode === 'arena') {
-        if (global.Ravenloft && global.Ravenloft.mode !== 'arena' && global.Ravenloft.enterArena) {
-          global.Ravenloft.enterArena({ online: true });
-        }
-        if (global.Arena && Arena.onJoined) Arena.onJoined(msg);
-        if (global.Arena && Arena.handleNet) Arena.handleNet(msg);
-        return;
-      }
-      if (global.Chapter1 && Chapter1.syncPartyScale) Chapter1.syncPartyScale();
-      if (global.Ravenloft && global.Ravenloft.mode !== 'chapter1' && global.Ravenloft.enterChapter1) {
-        const zone = new URLSearchParams(global.location.search).get('zone');
-        global.Ravenloft.enterChapter1(zone || undefined);
-      }
+      enterMatchedRoom(msg);
       return;
     }
     if (msg.type === 'roster') {
       hostId = msg.hostId || hostId;
       players = msg.players || [];
-      if (msg.mode) roomMode = msg.mode === 'arena' ? 'arena' : roomMode;
+      if (msg.mode) roomMode = msg.mode === 'arena' ? 'arena' : 'coop';
       const me = players.find(p => p.id === playerId);
       if (me && me.char) myChar = me.char;
       if (me && me.role) myRole = me.role;
@@ -292,6 +430,10 @@
       showConnectedUi();
       if (roomMode === 'arena' && global.Arena && Arena.handleNet) Arena.handleNet(msg);
       if (global.Chapter1 && Chapter1.syncPartyScale) Chapter1.syncPartyScale();
+      if (roomMode !== 'arena' && !isHost()) {
+        const host = hostPlayerFrom(players, hostId);
+        if (host && host.zone) syncGuestToHostZone(host.zone);
+      }
       return;
     }
     if (msg.type === 'peer_join') {
@@ -332,6 +474,7 @@
         ry: prev.ry == null ? msg.wy : prev.ry
       });
       if (roomMode === 'arena' && global.Arena && Arena.handleNet) Arena.handleNet(msg);
+      else if (!isHost() && msg.playerId === hostId && msg.zone) syncGuestToHostZone(msg.zone);
       return;
     }
     if (msg.type === 'attack' || msg.type === 'skill') {
@@ -386,6 +529,8 @@
   function connectThen(afterOpen) {
     persistFields();
     const url = serverUrl();
+    if ($('coopServer')) $('coopServer').value = url;
+    if ($('arenaServer') && !$('arenaServer').value) $('arenaServer').value = url;
     if (ws && (ws.readyState === 0 || ws.readyState === 1) && connected) {
       afterOpen();
       return;
@@ -418,7 +563,7 @@
     });
     ws.addEventListener('error', () => {
       connecting = false;
-      setStatus('Could not reach the co-op server. Is start-coop.bat running?', true);
+      setStatus(connectFailMessage(url), true);
     });
   }
 
@@ -451,9 +596,11 @@
 
   function joinArena(code, opts) {
     const extra = opts || {};
-    const room = String(code || ($('coopRoomInput') && $('coopRoomInput').value) || pendingJoinRoom || '')
+    const raw = String(code || ($('arenaRoomInput') && $('arenaRoomInput').value) || ($('coopRoomInput') && $('coopRoomInput').value) || pendingJoinRoom || '');
+    applyInviteText(raw, 'arenaRoomInput', 'arenaServer');
+    const room = String((parseInviteText(raw) && parseInviteText(raw).room) || raw)
       .trim().toUpperCase();
-    if (!room) {
+    if (!room || /[^A-Z0-9-]/.test(room)) {
       setStatus('Enter a room code to join.', true);
       return;
     }
@@ -472,9 +619,11 @@
   }
 
   function joinParty(code) {
-    const room = String(code || ($('coopRoomInput') && $('coopRoomInput').value) || pendingJoinRoom || '')
-      .trim().toUpperCase();
-    if (!room) {
+    const raw = String(code || ($('coopRoomInput') && $('coopRoomInput').value) || pendingJoinRoom || '');
+    applyInviteText(raw, 'coopRoomInput', 'coopServer');
+    const parsed = parseInviteText(raw);
+    const room = String((parsed && parsed.room) || raw).trim().toUpperCase();
+    if (!room || /[^A-Z0-9-]/.test(room)) {
       setStatus('Enter a room code to join.', true);
       return;
     }
@@ -492,6 +641,67 @@
   function leaveParty() {
     send({ type: 'leave' });
     disconnect();
+  }
+
+  function leaveIfMismatched(expectedMode) {
+    if (!connected) return false;
+    const want = expectedMode === 'arena' ? 'arena' : 'coop';
+    if (roomMode === want) return false;
+    const previous = roomMode;
+    send({ type: 'leave' });
+    disconnect(true);
+    setStatus(previous === 'arena' ? 'Left the Arena room.' : 'Left the Co-op party.');
+    return true;
+  }
+
+  function hostPlayerFrom(list, id) {
+    const rosterPlayers = list || players;
+    return rosterPlayers.find(p => p.id === (id || hostId) || p.host) || null;
+  }
+
+  function chapterZoneId(raw) {
+    if (!raw || raw === 'arena') return null;
+    if (global.RavenloftZones && RavenloftZones.zone) {
+      const def = RavenloftZones.zone('1', raw);
+      return def && def.id ? def.id : null;
+    }
+    return String(raw);
+  }
+
+  function hostZoneFrom(msg) {
+    if (msg && msg.hostZone) return chapterZoneId(msg.hostZone);
+    const host = hostPlayerFrom(msg && msg.players, msg && msg.hostId);
+    return host && host.zone ? chapterZoneId(host.zone) : null;
+  }
+
+  function syncGuestToHostZone(zone) {
+    if (!connected || roomMode !== 'coop' || isHost()) return;
+    const target = chapterZoneId(zone);
+    if (!target) return;
+    if (!global.Chapter1 || !Chapter1.running) return;
+    if (Chapter1.zoneId === target) return;
+    if (Chapter1.applyCoopZone) Chapter1.applyCoopZone(target);
+  }
+
+  function enterMatchedRoom(msg) {
+    if (roomMode === 'arena') {
+      closeModal();
+      if (global.Ravenloft && global.Ravenloft.mode !== 'arena' && global.Ravenloft.enterArena) {
+        global.Ravenloft.enterArena({ online: true });
+      }
+      if (global.Arena && Arena.onJoined) Arena.onJoined(msg);
+      if (global.Arena && Arena.handleNet) Arena.handleNet(msg);
+      return;
+    }
+    const urlZone = new URLSearchParams(global.location.search).get('zone');
+    const hostZone = hostZoneFrom(msg);
+    const startZone = (!isHost() && hostZone) ? hostZone : (urlZone || undefined);
+    if (global.Chapter1 && Chapter1.syncPartyScale) Chapter1.syncPartyScale();
+    if (global.Ravenloft && global.Ravenloft.mode !== 'chapter1' && global.Ravenloft.enterChapter1) {
+      global.Ravenloft.enterChapter1(startZone);
+    } else if (!isHost()) {
+      syncGuestToHostZone(hostZone);
+    }
   }
 
   function requestSwitch(kind) {
@@ -524,7 +734,7 @@
   }
 
   function maybeSendState() {
-    if (!connected || !global.Chapter1 || !Chapter1.running || !Chapter1.player) return;
+    if (!connected || roomMode === 'arena' || !global.Chapter1 || !Chapter1.running || !Chapter1.player) return;
     const now = Date.now();
     if (now - lastStateSent < STATE_HZ_MS) return;
     lastStateSent = now;
@@ -586,10 +796,12 @@
     if (leaveBtn) leaveBtn.addEventListener('click', leaveParty);
     if (copyBtn) {
       copyBtn.addEventListener('click', async () => {
+        await refreshPublicUrl();
+        refreshInviteUi();
         const link = inviteLink();
         try {
           await navigator.clipboard.writeText(link);
-          setStatus('Invite link copied.');
+          setStatus(inviteUsesLocalhost() ? ('Invite link copied. ' + LOCALHOST_HINT) : 'Invite link copied.');
         } catch (err) {
           const tmp = document.createElement('textarea');
           tmp.value = link;
@@ -597,7 +809,7 @@
           tmp.select();
           document.execCommand('copy');
           tmp.remove();
-          setStatus('Invite link copied.');
+          setStatus(inviteUsesLocalhost() ? ('Invite link copied. ' + LOCALHOST_HINT) : 'Invite link copied.');
         }
       });
     }
@@ -606,6 +818,19 @@
       roomInput.addEventListener('keydown', e => {
         if (e.key === 'Enter') joinParty();
       });
+      roomInput.addEventListener('paste', e => {
+        const text = (e.clipboardData && e.clipboardData.getData('text')) || '';
+        if (applyInviteText(text, 'coopRoomInput', 'coopServer')) e.preventDefault();
+      });
+      roomInput.addEventListener('change', () => applyInviteText(roomInput.value, 'coopRoomInput', 'coopServer'));
+    }
+    const arenaRoom = $('arenaRoomInput');
+    if (arenaRoom) {
+      arenaRoom.addEventListener('paste', e => {
+        const text = (e.clipboardData && e.clipboardData.getData('text')) || '';
+        if (applyInviteText(text, 'arenaRoomInput', 'arenaServer')) e.preventDefault();
+      });
+      arenaRoom.addEventListener('change', () => applyInviteText(arenaRoom.value, 'arenaRoomInput', 'arenaServer'));
     }
     global.addEventListener('keydown', e => {
       if (modalOpen && e.key === 'Escape') {
@@ -701,8 +926,15 @@
     hostArena,
     joinArena,
     leaveParty,
+    leaveIfMismatched,
     arenaInviteLink,
+    inviteLink,
     defaultServerUrl,
+    parseInviteText,
+    applyInviteText,
+    refreshInviteUi,
+    refreshPublicUrl,
+    get publicUrl() { return publicUrl; },
     get mode() { return roomMode; },
     get role() { return myRole; },
     get team() { return myTeam; },

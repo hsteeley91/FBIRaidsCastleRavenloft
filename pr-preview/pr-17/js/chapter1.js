@@ -719,7 +719,7 @@
   }
 
   function coopOn() {
-    return !!(global.Coop && global.Coop.connected);
+    return !!(global.Coop && global.Coop.connected && global.Coop.mode !== 'arena');
   }
 
   function coopHost() {

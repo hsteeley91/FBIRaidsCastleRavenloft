@@ -37,6 +37,41 @@ const MIME = {
 
 const rooms = new Map();
 let nextPlayerId = 1;
+const TUNNEL_FILE = path.join(__dirname, 'tunnel-url.txt');
+let cachedTunnelUrl = null;
+let cachedTunnelMtime = 0;
+
+function normalizePublicUrl(raw) {
+  let url = String(raw || '').trim().split(/\s+/)[0] || '';
+  if (!url) return null;
+  url = url.replace(/\/+$/, '');
+  if (/^https:\/\//i.test(url)) url = 'wss://' + url.slice(8);
+  else if (/^http:\/\//i.test(url)) url = 'ws://' + url.slice(7);
+  else if (!/^wss?:\/\//i.test(url)) url = 'wss://' + url.replace(/^\/+/, '');
+  return url;
+}
+
+function readPublicUrl() {
+  if (process.env.PUBLIC_URL) return normalizePublicUrl(process.env.PUBLIC_URL);
+  try {
+    const stat = fs.statSync(TUNNEL_FILE);
+    if (stat.mtimeMs !== cachedTunnelMtime) {
+      cachedTunnelMtime = stat.mtimeMs;
+      cachedTunnelUrl = normalizePublicUrl(fs.readFileSync(TUNNEL_FILE, 'utf8'));
+    }
+    return cachedTunnelUrl;
+  } catch (err) {
+    cachedTunnelUrl = null;
+    cachedTunnelMtime = 0;
+    return null;
+  }
+}
+
+function withPublicUrl(payload) {
+  const publicUrl = readPublicUrl();
+  if (publicUrl) payload.publicUrl = publicUrl;
+  return payload;
+}
 
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -393,7 +428,7 @@ function handleHost(player, msg) {
     applyArenaStats(player, room);
     room.players.set(player.id, player);
     rooms.set(code, room);
-    send(player.ws, {
+    send(player.ws, withPublicUrl({
       type: 'hosted',
       room: code,
       playerId: player.id,
@@ -405,7 +440,7 @@ function handleHost(player, msg) {
       players: roster(room),
       arena: publicArena(room),
       settings: room.settings
-    });
+    }));
     return;
   }
 
@@ -415,14 +450,16 @@ function handleHost(player, msg) {
   player.role = 'fighter';
   room.players.set(player.id, player);
   rooms.set(code, room);
-  send(player.ws, {
+  send(player.ws, withPublicUrl({
     type: 'hosted',
     room: code,
     playerId: player.id,
     hostId: player.id,
     char: player.char,
+    mode: 'coop',
+    hostZone: player.zone || 'woods',
     players: roster(room)
-  });
+  }));
 }
 
 function handleJoin(player, msg) {
@@ -469,7 +506,7 @@ function handleJoin(player, msg) {
     }
     applyArenaStats(player, room);
     room.players.set(player.id, player);
-    send(player.ws, {
+    send(player.ws, withPublicUrl({
       type: 'joined',
       room: code,
       playerId: player.id,
@@ -481,7 +518,7 @@ function handleJoin(player, msg) {
       players: roster(room),
       arena: publicArena(room),
       settings: room.settings
-    });
+    }));
     broadcast(room, { type: 'peer_join', player: publicPlayer(player, room) }, player.id);
     sendRoster(room);
     sendArenaState(room);
@@ -512,17 +549,19 @@ function handleJoin(player, msg) {
   player.room = code;
   player.zone = msg.zone || 'woods';
   room.players.set(player.id, player);
-  send(player.ws, {
+  const host = findHost(room);
+  send(player.ws, withPublicUrl({
     type: 'joined',
     room: code,
     playerId: player.id,
     hostId: room.hostId,
     char: player.char,
+    mode: 'coop',
+    hostZone: (host && ((host.state && host.state.zone) || host.zone)) || 'woods',
     players: roster(room)
-  });
+  }));
   broadcast(room, { type: 'peer_join', player: publicPlayer(player, room) }, player.id);
   sendRoster(room);
-  const host = findHost(room);
   if (host && host.state) {
     send(player.ws, Object.assign({ type: 'state', playerId: host.id }, host.state));
   }
@@ -989,7 +1028,7 @@ const server = http.createServer((req, res) => {
   }
   const url = (req.url || '/').split('?')[0];
   if (req.method === 'GET' && url === '/health') {
-    sendJson(res, 200, { ok: true, rooms: rooms.size, players: playerCount() });
+    sendJson(res, 200, withPublicUrl({ ok: true, rooms: rooms.size, players: playerCount() }));
     return;
   }
   if (req.method === 'GET') {
@@ -1004,7 +1043,7 @@ const wss = new WebSocketServer({ server });
 
 wss.on('connection', ws => {
   const player = attachPlayer(ws);
-  send(ws, { type: 'hello', playerId: player.id });
+  send(ws, withPublicUrl({ type: 'hello', playerId: player.id }));
   ws.on('message', data => onMessage(player, data));
   ws.on('close', () => leaveRoom(player));
   ws.on('error', () => leaveRoom(player));
@@ -1015,4 +1054,6 @@ server.listen(PORT, HOST, () => {
   console.log('Health: http://localhost:' + PORT + '/health');
   console.log('LAN play: open http://<this-pc-lan-ip>:' + PORT + '/');
   console.log('WebSocket: ws://localhost:' + PORT);
+  const publicUrl = readPublicUrl();
+  if (publicUrl) console.log('Public URL: ' + publicUrl);
 });
