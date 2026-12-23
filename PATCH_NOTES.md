@@ -1,6 +1,7 @@
 # Patch Notes
 
 ## December 22, 2026
+- **PR #6 — Chapter Select & Death House:** Added an interactive Chapter Select with Level 1 active-character preview, kept the Castle Courtyard sandbox, and opened Chapter 1 as an isometric Svalich Woods map leading to the Death House gates.
 - **PR #5 — Aggro Mode & UI Polish:** Added a toggleable Aggro mode that makes Vampire Spawns actively chase and attack the active party member (with player HP and hit feedback), and tucked the Patch Notes button out of the way.
 - **PR #4 — Patch Notes:** Added `PATCH_NOTES.md` and an in-game Patch Notes button/modal so updates are readable right from the game page.
 - **PR #3 — PR Previews:** Added GitHub Pages deploy and automatic per-PR preview links so updates can be played live before merging.
