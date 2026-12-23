@@ -85,6 +85,52 @@
       category: 'lore',
       desc: 'A small shared locket from the children\'s attic room, still warm as if just held.',
       inspect: 'Inside the locket, two tiny portraits: Rose and Thorn Durst. On the reverse, a child\'s scratch: "Please don\'t leave us. The monster is in the basement." The chain is broken, as if someone tore it free in a hurry.'
+    },
+    'Durst Crypt Rubbing': {
+      category: 'lore',
+      desc: 'Charcoal rubbings from the family crypt slabs beneath Death House.',
+      inspect: 'The slabs name Walter, Gustav, Elisabeth, Rose, and Thorn Durst. One niche stands empty. The dates do not match a village burial. A later cut in the stone reads: "The Darklord keeps what the earth refuses." The children in the street were never laid here. Someone wanted the house to remember them as already dead.'
+    },
+    'Cult Initiate Notes': {
+      category: 'lore',
+      desc: 'Damp pages from the cult initiates\' bunks, written in a shaking hand.',
+      inspect: 'The notes list midnight chants, a well that "drinks names," and a warning: "Do not look into the Darklord\'s orb unless you are ready to be seen." Gustav Durst signed the last page. Elisabeth added, "The children must not hear the mound."'
+    },
+    'Darklord Shrine Clue': {
+      category: 'lore',
+      desc: 'A shard of vision from Strahd\'s crystal orb in the dungeon shrine.',
+      inspect: 'The statue of Strahd von Zarovich holds a cloudy crystal. For a heartbeat the orb shows Castle Ravenloft, then a flooded chamber, then an altar. A whisper follows: "He is the Ancient. He is the Land." The shadows that rose from the shrine were not the Count himself — only the house remembering his claim.'
+    },
+    'Cloak of Protection': {
+      category: 'gear',
+      desc: 'A dark Durst cloak from the cult leaders\' footlocker. The weave still holds a faint ward.',
+      inspect: 'The cloak is heavy wool lined with faded silver thread. Elisabeth\'s initials are stitched inside the collar. Wearing it feels like standing just outside a cold draft. In the dungeon, that small mercy matters.'
+    },
+    'Potion of Greater Healing': {
+      category: 'consumable',
+      desc: 'A thick crimson draught from the cult leaders\' footlocker.',
+      use: { type: 'heal', amount: 16 },
+      useLabel: 'Use'
+    },
+    'Durst Cult Journal': {
+      category: 'lore',
+      desc: 'Gustav and Elisabeth Durst\'s cult journal, recovered from the hidden leaders\' quarters.',
+      inspect: 'The journal records the Durst cult\'s bargain with the Darklord, the failed rites in the flooded chamber, and the night the mound was promised a life. The last entry is in Elisabeth\'s hand: "If the chant is refused, Lorghoth will rise. One must die — or the house will take whoever stands at the altar."'
+    },
+    'Reliquary Rubbing': {
+      category: 'lore',
+      desc: 'Notes from the macabre relics in the ritual-level reliquary.',
+      inspect: 'The niches hold a mummified goblin hand, a silvered skull, and a bone prayer-wheel. Each relic is tagged in cult cipher. The skull\'s brow is carved with the same spiral that marks the attic stair. These were trophies, not offerings — proof the Dursts hunted what they later worshipped.'
+    },
+    'Heart of the Mound': {
+      category: 'lore',
+      desc: 'A still-warm knot of roots and black earth from Lorghoth the Decayer.',
+      inspect: 'The heart is not flesh. It is packed grave-soil, root, and a Durst signet pressed into the center. When Lorghoth fell, the chanting apparitions went silent. Death House has been cleared, but Barovia still listens.'
+    },
+    'Death House Cleared': {
+      category: 'lore',
+      desc: 'A milestone mark: the Death House finale is finished.',
+      inspect: 'Lorghoth the Decayer is destroyed. The flooded ritual chamber is quiet. Rose and Thorn asked you to end the monster in the basement. The house may still hate the living, but the rite that bound it is broken.'
     }
   };
 

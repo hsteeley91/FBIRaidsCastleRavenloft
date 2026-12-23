@@ -68,7 +68,29 @@
     inspectedDollhouse: false,
     metAtticRoseAndThorn: false,
     dungeonSecretDiscovered: false,
-    inspectedDungeonStair: false
+    inspectedDungeonStair: false,
+    inspectedDungeonAccess: false,
+    inspectedFamilyCrypts: false,
+    inspectedCultInitiates: false,
+    inspectedCultWell: false,
+    inspectedSpikedPit: false,
+    inspectedDungeonDining: false,
+    inspectedLarder: false,
+    inspectedGhoulsDen: false,
+    inspectedDarklordShrine: false,
+    shrineShadowsTriggered: false,
+    inspectedCultLeadersDen: false,
+    cultLeaderSecretDiscovered: false,
+    lootedCultFootlocker: false,
+    inspectedReliquary: false,
+    prisonSecretDiscovered: false,
+    portcullisRaised: false,
+    inspectedPrison: false,
+    inspectedPortcullis: false,
+    inspectedRitualAltar: false,
+    lorghothAwakened: false,
+    lorghothDefeated: false,
+    deathHouseCleared: false
   };
 
   let saveModalOpen = false;
@@ -297,6 +319,12 @@
       if (zn) return zn.id;
     }
     const key = String(raw || '').toLowerCase();
+    if (key === 'death_house_dungeon_2' || key === '8' || key === 'ritual' || key === 'ritualchamber' || key === 'dungeon2' || key === 'dhd2' || key === 'deathhousedungeon2') {
+      return 'death_house_dungeon_2';
+    }
+    if (key === 'death_house_dungeon_1' || key === '7' || key === 'dungeon' || key === 'dungeon1' || key === 'dhd1' || key === 'deathhousedungeon1') {
+      return 'death_house_dungeon_1';
+    }
     if (key === 'death_house_attic' || key === '6' || key === 'attic' || key === 'deathhouseattic' || key === 'dha') {
       return 'death_house_attic';
     }
@@ -319,6 +347,8 @@
       const zn = global.RavenloftZones.zone(String(chapter || 1), zone);
       if (zn) return zn.label;
     }
+    if (zone === 'death_house_dungeon_2') return 'Death House · Ritual Chamber';
+    if (zone === 'death_house_dungeon_1') return 'Death House · Dungeon';
     if (zone === 'death_house_attic') return 'Death House · Attic';
     if (zone === 'death_house_3f') return 'Death House · 3F';
     if (zone === 'death_house_2f') return 'Death House · 2F';

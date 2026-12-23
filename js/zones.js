@@ -51,6 +51,18 @@
           label: 'Death House · Attic',
           zoneNum: 6,
           spawn: { wx: 10.15, wy: 10.35, facingX: 1, facingY: 0 }
+        },
+        {
+          id: 'death_house_dungeon_1',
+          label: 'Death House · Dungeon',
+          zoneNum: 7,
+          spawn: { wx: 5.35, wy: 4.35, facingX: 1, facingY: 0 }
+        },
+        {
+          id: 'death_house_dungeon_2',
+          label: 'Death House · Ritual Chamber',
+          zoneNum: 8,
+          spawn: { wx: 10.45, wy: 4.55, facingX: 0, facingY: 1 }
         }
       ]
     }
@@ -95,7 +107,20 @@
     deathhouseattic: 'death_house_attic',
     attic: 'death_house_attic',
     dha: 'death_house_attic',
-    '6': 'death_house_attic'
+    '6': 'death_house_attic',
+    death_house_dungeon_1: 'death_house_dungeon_1',
+    deathhousedungeon1: 'death_house_dungeon_1',
+    dungeon: 'death_house_dungeon_1',
+    dungeon1: 'death_house_dungeon_1',
+    dhd1: 'death_house_dungeon_1',
+    '7': 'death_house_dungeon_1',
+    death_house_dungeon_2: 'death_house_dungeon_2',
+    deathhousedungeon2: 'death_house_dungeon_2',
+    ritual: 'death_house_dungeon_2',
+    ritualchamber: 'death_house_dungeon_2',
+    dungeon2: 'death_house_dungeon_2',
+    dhd2: 'death_house_dungeon_2',
+    '8': 'death_house_dungeon_2'
   };
 
   function chapter(raw) {
