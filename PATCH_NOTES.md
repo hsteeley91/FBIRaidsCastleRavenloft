@@ -1,6 +1,7 @@
 # Patch Notes
 
 ## December 23, 2026
+- **Death House walls & doorways:** Interior walls now read as dark gothic stone with wainscot trim, a light top-cap, and crisp outlines, so room footprints stay distinct from wood, carpet, and stone floors. Floors draw first, then low cutaway walls rise above the floor plane with shaded front faces and a contact shadow, while far north-west and north-east outer walls stay taller as a gothic backdrop. Every real doorway shows jambs, a lighter threshold, and an open door. The 1F servant stair and 2F library secret door stay blended into the paneling until Inspect reveals them.
 - **Inventory:** Chapter 1 now has an Inventory button with an item-count badge and the `I` shortcut. The gothic pack lists Gear, Consumables, and Lore & Clues from Svalich Woods through Death House 2F, lets you inspect letters, deeds, and the Durst will, and lets you use a Healer's Kit or Scroll of Protection. Used supplies leave the pack, update HP or a brief ward, and persist in auto-save and `RAVEN1:` codes.
 - **Compact mobile HUD:** On narrow screens the top-left character card shrinks to a short strip with portrait, name, level, and slim HP/XP bars, so it no longer covers the hunter or overlaps the zone picker, Chapters, or Inventory buttons.
 - **Chapter Select order:** Deathmatch Arena now sits above Chapter 1: Death House, after Castle Courtyard (Sandbox) and before the locked Chapters 2–4.

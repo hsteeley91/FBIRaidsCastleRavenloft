@@ -486,6 +486,102 @@
     return t === 1 || t === 2 || t === 3;
   }
 
+  const HOUSE_WALL_CUTAWAY_H = 12;
+  const HOUSE_WALL_BACKDROP_H = 24;
+
+  function houseTileAt(c, r) {
+    if (c < 0 || r < 0 || c >= MAP_W || r >= MAP_H || !tiles[r]) return 0;
+    return tiles[r][c] || 0;
+  }
+
+  function isHouseWallTile(c, r) {
+    return houseTileAt(c, r) === 4;
+  }
+
+  function isHouseBackdropWall(c, r) {
+    if (!isHouseWallTile(c, r)) return false;
+    const north = r <= 2;
+    const west = c <= 2;
+    const east = c >= MAP_W - 3;
+    return north && (west || east);
+  }
+
+  function houseWallHeightFor(c, r) {
+    return isHouseBackdropWall(c, r) ? HOUSE_WALL_BACKDROP_H : HOUSE_WALL_CUTAWAY_H;
+  }
+
+  function distToHouseWall(c, r, dc, dr) {
+    let n = 1;
+    while (n < 10 && isHouseFloor(c + dc * n, r + dr * n)) n++;
+    return n;
+  }
+
+  function houseOpenWidth(c, r) {
+    if (!isHouseFloor(c, r)) return 0;
+    return distToHouseWall(c, r, 1, 0) + distToHouseWall(c, r, -1, 0) - 1;
+  }
+
+  function houseOpenHeight(c, r) {
+    if (!isHouseFloor(c, r)) return 0;
+    return distToHouseWall(c, r, 0, 1) + distToHouseWall(c, r, 0, -1) - 1;
+  }
+
+  function extraHouseDoorwayAxis(c, r) {
+    if (!isHouseFloor(c, r)) return null;
+    const extras = (currentZoneId === 'death_house_2f' || zone === 4)
+      ? [
+          { axis: 'ns', tiles: [[10, 8], [11, 8], [12, 8], [13, 8], [14, 8], [15, 8], [11, 9], [12, 9], [13, 9]] },
+          { axis: 'ns', tiles: [[6, 17], [7, 17], [8, 17], [9, 17], [10, 17], [6, 18], [7, 18], [8, 18], [9, 18], [10, 18]] }
+        ]
+      : [
+          { axis: 'ns', tiles: [[12, 5], [13, 5], [14, 5], [15, 5]] },
+          { axis: 'ns', tiles: [[6, 8], [7, 8], [8, 8], [6, 10], [7, 10], [8, 10]] }
+        ];
+    for (let i = 0; i < extras.length; i++) {
+      if (extras[i].tiles.some(t => t[0] === c && t[1] === r)) return extras[i].axis;
+    }
+    return null;
+  }
+
+  function houseDoorwayAxis(c, r) {
+    if (!isHouseFloor(c, r)) return null;
+    const ow = houseOpenWidth(c, r);
+    const oh = houseOpenHeight(c, r);
+    const ns = isHouseFloor(c, r - 1) && isHouseFloor(c, r + 1) && ow <= 4 &&
+      (ow < houseOpenWidth(c, r - 1) || ow < houseOpenWidth(c, r + 1));
+    const ew = isHouseFloor(c - 1, r) && isHouseFloor(c + 1, r) && oh <= 4 &&
+      (oh < houseOpenHeight(c - 1, r) || oh < houseOpenHeight(c + 1, r));
+    if (ns && !ew) return 'ns';
+    if (ew && !ns) return 'ew';
+    if (ns && ew) return ow <= oh ? 'ns' : 'ew';
+    if (ow <= 4 && isHouseFloor(c, r - 1) && !isHouseFloor(c, r + 1) && ow < houseOpenWidth(c, r - 1)) return 'ns';
+    if (ow <= 4 && isHouseFloor(c, r + 1) && !isHouseFloor(c, r - 1) && ow < houseOpenWidth(c, r + 1)) return 'ns';
+    return extraHouseDoorwayAxis(c, r);
+  }
+
+  function houseWallOcclusionAlpha(p, h) {
+    if (h <= HOUSE_WALL_CUTAWAY_H) return 1;
+    let alpha = 1;
+    const consider = (wx, wy) => {
+      const dist = Math.hypot(wx - p.wx, wy - p.wy);
+      if (dist > 1.7) return;
+      if ((p.wx + p.wy) + 0.02 < wx + wy) return;
+      alpha = Math.min(alpha, 0.26 + Math.max(0, dist - 0.45) * 0.55);
+    };
+    if (player) consider(player.wx, player.wy);
+    enemies.forEach(e => {
+      if (!e.dead) consider(e.wx, e.wy);
+    });
+    props.forEach(pr => {
+      if (pr.kind === 'iwall' || pr.kind === 'lantern') return;
+      consider(pr.wx, pr.wy);
+    });
+    coopRemotesInZone().forEach(rm => {
+      consider(rm.rx != null ? rm.rx : rm.wx, rm.ry != null ? rm.ry : rm.wy);
+    });
+    return alpha;
+  }
+
   function blocked(wx, wy, radius) {
     if (wx < 0.85 || wy < 0.85 || wx > MAP_W - 0.85 || wy > MAP_H - 0.85) return true;
     if (isHouseZone()) {
@@ -2123,7 +2219,7 @@
       if (t === 1) return n > 0.5 ? '#7a5230' : '#6a4628';
       if (t === 2) return n > 0.55 ? '#8a2c38' : '#742430';
       if (t === 3) return n > 0.5 ? '#6a665c' : '#5a564e';
-      if (t === 4) return n > 0.5 ? '#2e2018' : '#261812';
+      if (t === 4) return n > 0.5 ? '#3a404c' : '#323844';
       return '#0c0a0c';
     }
     if (zone === 2) {
@@ -2154,19 +2250,9 @@
               : (hash(c, r) > 0.5 ? '#1a261c' : '#162018')), 'rgba(0,0,0,0.18)');
           continue;
         }
-        drawDiamond(c, r, tileColor(c, r), 'rgba(0,0,0,0.18)');
-        if (isHouseZone() && tiles[r][c] === 1) {
-          ctx.strokeStyle = 'rgba(40, 22, 12, 0.38)';
-          ctx.beginPath();
-          ctx.moveTo(x - 12, y + 16);
-          ctx.lineTo(x + 12, y + 16);
-          ctx.stroke();
-        } else if (isHouseZone() && tiles[r][c] === 2) {
-          ctx.fillStyle = 'rgba(180, 70, 70, 0.16)';
-          ctx.fillRect(Math.round(x - 6), Math.round(y + 14), 10, 3);
-        } else if (isHouseZone() && tiles[r][c] === 3) {
-          ctx.strokeStyle = 'rgba(20, 18, 16, 0.4)';
-          ctx.strokeRect(Math.round(x - 7), Math.round(y + 13), 9, 5);
+        drawDiamond(c, r, tileColor(c, r), isHouseZone() && tiles[r][c] === 4 ? 'rgba(10,12,16,0.7)' : 'rgba(0,0,0,0.18)');
+        if (isHouseZone() && (tiles[r][c] === 1 || tiles[r][c] === 2 || tiles[r][c] === 3)) {
+          paintHouseFloorDetails(c, r, x, y);
         } else if (tiles[r][c] === 1) {
           ctx.fillStyle = 'rgba(70, 48, 28, 0.35)';
           ctx.fillRect(Math.round(x - 4), Math.round(y + 14), 3, 2);
@@ -2826,6 +2912,8 @@
       else if (d.type === 'remote') drawRemote(d.ref);
       else drawPlayer();
     });
+
+    if (isHouseZone()) drawHouseDoorFrames();
 
     drawBolts();
     dust.forEach(d => {
@@ -4246,47 +4334,232 @@
     }
   }
 
+  function paintHouseFloorDetails(c, r, x, y) {
+    if (tiles[r][c] === 1) {
+      ctx.strokeStyle = 'rgba(40, 22, 12, 0.38)';
+      ctx.beginPath();
+      ctx.moveTo(x - 12, y + 16);
+      ctx.lineTo(x + 12, y + 16);
+      ctx.stroke();
+    } else if (tiles[r][c] === 2) {
+      ctx.fillStyle = 'rgba(180, 70, 70, 0.16)';
+      ctx.fillRect(Math.round(x - 6), Math.round(y + 14), 10, 3);
+    } else if (tiles[r][c] === 3) {
+      ctx.strokeStyle = 'rgba(20, 18, 16, 0.4)';
+      ctx.strokeRect(Math.round(x - 7), Math.round(y + 13), 9, 5);
+    }
+    const axis = houseDoorwayAxis(c, r);
+    if (axis) drawHouseThreshold(x, y, axis);
+  }
+
+  function drawHouseThreshold(x, y, axis) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(226, 206, 158, 0.88)';
+    ctx.strokeStyle = 'rgba(48, 34, 20, 0.9)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    if (axis === 'ns') {
+      ctx.moveTo(x - 16, y + 16);
+      ctx.lineTo(x, y + 10);
+      ctx.lineTo(x + 16, y + 16);
+      ctx.lineTo(x, y + 22);
+    } else {
+      ctx.moveTo(x - 16, y + 16);
+      ctx.lineTo(x, y + 11);
+      ctx.lineTo(x + 16, y + 16);
+      ctx.lineTo(x, y + 21);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function fillIsoFace(points, fill) {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.moveTo(points[0][0], points[0][1]);
+    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i][0], points[i][1]);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function strokeIsoPoly(points, color, width) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width || 1;
+    ctx.beginPath();
+    ctx.moveTo(points[0][0], points[0][1]);
+    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i][0], points[i][1]);
+    ctx.closePath();
+    ctx.stroke();
+  }
+
   function drawInteriorWall(p) {
-    const s = isoToScreen(p.wx, p.wy);
+    const c = Math.floor(p.wx);
+    const r = Math.floor(p.wy);
+    const s = isoToScreen(c, r);
     const x = Math.round(s.x - camX);
     const y = Math.round(s.y - camY);
-    const h = 22;
-    ctx.fillStyle = '#241810';
+    const h = houseWallHeightFor(c, r);
+    const alpha = houseWallOcclusionAlpha(p, h);
+    const left = [
+      [x - TILE_W / 2, y + TILE_H / 2],
+      [x, y + TILE_H],
+      [x, y + TILE_H - h],
+      [x - TILE_W / 2, y + TILE_H / 2 - h]
+    ];
+    const right = [
+      [x + TILE_W / 2, y + TILE_H / 2],
+      [x, y + TILE_H],
+      [x, y + TILE_H - h],
+      [x + TILE_W / 2, y + TILE_H / 2 - h]
+    ];
+    const top = [
+      [x, y - h],
+      [x + TILE_W / 2, y + TILE_H / 2 - h],
+      [x, y + TILE_H - h],
+      [x - TILE_W / 2, y + TILE_H / 2 - h]
+    ];
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+    ctx.beginPath();
+    ctx.moveTo(x - TILE_W / 2, y + TILE_H / 2 + 1);
+    ctx.lineTo(x, y + TILE_H + 2);
+    ctx.lineTo(x + TILE_W / 2, y + TILE_H / 2 + 1);
+    ctx.lineTo(x, y + TILE_H / 2);
+    ctx.closePath();
+    ctx.fill();
+    fillIsoFace(left, '#2c313a');
+    fillIsoFace(right, '#3c4350');
+    const band = Math.max(4, Math.round(h * 0.36));
+    fillIsoFace([
+      [x - TILE_W / 2, y + TILE_H / 2],
+      [x, y + TILE_H],
+      [x, y + TILE_H - band],
+      [x - TILE_W / 2, y + TILE_H / 2 - band]
+    ], '#3a2a24');
+    fillIsoFace([
+      [x + TILE_W / 2, y + TILE_H / 2],
+      [x, y + TILE_H],
+      [x, y + TILE_H - band],
+      [x + TILE_W / 2, y + TILE_H / 2 - band]
+    ], '#4a342c');
+    fillIsoFace(top, '#7a8494');
+    ctx.strokeStyle = '#d5dde6';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x - TILE_W / 2 + 2, y + TILE_H / 2 - h);
+    ctx.lineTo(x, y - h + 1);
+    ctx.lineTo(x + TILE_W / 2 - 2, y + TILE_H / 2 - h);
+    ctx.stroke();
+    strokeIsoPoly(left, '#101218', 1);
+    strokeIsoPoly(right, '#101218', 1);
+    strokeIsoPoly(top, '#161920', 1.25);
+    ctx.strokeStyle = 'rgba(8, 8, 10, 0.85)';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(x - TILE_W / 2, y + TILE_H / 2);
     ctx.lineTo(x, y + TILE_H);
-    ctx.lineTo(x, y + TILE_H - h);
-    ctx.lineTo(x - TILE_W / 2, y + TILE_H / 2 - h);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#3a281c';
+    ctx.lineTo(x + TILE_W / 2, y + TILE_H / 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(18, 16, 14, 0.7)';
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(x + TILE_W / 2, y + TILE_H / 2);
-    ctx.lineTo(x, y + TILE_H);
-    ctx.lineTo(x, y + TILE_H - h);
-    ctx.lineTo(x + TILE_W / 2, y + TILE_H / 2 - h);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#4a3424';
-    ctx.beginPath();
-    ctx.moveTo(x, y - h);
-    ctx.lineTo(x + TILE_W / 2, y + TILE_H / 2 - h);
-    ctx.lineTo(x, y + TILE_H - h);
-    ctx.lineTo(x - TILE_W / 2, y + TILE_H / 2 - h);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(90, 58, 32, 0.55)';
-    ctx.beginPath();
-    ctx.moveTo(x - 10, y + 10 - h);
-    ctx.lineTo(x - 10, y + 22);
-    ctx.moveTo(x + 10, y + 10 - h);
-    ctx.lineTo(x + 10, y + 22);
+    ctx.moveTo(x - TILE_W / 2, y + TILE_H / 2 - band);
+    ctx.lineTo(x, y + TILE_H - band);
+    ctx.lineTo(x + TILE_W / 2, y + TILE_H / 2 - band);
     ctx.stroke();
     if (p.rose) {
       ctx.fillStyle = '#6a2430';
-      ctx.fillRect(x - 3, y + 8 - h, 3, 3);
+      ctx.fillRect(x - 3, y + 10 - h, 3, 3);
       ctx.fillStyle = '#8a3040';
       ctx.fillRect(x + 4, y + 14 - h, 2, 2);
+    }
+    ctx.restore();
+  }
+
+  function drawHouseDoorJamb(c, r) {
+    if (!isHouseWallTile(c, r)) return;
+    const s = isoToScreen(c, r);
+    const x = Math.round(s.x - camX);
+    const y = Math.round(s.y - camY + TILE_H / 2);
+    const h = houseWallHeightFor(c, r) + 8;
+    ctx.fillStyle = '#9a8c74';
+    ctx.fillRect(x - 5, y - h, 10, h + 4);
+    ctx.fillStyle = '#e0d2b0';
+    ctx.fillRect(x - 6, y - h - 2, 12, 4);
+    ctx.strokeStyle = '#14161c';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x - 5, y - h, 10, h + 4);
+  }
+
+  function drawHouseOpenDoor(c, r, axis) {
+    const s = isoToScreen(c + 0.5, r + 0.5);
+    const x = Math.round(s.x - camX);
+    const y = Math.round(s.y - camY + TILE_H / 2);
+    ctx.save();
+    ctx.fillStyle = '#7a4a2a';
+    ctx.strokeStyle = '#2a180e';
+    ctx.lineWidth = 1;
+    if (axis === 'ns') {
+      ctx.beginPath();
+      ctx.moveTo(x - 16, y - 1);
+      ctx.lineTo(x - 7, y - 12);
+      ctx.lineTo(x - 6, y + 2);
+      ctx.lineTo(x - 15, y + 10);
+      ctx.closePath();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(x + 7, y - 12);
+      ctx.lineTo(x + 18, y - 5);
+      ctx.lineTo(x + 16, y + 6);
+      ctx.lineTo(x + 6, y - 1);
+      ctx.closePath();
+    }
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#c9a227';
+    ctx.fillRect(x + (axis === 'ns' ? -10 : 12), y - 4, 2, 2);
+    ctx.restore();
+  }
+
+  function drawHouseDoorFrames() {
+    const seen = {};
+    for (let r = 0; r < MAP_H; r++) {
+      for (let c = 0; c < MAP_W; c++) {
+        const axis = houseDoorwayAxis(c, r);
+        if (!axis) continue;
+        const key = c + ',' + r;
+        if (seen[key]) continue;
+        const group = [];
+        const stack = [[c, r]];
+        seen[key] = 1;
+        while (stack.length) {
+          const cur = stack.pop();
+          group.push(cur);
+          const neigh = axis === 'ns'
+            ? [[cur[0] + 1, cur[1]], [cur[0] - 1, cur[1]]]
+            : [[cur[0], cur[1] + 1], [cur[0], cur[1] - 1]];
+          neigh.forEach(([nc, nr]) => {
+            const nk = nc + ',' + nr;
+            if (seen[nk] || houseDoorwayAxis(nc, nr) !== axis) return;
+            seen[nk] = 1;
+            stack.push([nc, nr]);
+          });
+        }
+        group.sort((a, b) => axis === 'ns' ? a[0] - b[0] : a[1] - b[1]);
+        const first = group[0];
+        const last = group[group.length - 1];
+        if (axis === 'ns') {
+          drawHouseDoorJamb(first[0] - 1, first[1]);
+          drawHouseDoorJamb(last[0] + 1, last[1]);
+        } else {
+          drawHouseDoorJamb(first[0], first[1] - 1);
+          drawHouseDoorJamb(last[0], last[1] + 1);
+        }
+        drawHouseOpenDoor(first[0], first[1], axis);
+      }
     }
   }
 
@@ -4636,10 +4909,24 @@
     }
     if (p.kind === 'dh_secretdoor') {
       if (librarySecretOpen()) {
-        ctx.fillStyle = '#1a1010';
-        ctx.fillRect(x - 8, y - 32, 16, 32);
+        ctx.fillStyle = '#8a8070';
+        ctx.fillRect(x - 14, y - 28, 5, 28);
+        ctx.fillRect(x + 9, y - 28, 5, 28);
+        ctx.fillStyle = '#cfc3a8';
+        ctx.fillRect(x - 15, y - 31, 7, 3);
+        ctx.fillRect(x + 8, y - 31, 7, 3);
+        ctx.fillStyle = '#120c0c';
+        ctx.fillRect(x - 8, y - 26, 16, 26);
+        ctx.fillStyle = '#6a4328';
+        ctx.beginPath();
+        ctx.moveTo(x + 8, y - 24);
+        ctx.lineTo(x + 16, y - 18);
+        ctx.lineTo(x + 14, y - 2);
+        ctx.lineTo(x + 7, y - 6);
+        ctx.closePath();
+        ctx.fill();
         ctx.strokeStyle = '#c9a227';
-        ctx.strokeRect(x - 8, y - 32, 16, 32);
+        ctx.strokeRect(x - 8, y - 26, 16, 26);
       } else {
         ctx.fillStyle = '#4a2c1c';
         ctx.fillRect(x - 12, y - 34, 24, 34);
