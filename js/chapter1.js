@@ -1,10 +1,10 @@
-/* Chapter 1: Death House — isometric Svalich Woods */
+/* Chapter 1: Death House — isometric Svalich Woods and Barovia outskirts */
 (function (global) {
-  const MAP_W = 26;
-  const MAP_H = 26;
+  let MAP_W = 26;
+  let MAP_H = 26;
   const TILE_W = 64;
   const TILE_H = 32;
-  const ORIGIN_X = MAP_H * (TILE_W / 2);
+  let ORIGIN_X = MAP_H * (TILE_W / 2);
   const ORIGIN_Y = 48;
   const PLAYER_R = 0.30;
   const ISO_SPEED = 0.112;
@@ -15,21 +15,59 @@
     [15, 17], [14, 16], [13, 16], [12, 15], [11, 15], [10, 14], [9, 13],
     [8, 13], [7, 12], [6, 11], [5, 10], [4, 9], [3, 8], [3, 7]
   ];
+  const PATH2 = [
+    [25, 20], [24, 19], [23, 19], [22, 18], [21, 17], [20, 17],
+    [19, 16], [18, 15], [17, 15], [16, 14], [15, 13], [14, 13],
+    [13, 12], [12, 11], [11, 11], [10, 10], [9, 9], [8, 9],
+    [7, 8], [6, 7], [5, 6], [4, 5]
+  ];
+  const ALLEY2 = [[16, 16], [17, 17], [18, 17], [19, 18]];
   const SPAWN_X = 22.15;
   const SPAWN_Y = 19.25;
   const SIGN_X = 20.85;
   const SIGN_Y = 18.55;
   const GATE_X = 3.15;
   const GATE_Y = 6.55;
+  const WOODS_RETURN_X = 4.45;
+  const WOODS_RETURN_Y = 7.85;
+  const Z2_SPAWN_X = 23.85;
+  const Z2_SPAWN_Y = 19.15;
+  const Z2_SIGN_X = 24.55;
+  const Z2_SIGN_Y = 17.55;
+  const Z2_WELL_X = 19.15;
+  const Z2_WELL_Y = 13.85;
+  const Z2_NOTICE_X = 13.15;
+  const Z2_NOTICE_Y = 10.55;
+  const Z2_DOOR_X = 16.55;
+  const Z2_DOOR_Y = 16.35;
+  const ROSE_X = 7.55;
+  const ROSE_Y = 7.15;
+  const THORN_X = 8.15;
+  const THORN_Y = 7.65;
+  const DOORS_X = 3.55;
+  const DOORS_Y = 3.35;
+  const PORTICO_X = 4.25;
+  const PORTICO_Y = 4.05;
+  const RETURN_X = 25.35;
+  const RETURN_Y = 20.55;
+
+  const TALK_LINES = [
+    { speaker: 'Rose Durst', text: 'Please... there is a monster in our basement. Mother and Father locked us out.' },
+    { speaker: 'Rose Durst', text: 'Baby Walter is still trapped on the third floor. He cannot get out by himself.' },
+    { speaker: 'Thorn Durst', text: 'Please go inside and save Walter. I do not want the monster to find him.' },
+    { speaker: 'Thorn Durst', text: 'The front doors will open for you. Please bring our brother back.' }
+  ];
 
   let canvas, ctx;
   let running = false;
+  let zone = 1;
   let tiles = [];
   let pathSet = {};
   let obstacles = [];
   let props = [];
   let lanterns = [];
   let enemies = [];
+  let npcs = [];
   let player = null;
   let camX = 0;
   let camY = 0;
@@ -37,6 +75,7 @@
   let fog = [];
   let embers = [];
   let eyes = [];
+  let mistShadows = [];
   let bolts = [];
   let sparks = [];
   let floats = [];
@@ -47,6 +86,11 @@
   let signRead = false;
   let attackQueued = false;
   let interactQueued = false;
+  let transition = null;
+  let transitionGrace = 0;
+  let dialogue = null;
+  let doorsOpen = false;
+  let zoneTitle = null;
 
   function hash(x, y) {
     let n = (x * 374761393 + y * 668265263) | 0;
@@ -74,12 +118,24 @@
     return false;
   }
 
+  function setMapSize(w, h) {
+    MAP_W = w;
+    MAP_H = h;
+    ORIGIN_X = MAP_H * (TILE_W / 2);
+  }
+
   function buildMap() {
+    if (zone === 2) {
+      buildOutskirtsMap();
+      return;
+    }
+    setMapSize(26, 26);
     tiles = [];
     pathSet = {};
     obstacles = [];
     props = [];
     lanterns = [];
+    npcs = [];
 
     for (let r = 0; r < MAP_H; r++) {
       tiles[r] = [];
@@ -164,18 +220,22 @@
     return {
       kind, wx, wy, homeX: wx, homeY: wy, homeR: homeR || 1.4,
       vx: 0, vy: 0, facingX: 1, facingY: 0,
-      hp: kind === 'stalker' ? 5 : 4,
-      maxHp: kind === 'stalker' ? 5 : 4,
+      hp: kind === 'stalker' || kind === 'hound' ? 5 : 4,
+      maxHp: kind === 'stalker' || kind === 'hound' ? 5 : 4,
       walkT: Math.floor(hash(wx, wy) * 20),
       flashT: 0, hurtT: 0, knockX: 0, knockY: 0,
       aggro: false, attackCool: 40, windupT: 0, strikeT: 0,
       dead: false, dissolveT: 0, showHpT: 0,
-      xp: kind === 'stalker' ? 40 : 30,
+      xp: kind === 'stalker' || kind === 'hound' ? 40 : 30,
       id: kind + wx + ',' + wy
     };
   }
 
   function spawnEncounters() {
+    if (zone === 2) {
+      enemies = [makeEnemy('hound', 18.35, 17.45, 1.05)];
+      return;
+    }
     enemies = [
       makeEnemy('wolf', 18.4, 16.6, 1.5),
       makeEnemy('stalker', 12.2, 13.4, 1.6),
@@ -225,17 +285,17 @@
     }
   }
 
-  function spawnPlayer() {
+  function spawnPlayer(wx, wy, facingX, facingY, carry) {
     const idx = global.Ravenloft ? global.Ravenloft.active : 0;
     const data = charData[idx];
     player = {
       idx,
       kind: data.kind,
       name: data.name,
-      wx: SPAWN_X,
-      wy: SPAWN_Y,
-      facingX: -1,
-      facingY: 1,
+      wx: wx == null ? SPAWN_X : wx,
+      wy: wy == null ? SPAWN_Y : wy,
+      facingX: facingX == null ? -1 : facingX,
+      facingY: facingY == null ? 1 : facingY,
       facing: -1,
       walkT: 0,
       moving: false,
@@ -245,10 +305,10 @@
       attackCool: 0,
       attackFired: false,
       hitIds: {},
-      hp: 12,
-      maxHp: 12,
-      xp: 0,
-      level: 1,
+      hp: carry ? carry.hp : 12,
+      maxHp: carry ? carry.maxHp : 12,
+      xp: carry ? carry.xp : 0,
+      level: carry ? carry.level : 1,
       flashT: 0,
       invulnT: 0,
       hurtT: 0,
@@ -510,23 +570,162 @@
     });
   }
 
+  function carryState() {
+    return {
+      hp: player.hp,
+      maxHp: player.maxHp,
+      xp: player.xp,
+      level: player.level
+    };
+  }
+
+  function beginTransition(toZone) {
+    if (transition) return;
+    dialogue = null;
+    transition = {
+      t: 0,
+      dur: 52,
+      toZone,
+      swapped: false,
+      title: toZone === 2 ? 'Village of Barovia' : 'Svalich Woods',
+      sub: toZone === 2 ? 'Barovia Outskirts' : 'Death House Gates'
+    };
+    banner = null;
+    inspect = null;
+  }
+
+  function applyZone(nextZone, carry) {
+    zone = nextZone;
+    buildMap();
+    spawnEncounters();
+    bolts = [];
+    sparks = [];
+    floats = [];
+    dust = [];
+    banner = null;
+    inspect = null;
+    dialogue = null;
+    if (nextZone === 2) {
+      spawnPlayer(Z2_SPAWN_X, Z2_SPAWN_Y, -1, -1, carry);
+    } else {
+      spawnPlayer(WOODS_RETURN_X, WOODS_RETURN_Y, 1, 1, carry);
+    }
+    const focus = isoToScreen(player.wx, player.wy);
+    camX = focus.x - canvas.width / 2;
+    camY = focus.y - canvas.height / 2 + 18;
+    transitionGrace = 50;
+    zoneTitle = {
+      kicker: 'CHAPTER 1',
+      name: nextZone === 2 ? 'Village of Barovia' : 'Svalich Woods',
+      life: 110
+    };
+    seedAtmosphere();
+  }
+
+  function updateTransition() {
+    if (!transition) return false;
+    transition.t++;
+    if (!transition.swapped && transition.t >= Math.floor(transition.dur / 2)) {
+      applyZone(transition.toZone, carryState());
+      transition.swapped = true;
+    }
+    if (transition.t >= transition.dur) transition = null;
+    interactQueued = false;
+    attackQueued = false;
+    return true;
+  }
+
+  function nearChildren() {
+    return Math.hypot(player.wx - ROSE_X, player.wy - ROSE_Y) < 1.45 ||
+      Math.hypot(player.wx - THORN_X, player.wy - THORN_Y) < 1.45;
+  }
+
   function updateBanner() {
     inspect = null;
-    if (Math.hypot(player.wx - SIGN_X, player.wy - SIGN_Y) < 1.05) {
-      inspect = 'Signpost: ← DURST MANOR  The house waits beyond the iron.';
-      if (interactQueued) signRead = true;
+    if (transitionGrace > 0) transitionGrace--;
+    if (zoneTitle) {
+      zoneTitle.life--;
+      if (zoneTitle.life <= 0) zoneTitle = null;
     }
-    const gateDist = Math.hypot(player.wx - GATE_X, player.wy - GATE_Y);
-    if (gateDist < 1.9) {
-      gatesReached = true;
-      banner = { text: 'Death House Gates — Interior coming in the next update!', life: 180 };
-    } else if (signRead && inspect) {
-      banner = { text: inspect, life: 90 };
+
+    if (dialogue) {
+      if (interactQueued) {
+        dialogue.index++;
+        if (dialogue.index >= TALK_LINES.length) dialogue = null;
+      } else if (!nearChildren()) {
+        dialogue = null;
+      }
+      interactQueued = false;
+      return;
     }
+
+    if (zone === 1) {
+      if (Math.hypot(player.wx - SIGN_X, player.wy - SIGN_Y) < 1.05) {
+        inspect = 'Signpost: ← DURST MANOR  The house waits beyond the iron.';
+        if (interactQueued) signRead = true;
+      }
+      const gateDist = Math.hypot(player.wx - GATE_X, player.wy - GATE_Y);
+      if (gateDist < 1.9) {
+        gatesReached = true;
+        inspect = 'The iron gates stand open toward the Village of Barovia.';
+      }
+      if (transitionGrace <= 0 && (gateDist < 1.18 || (gateDist < 1.7 && interactQueued))) {
+        beginTransition(2);
+      } else if (signRead && inspect) {
+        banner = { text: inspect, life: 90 };
+      }
+    } else {
+      updateOutskirtsInspect();
+    }
+
     interactQueued = false;
     if (banner) {
       banner.life--;
-      if (banner.life <= 0 && gateDist >= 1.9) banner = null;
+      if (banner.life <= 0) banner = null;
+    }
+  }
+
+  function updateOutskirtsInspect() {
+    const signDist = Math.hypot(player.wx - Z2_SIGN_X, player.wy - Z2_SIGN_Y);
+    const wellDist = Math.hypot(player.wx - Z2_WELL_X, player.wy - Z2_WELL_Y);
+    const noticeDist = Math.hypot(player.wx - Z2_NOTICE_X, player.wy - Z2_NOTICE_Y);
+    const doorDist = Math.hypot(player.wx - Z2_DOOR_X, player.wy - Z2_DOOR_Y);
+    const childDist = Math.min(
+      Math.hypot(player.wx - ROSE_X, player.wy - ROSE_Y),
+      Math.hypot(player.wx - THORN_X, player.wy - THORN_Y)
+    );
+    const porticoDist = Math.hypot(player.wx - PORTICO_X, player.wy - PORTICO_Y);
+    const doorsDist = Math.hypot(player.wx - DOORS_X, player.wy - DOORS_Y);
+    const returnDist = Math.hypot(player.wx - RETURN_X, player.wy - RETURN_Y);
+
+    if (signDist < 1.1) inspect = 'Signpost: ← VILLAGE OF BAROVIA';
+    else if (wellDist < 1.15) inspect = 'The village well is dry. A cold draft rises from the dark.';
+    else if (noticeDist < 1.15) inspect = 'Notice board: Two children last seen near Durst Manor. Report to the Burgomaster.';
+    else if (doorDist < 1.2) inspect = 'Boarded door: muffled weeping seeps through the shutters.';
+    else if (childDist < 1.45) inspect = 'Inspect / Talk [E]';
+    else if (porticoDist < 1.45 || doorsDist < 1.35) inspect = doorsOpen
+      ? 'The heavy oak doors stand ajar. Warm amber light spills onto the steps.'
+      : 'Heavy double oak doors. Inspect to try the latch.';
+
+    if (childDist < 1.45 && interactQueued) {
+      dialogue = { index: 0 };
+      inspect = null;
+    }
+
+    if ((porticoDist < 1.55 || doorsDist < 1.45) && (interactQueued || porticoDist < 1.35 || doorsDist < 1.25)) {
+      doorsOpen = true;
+      banner = { text: 'The heavy oak doors creak open... Death House Foyer & Ground Floor coming next!', life: 200 };
+    }
+
+    if (returnDist < 1.7) {
+      inspect = inspect || 'The muddy road leads back to the Svalich Woods.';
+    }
+    if (transitionGrace <= 0 && (returnDist < 1.12 || (returnDist < 1.55 && interactQueued))) {
+      beginTransition(1);
+    }
+
+    if (inspect && interactQueued && childDist >= 1.45 && porticoDist >= 1.25) {
+      banner = { text: inspect, life: 110 };
     }
   }
 
@@ -551,23 +750,30 @@
     if (player.flashT > 0) player.flashT--;
     if (player.invulnT > 0) player.invulnT--;
 
+    if (updateTransition()) {
+      const focusT = isoToScreen(player.wx, player.wy);
+      camX += ((focusT.x - canvas.width / 2) - camX) * 0.12;
+      camY += ((focusT.y - canvas.height / 2 + 8) - camY) * 0.12;
+      return;
+    }
+
     if (player.downed) {
       player.downT--;
       player.attacking = false;
       if (player.downT <= 0) {
         player.downed = false;
         player.hp = player.maxHp;
-        player.wx = SPAWN_X;
-        player.wy = SPAWN_Y;
+        player.wx = zone === 2 ? Z2_SPAWN_X : SPAWN_X;
+        player.wy = zone === 2 ? Z2_SPAWN_Y : SPAWN_Y;
         player.facingX = -1;
-        player.facingY = 1;
+        player.facingY = zone === 2 ? -1 : 1;
         player.facing = -1;
         player.invulnT = 40;
       }
     } else {
       if (attackQueued) tryAttack();
       attackQueued = false;
-      const mv = readMove();
+      const mv = dialogue ? { dx: 0, dy: 0 } : readMove();
       player.moving = false;
       if ((mv.dx || mv.dy) && !player.attacking) {
         const len = Math.hypot(mv.dx, mv.dy) || 1;
@@ -599,7 +805,8 @@
 
     const focus = isoToScreen(player.wx, player.wy);
     const targetX = focus.x - canvas.width / 2;
-    const targetY = focus.y - canvas.height / 2 + 8;
+    let targetY = focus.y - canvas.height / 2 + 8;
+    if (zone === 2 && player.wx + player.wy < 13.5) targetY -= 68;
     camX += (targetX - camX) * 0.12;
     camY += (targetY - camY) * 0.12;
     const minCamX = isoToScreen(-4, MAP_H + 3).x - 20;
@@ -621,6 +828,18 @@
         p.x = Math.random() * canvas.width;
         p.y = canvas.height + 4;
         p.life = 80 + Math.random() * 80;
+      }
+    });
+    mistShadows.forEach(m => {
+      m.x += m.vx;
+      m.y += m.vy;
+      m.life--;
+      if (m.life <= 0) {
+        m.x = Math.random() * canvas.width;
+        m.y = 80 + Math.random() * (canvas.height - 140);
+        m.life = 50 + Math.random() * 70;
+        m.vx = (Math.random() - 0.5) * 1.4;
+        m.vy = (Math.random() - 0.5) * 0.4;
       }
     });
     eyes.forEach(e => {
@@ -672,6 +891,13 @@
   function tileColor(c, r) {
     const t = tiles[r][c];
     const n = hash(c, r);
+    if (zone === 2) {
+      if (t === 1) return n > 0.5 ? '#5a4434' : '#4a3628';
+      if (t === 2) return n > 0.55 ? '#5c5e68' : '#4c4e58';
+      if (t === 3) return n > 0.5 ? '#5a5e68' : '#4a4e58';
+      if (t === 4) return '#243444';
+      return n > 0.55 ? '#22281f' : '#1a2018';
+    }
     if (t === 1) return n > 0.5 ? '#5a4030' : '#4a3426';
     if (t === 2) return n > 0.5 ? '#4a4c56' : '#3c3e48';
     if (t === 3) return '#243444';
@@ -686,7 +912,9 @@
         if (x < -TILE_W || x > canvas.width + TILE_W || y < -TILE_H || y > canvas.height + 80) continue;
         const outside = c < 0 || r < 0 || c >= MAP_W || r >= MAP_H;
         if (outside) {
-          drawDiamond(c, r, hash(c, r) > 0.5 ? '#1a261c' : '#162018', 'rgba(0,0,0,0.18)');
+          drawDiamond(c, r, zone === 2
+            ? (hash(c, r) > 0.5 ? '#1a1c18' : '#141612')
+            : (hash(c, r) > 0.5 ? '#1a261c' : '#162018'), 'rgba(0,0,0,0.18)');
           continue;
         }
         drawDiamond(c, r, tileColor(c, r), 'rgba(0,0,0,0.18)');
@@ -695,12 +923,21 @@
           ctx.fillRect(Math.round(x - 4), Math.round(y + 14), 3, 2);
           ctx.fillRect(Math.round(x + 6), Math.round(y + 18), 2, 2);
         } else if (tiles[r][c] === 2) {
-          ctx.strokeStyle = 'rgba(20,20,24,0.45)';
+          ctx.strokeStyle = zone === 2 ? 'rgba(18,18,22,0.55)' : 'rgba(20,20,24,0.45)';
           ctx.beginPath();
           ctx.moveTo(x - 10, y + 16);
           ctx.lineTo(x + 8, y + 16);
+          ctx.moveTo(x - 4, y + 12);
+          ctx.lineTo(x + 2, y + 20);
           ctx.stroke();
-        } else if (tiles[r][c] === 3) {
+          if (zone === 2 && hash(c, r) > 0.72) {
+            ctx.fillStyle = 'rgba(70, 90, 110, 0.22)';
+            ctx.fillRect(Math.round(x - 3), Math.round(y + 15), 6, 2);
+          }
+        } else if (zone === 2 && tiles[r][c] === 3) {
+          ctx.strokeStyle = 'rgba(16,16,20,0.4)';
+          ctx.strokeRect(Math.round(x - 8), Math.round(y + 12), 10, 6);
+        } else if ((tiles[r][c] === 3 && zone !== 2) || (zone === 2 && tiles[r][c] === 4)) {
           ctx.fillStyle = 'rgba(80, 120, 150, 0.28)';
           ctx.beginPath();
           ctx.ellipse(x, y + 16, 12, 5, 0, 0, Math.PI * 2);
@@ -819,13 +1056,18 @@
     ctx.fillStyle = '#4a3420';
     ctx.fillRect(x - 3, y - 36, 6, 36);
     ctx.fillStyle = '#6a5234';
-    ctx.fillRect(x - 24, y - 40, 48, 16);
+    ctx.fillRect(x - 36, y - 48, 72, 24);
     ctx.strokeStyle = '#2a1c10';
-    ctx.strokeRect(x - 24, y - 40, 48, 16);
-    ctx.fillStyle = '#f0e0b0';
-    ctx.font = '8px monospace';
-    ctx.fillText('← DURST', x - 20, y - 32);
-    ctx.fillText('MANOR', x - 14, y - 24);
+    ctx.strokeRect(x - 36, y - 48, 72, 24);
+    ctx.fillStyle = '#fff4c8';
+    ctx.font = '9px monospace';
+    if (zone === 2) {
+      ctx.fillText('← VILLAGE OF', x - 32, y - 36);
+      ctx.fillText('  BAROVIA', x - 28, y - 26);
+    } else {
+      ctx.fillText('← DURST', x - 20, y - 36);
+      ctx.fillText('MANOR', x - 16, y - 26);
+    }
   }
 
   function drawGate(p) {
@@ -869,6 +1111,15 @@
     else if (p.kind === 'fence') drawFence(p);
     else if (p.kind === 'sign') drawSign(p);
     else if (p.kind === 'gateL' || p.kind === 'gateR' || p.kind === 'gateArch') drawGate(p);
+    else if (p.kind === 'well') drawWell(p);
+    else if (p.kind === 'wall') drawLowWall(p);
+    else if (p.kind === 'house') drawTownhouse(p);
+    else if (p.kind === 'notice') drawNotice(p);
+    else if (p.kind === 'ironfence') drawIronFence(p);
+    else if (p.kind === 'irongate') drawIronGate(p);
+    else if (p.kind === 'manor') drawManor(p);
+    else if (p.kind === 'sconce') drawSconce(p);
+    else if (p.kind === 'returnarch') drawReturnArch(p);
   }
 
   function drawWolf(e) {
@@ -885,17 +1136,17 @@
     ctx.beginPath();
     ctx.ellipse(0, 0, 14, 4, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = e.kind === 'stalker' ? '#3a3048' : '#3a342c';
+    ctx.fillStyle = e.kind === 'stalker' || e.kind === 'hound' ? '#2a2434' : '#3a342c';
     ctx.fillRect(-12, -14, 22, 10);
     ctx.fillRect(6, -18, 10, 8);
     ctx.fillRect(-14, -10, 5, 8);
     ctx.fillRect(-6, -6, 3, 6);
     ctx.fillRect(4, -6, 3, 6);
-    ctx.fillStyle = e.kind === 'stalker' ? '#c8b0ff' : '#e0c040';
+    ctx.fillStyle = e.kind === 'stalker' || e.kind === 'hound' ? '#c8b0ff' : '#e0c040';
     ctx.fillRect(12, -16, 2, 2);
     ctx.fillStyle = '#1a1010';
     ctx.fillRect(14, -14, 3, 2);
-    if (e.kind === 'stalker') {
+    if (e.kind === 'stalker' || e.kind === 'hound') {
       ctx.globalAlpha = 0.35;
       ctx.fillStyle = '#8a70c0';
       ctx.fillRect(-16, -20, 30, 16);
@@ -1022,6 +1273,14 @@
       ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
     });
     ctx.globalAlpha = 1;
+    mistShadows.forEach(m => {
+      ctx.globalAlpha = Math.max(0.08, m.life / 140);
+      ctx.fillStyle = '#1a1424';
+      ctx.beginPath();
+      ctx.ellipse(m.x, m.y, 18, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
     eyes.forEach(e => {
       if (!e.show || e.t > 28) return;
       ctx.fillStyle = '#d8c040';
@@ -1043,15 +1302,31 @@
     const portrait = document.getElementById('ch1Portrait');
     if (portrait && c.img && c.img.src) portrait.src = c.img.src;
     document.getElementById('ch1Name').textContent = player.name;
-    document.getElementById('ch1Status').textContent = player.downed ? 'DOWNED' : 'LV 1';
+    document.getElementById('ch1Status').textContent = player.downed ? 'DOWNED' : 'LV ' + player.level;
+    const zoneEl = document.getElementById('ch1Zone');
+    if (zoneEl) zoneEl.textContent = zoneLabel();
     document.getElementById('ch1HpFill').style.width = Math.max(0, (player.hp / player.maxHp) * 100) + '%';
     document.getElementById('ch1HpText').textContent = player.hp + '/' + player.maxHp;
     document.getElementById('ch1XpFill').style.width = Math.max(0, (player.xp / XP_TO_LEVEL) * 100) + '%';
     document.getElementById('ch1XpText').textContent = player.xp + ' / ' + XP_TO_LEVEL + ' XP';
     document.getElementById('ch1Attack').textContent = spec.label;
     const bannerEl = document.getElementById('ch1Banner');
+    const dialogueEl = document.getElementById('ch1Dialogue');
+    const titleEl = document.getElementById('ch1ZoneTitle');
+    if (dialogueEl) {
+      if (dialogue) {
+        const line = TALK_LINES[dialogue.index];
+        dialogueEl.hidden = false;
+        document.getElementById('ch1Speaker').textContent = line.speaker;
+        document.getElementById('ch1Line').textContent = line.text;
+      } else {
+        dialogueEl.hidden = true;
+      }
+    }
     if (bannerEl) {
-      if (banner) {
+      if (dialogue) {
+        bannerEl.hidden = true;
+      } else if (banner) {
         bannerEl.hidden = false;
         bannerEl.textContent = banner.text;
       } else if (inspect) {
@@ -1061,6 +1336,24 @@
         bannerEl.hidden = true;
       }
     }
+    if (titleEl) {
+      const showTitle = zoneTitle || (transition && transition.t > 10);
+      if (showTitle) {
+        titleEl.hidden = false;
+        titleEl.querySelector('.zoneKicker').textContent = zoneTitle ? zoneTitle.kicker : 'CHAPTER 1';
+        titleEl.querySelector('.zoneName').textContent = zoneTitle
+          ? zoneTitle.name
+          : transition.title;
+      } else {
+        titleEl.hidden = true;
+      }
+    }
+  }
+
+  function zoneLabel() {
+    if (zone === 1) return 'Ch. 1 · Svalich Woods';
+    if (player.wx + player.wy < 18.5) return 'Ch. 1 · Death House Approach';
+    return 'Ch. 1 · Barovia Outskirts';
   }
 
   function drawHud() {
@@ -1071,12 +1364,12 @@
     if (!running || !player) return;
     ctx.imageSmoothingEnabled = false;
     ctx.filter = 'none';
-    ctx.fillStyle = '#101610';
+    ctx.fillStyle = zone === 2 ? '#0c0c12' : '#101610';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = '#101810';
+    ctx.fillStyle = zone === 2 ? '#14141c' : '#101810';
     for (let i = 0; i < 18; i++) {
       const tx = ((i * 97) - (camX * 0.15) % 97);
-      ctx.fillRect(tx, 18 + (i % 5) * 10, 10, 70 + (i % 4) * 12);
+      ctx.fillRect(tx, 18 + (i % 5) * 10, zone === 2 ? 16 : 10, 70 + (i % 4) * 12);
     }
 
     drawTiles();
@@ -1087,6 +1380,7 @@
       if (e.dead && e.dissolveT > 28) return;
       drawables.push({ sort: e.wx + e.wy, type: 'enemy', ref: e });
     });
+    npcs.forEach(n => drawables.push({ sort: n.wx + n.wy, type: 'npc', ref: n }));
     drawables.push({ sort: player.wx + player.wy, type: 'player', ref: player });
     drawables.sort((a, b) => a.sort - b.sort);
 
@@ -1097,7 +1391,8 @@
         if (d.ref.dead) ctx.globalAlpha = Math.max(0, 1 - d.ref.dissolveT / 28);
         drawWolf(d.ref);
         ctx.restore();
-      } else drawPlayer();
+      } else if (d.type === 'npc') drawChild(d.ref);
+      else drawPlayer();
     });
 
     drawBolts();
@@ -1121,29 +1416,470 @@
 
     drawLighting();
     drawAtmosphere();
+    drawTransitionFade();
     drawHud();
   }
 
-  function start() {
-    canvas = document.getElementById('game');
-    ctx = canvas.getContext('2d');
-    canvas.width = 800;
-    canvas.height = 480;
-    ctx.imageSmoothingEnabled = false;
-    buildMap();
-    spawnEncounters();
-    spawnPlayer();
-    bolts = [];
-    sparks = [];
-    floats = [];
-    dust = [];
-    banner = null;
-    inspect = null;
-    gatesReached = false;
-    signRead = false;
-    tick = 0;
-    camX = 0;
-    camY = 0;
+  function buildOutskirtsMap() {
+    setMapSize(28, 28);
+    tiles = [];
+    pathSet = {};
+    obstacles = [];
+    props = [];
+    lanterns = [];
+    npcs = [];
+
+    for (let r = 0; r < MAP_H; r++) {
+      tiles[r] = [];
+      for (let c = 0; c < MAP_W; c++) tiles[r][c] = 0;
+    }
+
+    function markPath(c, r, kind) {
+      if (c < 0 || r < 0 || c >= MAP_W || r >= MAP_H) return;
+      pathSet[keyOf(c, r)] = 1;
+      tiles[r][c] = kind;
+    }
+
+    PATH2.forEach(([c, r], i) => {
+      const kind = i < 5 ? 1 : (i > 17 ? 3 : 2);
+      markPath(c, r, kind);
+      [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1]].forEach(([dc, dr]) => {
+        const nc = c + dc, nr = r + dr;
+        if (nc > 0 && nr > 0 && nc < MAP_W - 1 && nr < MAP_H - 1 && tiles[nr][nc] === 0) {
+          markPath(nc, nr, kind);
+        }
+      });
+    });
+    ALLEY2.forEach(([c, r]) => {
+      markPath(c, r, 2);
+      markPath(c + 1, r, 2);
+    });
+
+    for (let r = 0; r < MAP_H; r++) {
+      for (let c = 0; c < MAP_W; c++) {
+        if (!isPath(c, r) && hash(c * 5, r * 3) > 0.94) tiles[r][c] = 4;
+      }
+    }
+
+    function addProp(p) {
+      props.push(p);
+      if (p.solid) obstacles.push({ wx: p.wx, wy: p.wy, r: p.r || 0.34 });
+    }
+
+    addProp({ kind: 'sign', wx: Z2_SIGN_X, wy: Z2_SIGN_Y, r: 0.22, solid: true, sort: Z2_SIGN_X + Z2_SIGN_Y });
+    addProp({ kind: 'well', wx: Z2_WELL_X, wy: Z2_WELL_Y, r: 0.42, solid: true, sort: Z2_WELL_X + Z2_WELL_Y });
+    addProp({ kind: 'notice', wx: Z2_NOTICE_X, wy: Z2_NOTICE_Y, r: 0.18, solid: true, sort: Z2_NOTICE_X + Z2_NOTICE_Y });
+    addProp({ kind: 'returnarch', wx: RETURN_X, wy: RETURN_Y, r: 0.12, solid: false, sort: RETURN_X + RETURN_Y });
+
+    [[24.2, 16.2], [23.4, 15.4], [22.6, 14.6], [21.4, 18.6]].forEach(([wx, wy], i) => {
+      addProp({ kind: 'wall', wx, wy, r: 0.28, solid: true, variant: i, sort: wx + wy });
+    });
+
+    const houses = [
+      { wx: 20.55, wy: 13.85, variant: 0, boarded: false },
+      { wx: 16.55, wy: 17.15, variant: 1, boarded: true },
+      { wx: 17.55, wy: 9.85, variant: 2, boarded: false },
+      { wx: 12.35, wy: 14.55, variant: 3, boarded: true },
+      { wx: 13.35, wy: 8.15, variant: 0, boarded: false },
+      { wx: 8.85, wy: 12.15, variant: 1, boarded: true },
+      { wx: 19.85, wy: 11.35, variant: 2, boarded: false }
+    ];
+    houses.forEach(h => {
+      addProp({
+        kind: 'house', wx: h.wx, wy: h.wy, r: 0.62, solid: true,
+        variant: h.variant, boarded: h.boarded, sort: h.wx + h.wy + 0.4
+      });
+    });
+
+    const lamps = [
+      [24.6, 16.2], [21.2, 13.6], [18.4, 11.8], [15.6, 9.8],
+      [13.4, 6.8], [11.2, 4.8]
+    ];
+    lamps.forEach(([wx, wy], i) => {
+      const lamp = { kind: 'lantern', wx, wy, r: 0.12, solid: true, flicker: i * 19, sort: wx + wy };
+      lanterns.push(lamp);
+      addProp(lamp);
+    });
+
+    [[10.15, 4.15], [10.25, 5.45], [2.45, 7.15], [2.25, 5.55], [8.55, 2.95], [2.65, 7.95]].forEach(([wx, wy], i) => {
+      addProp({ kind: 'ironfence', wx, wy, r: 0.22, solid: true, variant: i, sort: wx + wy });
+    });
+    addProp({ kind: 'irongate', wx: 6.15, wy: 6.05, r: 0.12, solid: false, sort: 6.15 + 6.05 });
+    addProp({ kind: 'manor', wx: 2.45, wy: 2.05, r: 0.82, solid: true, sort: 2.45 + 2.05 + 1.8 });
+    [[3.15, 3.65], [4.35, 3.25]].forEach(([wx, wy], i) => {
+      const sconce = { kind: 'sconce', wx, wy, r: 0.12, solid: false, flicker: 11 + i * 13, sort: wx + wy };
+      lanterns.push(sconce);
+      addProp(sconce);
+    });
+
+    npcs = [
+      { kind: 'rose', wx: ROSE_X, wy: ROSE_Y, sort: ROSE_X + ROSE_Y },
+      { kind: 'thorn', wx: THORN_X, wy: THORN_Y, sort: THORN_X + THORN_Y }
+    ];
+    npcs.forEach(n => obstacles.push({ wx: n.wx, wy: n.wy, r: 0.22 }));
+
+    [[25.4, 18.2], [26.1, 19.6], [24.6, 21.4], [22.8, 21.2], [25.6, 16.8]].forEach(([wx, wy], i) => {
+      addProp({
+        kind: i % 2 ? 'deadpine' : 'twisted',
+        wx, wy, r: 0.34, solid: true,
+        h: 52 + i * 4,
+        sort: wx + wy
+      });
+    });
+
+    for (let r = 0; r < MAP_H; r++) {
+      for (let c = 0; c < MAP_W; c++) {
+        const edge = c === 0 || r === 0 || c === MAP_W - 1 || r === MAP_H - 1;
+        const deep = !nearPath(c, r, 1);
+        const roll = hash(c + 3, r + 5);
+        if (isPath(c, r) || nearPath(c, r, 2)) continue;
+        if (c <= 9 && r <= 9) continue;
+        if (c >= 20 && r >= 14) continue;
+        if (c >= 6 && c <= 22 && r >= 6 && r <= 20) continue;
+        if (edge || (deep && roll > 0.78)) {
+          const wx = c + 0.4 + hash(c + 2, r) * 0.2;
+          const wy = r + 0.4 + hash(c, r + 7) * 0.2;
+          if (Math.hypot(wx - Z2_SPAWN_X, wy - Z2_SPAWN_Y) < 1.8) continue;
+          addProp({
+            kind: roll > 0.8 ? 'deadpine' : 'twisted',
+            wx, wy, r: 0.32, solid: true,
+            h: 48 + Math.floor(hash(c, r + 2) * 22),
+            sort: wx + wy
+          });
+        }
+      }
+    }
+  }
+
+  function drawWell(p) {
+    const s = isoToScreen(p.wx, p.wy);
+    const x = Math.round(s.x - camX);
+    const y = Math.round(s.y - camY + TILE_H / 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 16, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#4a4a52';
+    ctx.beginPath();
+    ctx.ellipse(x, y - 8, 15, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1a1c22';
+    ctx.beginPath();
+    ctx.ellipse(x, y - 10, 9, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#3a3028';
+    ctx.fillRect(x - 12, y - 28, 3, 18);
+    ctx.fillRect(x + 9, y - 28, 3, 18);
+    ctx.fillStyle = '#5a4a38';
+    ctx.fillRect(x - 14, y - 32, 28, 4);
+    ctx.fillStyle = '#6a5a40';
+    ctx.fillRect(x - 2, y - 30, 4, 12);
+  }
+
+  function drawLowWall(p) {
+    const s = isoToScreen(p.wx, p.wy);
+    const x = Math.round(s.x - camX);
+    const y = Math.round(s.y - camY + TILE_H / 2);
+    ctx.fillStyle = '#3a3c40';
+    ctx.fillRect(x - 16, y - 12, 32, 12);
+    ctx.fillStyle = '#2a2c30';
+    ctx.fillRect(x - 16, y - 14, 32, 3);
+    ctx.fillStyle = '#4a4c50';
+    ctx.fillRect(x - 12, y - 10, 6, 4);
+    ctx.fillRect(x + 4, y - 8, 7, 3);
+    if (p.variant % 2) {
+      ctx.fillStyle = '#2a2824';
+      ctx.fillRect(x + 10, y - 16, 5, 6);
+    }
+  }
+
+  function drawTownhouse(p) {
+    const s = isoToScreen(p.wx, p.wy);
+    const x = Math.round(s.x - camX);
+    const y = Math.round(s.y - camY + TILE_H / 2);
+    const wall = p.variant % 2 ? '#3a2c28' : '#322824';
+    const timber = '#2a1c14';
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 28, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = wall;
+    ctx.fillRect(x - 30, y - 62, 60, 62);
+    ctx.fillStyle = '#241c18';
+    ctx.fillRect(x + 20, y - 58, 12, 58);
+    ctx.strokeStyle = timber;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x - 30, y - 62, 60, 62);
+    ctx.beginPath();
+    ctx.moveTo(x - 30, y - 34);
+    ctx.lineTo(x + 30, y - 34);
+    ctx.moveTo(x, y - 62);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    ctx.fillStyle = '#2a3038';
+    ctx.beginPath();
+    ctx.moveTo(x - 36, y - 60);
+    ctx.lineTo(x, y - 102);
+    ctx.lineTo(x + 36, y - 60);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#1c2228';
+    ctx.beginPath();
+    ctx.moveTo(x, y - 102);
+    ctx.lineTo(x + 36, y - 60);
+    ctx.lineTo(x + 24, y - 60);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#3a2a20';
+    ctx.fillRect(x + 12, y - 92, 8, 18);
+    const winY = y - 52;
+    [[-20, winY], [8, winY], [-20, y - 26], [8, y - 26]].forEach(([wx, wy], i) => {
+      ctx.fillStyle = '#121018';
+      ctx.fillRect(x + wx, wy, 12, 14);
+      if (p.boarded || i === 1) {
+        ctx.strokeStyle = '#6a5438';
+        ctx.beginPath();
+        ctx.moveTo(x + wx, wy);
+        ctx.lineTo(x + wx + 12, wy + 14);
+        ctx.moveTo(x + wx + 12, wy);
+        ctx.lineTo(x + wx, wy + 14);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = 'rgba(220, 160, 70, 0.35)';
+        ctx.fillRect(x + wx + 2, wy + 2, 8, 10);
+      }
+    });
+    ctx.fillStyle = p.boarded ? '#3a2a1c' : '#4a3424';
+    ctx.fillRect(x - 7, y - 22, 14, 22);
+    if (p.boarded) {
+      ctx.strokeStyle = '#6a5438';
+      ctx.beginPath();
+      ctx.moveTo(x - 7, y - 22);
+      ctx.lineTo(x + 7, y);
+      ctx.moveTo(x + 7, y - 22);
+      ctx.lineTo(x - 7, y);
+      ctx.stroke();
+    }
+  }
+
+  function drawNotice(p) {
+    const s = isoToScreen(p.wx, p.wy);
+    const x = Math.round(s.x - camX);
+    const y = Math.round(s.y - camY + TILE_H / 2);
+    ctx.fillStyle = '#4a3420';
+    ctx.fillRect(x - 3, y - 34, 6, 34);
+    ctx.save();
+    ctx.translate(x, y - 28);
+    ctx.rotate(-0.08);
+    ctx.fillStyle = '#6a5234';
+    ctx.fillRect(-18, -14, 36, 24);
+    ctx.strokeStyle = '#2a1c10';
+    ctx.strokeRect(-18, -14, 36, 24);
+    ctx.fillStyle = '#e8d8b0';
+    ctx.fillRect(-14, -10, 12, 14);
+    ctx.fillRect(2, -8, 12, 12);
+    ctx.restore();
+  }
+
+  function drawIronFence(p) {
+    const s = isoToScreen(p.wx, p.wy);
+    const x = Math.round(s.x - camX);
+    const y = Math.round(s.y - camY + TILE_H / 2);
+    ctx.strokeStyle = '#8a8a96';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x - 14, y - 4);
+    ctx.lineTo(x + 14, y - 4);
+    ctx.moveTo(x - 14, y - 16);
+    ctx.lineTo(x + 14, y - 16);
+    ctx.stroke();
+    for (let i = -3; i <= 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(x + i * 4, y);
+      ctx.lineTo(x + i * 4, y - 22);
+      ctx.stroke();
+      ctx.fillStyle = '#c9a227';
+      ctx.fillRect(x + i * 4 - 1, y - 24, 2, 2);
+    }
+  }
+
+  function drawIronGate(p) {
+    const s = isoToScreen(p.wx, p.wy);
+    const x = Math.round(s.x - camX);
+    const y = Math.round(s.y - camY + TILE_H / 2);
+    ctx.strokeStyle = '#b0b0bc';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x - 28, y - 8);
+    ctx.quadraticCurveTo(x, y - 58, x + 28, y - 8);
+    ctx.stroke();
+    ctx.strokeStyle = '#7a7a86';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x - 18, y - 4);
+    ctx.lineTo(x - 26, y - 36);
+    ctx.moveTo(x + 16, y - 4);
+    ctx.lineTo(x + 24, y - 34);
+    ctx.stroke();
+    ctx.fillStyle = '#c9a227';
+    ctx.font = '9px monospace';
+    ctx.fillText('DURST MANOR', x - 38, y - 62);
+  }
+
+  function drawSconce(p) {
+    const s = isoToScreen(p.wx, p.wy);
+    const x = Math.round(s.x - camX);
+    const y = Math.round(s.y - camY + TILE_H / 2);
+    const flick = 0.65 + 0.35 * Math.sin((tick + p.flicker) / 5);
+    ctx.fillStyle = '#3a3028';
+    ctx.fillRect(x - 2, y - 28, 4, 10);
+    ctx.fillStyle = flick > 0.8 ? '#ffe08a' : '#e0a040';
+    ctx.fillRect(x - 4, y - 36, 8, 8);
+    ctx.fillStyle = '#fff4c0';
+    ctx.fillRect(x - 2, y - 34, 4, 4);
+  }
+
+  function drawReturnArch(p) {
+    const s = isoToScreen(p.wx, p.wy);
+    const x = Math.round(s.x - camX);
+    const y = Math.round(s.y - camY + TILE_H / 2);
+    ctx.fillStyle = '#3a342c';
+    ctx.fillRect(x - 22, y - 36, 8, 36);
+    ctx.fillRect(x + 14, y - 36, 8, 36);
+    ctx.strokeStyle = '#8a8070';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x - 18, y - 34);
+    ctx.quadraticCurveTo(x, y - 58, x + 18, y - 34);
+    ctx.stroke();
+    ctx.fillStyle = '#c9a227';
+    ctx.font = '8px monospace';
+    ctx.fillText('SVALICH WOODS', x - 40, y - 62);
+  }
+
+  function drawManor(p) {
+    const s = isoToScreen(p.wx, p.wy);
+    const x = Math.round(s.x - camX);
+    const y = Math.round(s.y - camY + TILE_H / 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.beginPath();
+    ctx.ellipse(x + 8, y + 4, 54, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#2e2a2c';
+    ctx.fillRect(x - 48, y - 128, 96, 128);
+    ctx.fillStyle = '#1e1a1c';
+    ctx.fillRect(x + 32, y - 120, 20, 120);
+    ctx.fillStyle = '#3a3030';
+    ctx.fillRect(x - 52, y - 34, 104, 12);
+    ctx.fillStyle = '#4a4038';
+    ctx.fillRect(x - 34, y - 12, 68, 12);
+    ctx.fillRect(x - 26, y - 4, 52, 8);
+    ctx.fillStyle = '#2c2830';
+    ctx.beginPath();
+    ctx.moveTo(x - 56, y - 126);
+    ctx.lineTo(x, y - 178);
+    ctx.lineTo(x + 56, y - 126);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#1a161c';
+    ctx.beginPath();
+    ctx.moveTo(x, y - 178);
+    ctx.lineTo(x + 56, y - 126);
+    ctx.lineTo(x + 40, y - 126);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#3a2a22';
+    ctx.fillRect(x - 10, y - 166, 12, 24);
+    const glow = 0.5 + 0.22 * Math.sin(tick / 14);
+    [[-32, y - 110], [10, y - 110], [-32, y - 80], [10, y - 80], [-32, y - 52], [10, y - 52]].forEach(([wx, wy]) => {
+      ctx.fillStyle = '#101018';
+      ctx.beginPath();
+      ctx.moveTo(x + wx, wy + 20);
+      ctx.lineTo(x + wx, wy + 8);
+      ctx.quadraticCurveTo(x + wx + 9, wy - 6, x + wx + 18, wy + 8);
+      ctx.lineTo(x + wx + 18, wy + 20);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 190, 90,' + glow + ')';
+      ctx.fillRect(x + wx + 4, wy + 8, 10, 10);
+    });
+    const doorOpen = doorsOpen ? 8 : 0;
+    ctx.fillStyle = '#4a2c1c';
+    ctx.fillRect(x - 18, y - 44, 16 - doorOpen, 44);
+    ctx.fillRect(x + 2 + doorOpen, y - 44, 16 - doorOpen, 44);
+    ctx.strokeStyle = '#2a180e';
+    ctx.strokeRect(x - 18, y - 44, 16 - doorOpen, 44);
+    ctx.strokeRect(x + 2 + doorOpen, y - 44, 16 - doorOpen, 44);
+    ctx.fillStyle = '#c9a227';
+    ctx.fillRect(x - 5, y - 24, 3, 3);
+    ctx.fillRect(x + 4, y - 24, 3, 3);
+    if (doorsOpen) {
+      ctx.fillStyle = 'rgba(255, 190, 90, 0.62)';
+      ctx.fillRect(x - 10, y - 42, 20, 40);
+      ctx.fillStyle = 'rgba(255, 210, 120, 0.32)';
+      ctx.beginPath();
+      ctx.moveTo(x - 12, y);
+      ctx.lineTo(x + 12, y);
+      ctx.lineTo(x + 28, y + 20);
+      ctx.lineTo(x - 28, y + 20);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = '#c9a227';
+    ctx.font = '11px monospace';
+    ctx.fillText('DEATH HOUSE', x - 44, y - 184);
+  }
+
+  function drawChild(n) {
+    const s = isoToScreen(n.wx, n.wy);
+    const x = Math.round(s.x - camX);
+    const y = Math.round(s.y - camY + TILE_H / 2);
+    const bob = (Math.floor(tick / 18) % 2) ? -1 : 0;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 10, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f0e4dc';
+    ctx.fillRect(x - 6, y - 36 + bob, 12, 10);
+    ctx.fillStyle = n.kind === 'rose' ? '#3a2430' : '#2a2830';
+    ctx.fillRect(x - 7, y - 41 + bob, 14, 6);
+    ctx.fillStyle = '#1a1010';
+    ctx.fillRect(x - 3, y - 32 + bob, 2, 2);
+    ctx.fillRect(x + 2, y - 32 + bob, 2, 2);
+    ctx.fillStyle = n.kind === 'rose' ? '#7a3850' : '#3e4254';
+    ctx.fillRect(x - 8, y - 26 + bob, 16, 18);
+    ctx.fillStyle = '#eadcd4';
+    ctx.fillRect(x - 10, y - 24 + bob, 3, 10);
+    ctx.fillRect(x + 7, y - 24 + bob, 3, 10);
+    ctx.fillStyle = '#2a2420';
+    ctx.fillRect(x - 6, y - 8, 5, 8);
+    ctx.fillRect(x + 1, y - 8, 5, 8);
+    if (n.kind === 'thorn') {
+      ctx.fillStyle = '#d4b080';
+      ctx.fillRect(x + 9, y - 20 + bob, 8, 9);
+      ctx.fillStyle = '#8a6040';
+      ctx.fillRect(x + 10, y - 23 + bob, 6, 4);
+    }
+    ctx.font = '10px monospace';
+    const label = n.kind === 'rose' ? 'Rose' : 'Thorn';
+    const tw = ctx.measureText(label).width;
+    ctx.fillStyle = 'rgba(10,10,18,0.7)';
+    ctx.fillRect(x - tw / 2 - 3, y - 56, tw + 6, 12);
+    ctx.fillStyle = '#e8d8f0';
+    ctx.fillText(label, x - tw / 2, y - 46);
+  }
+
+  function drawTransitionFade() {
+    if (!transition) return;
+    const mid = transition.dur / 2;
+    const alpha = transition.t < mid
+      ? transition.t / mid
+      : 1 - (transition.t - mid) / mid;
+    ctx.fillStyle = 'rgba(6, 4, 10,' + Math.max(0, Math.min(1, alpha)) + ')';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  function seedAtmosphere() {
     fog = [
       { x: 40, y: 90, rx: 120, ry: 28, vx: 0.18, color: 'rgba(170,180,200,0.16)' },
       { x: 300, y: 180, rx: 160, ry: 34, vx: 0.12, color: 'rgba(150,160,180,0.13)' },
@@ -1160,6 +1896,42 @@
     eyes = Array.from({ length: 4 }, () => ({
       x: 40, y: 40, t: 40 + Math.random() * 80, show: false
     }));
+    mistShadows = zone === 2 ? Array.from({ length: 5 }, () => ({
+      x: Math.random() * 800,
+      y: 90 + Math.random() * 280,
+      vx: (Math.random() - 0.5) * 1.2,
+      vy: (Math.random() - 0.5) * 0.3,
+      life: 40 + Math.random() * 80
+    })) : [];
+  }
+
+  function start() {
+    canvas = document.getElementById('game');
+    ctx = canvas.getContext('2d');
+    canvas.width = 800;
+    canvas.height = 480;
+    ctx.imageSmoothingEnabled = false;
+    zone = 1;
+    doorsOpen = false;
+    transition = null;
+    transitionGrace = 0;
+    dialogue = null;
+    zoneTitle = null;
+    buildMap();
+    spawnEncounters();
+    spawnPlayer();
+    bolts = [];
+    sparks = [];
+    floats = [];
+    dust = [];
+    banner = null;
+    inspect = null;
+    gatesReached = false;
+    signRead = false;
+    tick = 0;
+    camX = 0;
+    camY = 0;
+    seedAtmosphere();
     const focus = isoToScreen(player.wx, player.wy);
     camX = focus.x - canvas.width / 2;
     camY = focus.y - canvas.height / 2 + 18;
@@ -1171,10 +1943,17 @@
 
   function stop() {
     running = false;
+    dialogue = null;
+    transition = null;
+    zoneTitle = null;
     const hud = document.getElementById('ch1Hud');
     const bannerEl = document.getElementById('ch1Banner');
+    const dialogueEl = document.getElementById('ch1Dialogue');
+    const titleEl = document.getElementById('ch1ZoneTitle');
     if (hud) hud.hidden = true;
     if (bannerEl) bannerEl.hidden = true;
+    if (dialogueEl) dialogueEl.hidden = true;
+    if (titleEl) titleEl.hidden = true;
   }
 
   function queueAttack() { attackQueued = true; }
@@ -1191,6 +1970,9 @@
     get player() { return player; },
     get enemies() { return enemies; },
     get gatesReached() { return gatesReached; },
+    get zone() { return zone; },
+    get doorsOpen() { return doorsOpen; },
+    get dialogue() { return dialogue; },
     get cam() { return { x: camX, y: camY }; },
     placePlayer(wx, wy, facingX, facingY) {
       if (!player) return;
