@@ -23,6 +23,7 @@
     inspectedHallPaneling: false,
     inspectedGrandStair: false,
     inspectedServantStair: false,
+    servantStairDiscovered: false,
     inspectedCloakCloset: false,
     inspectedHuntingCabinet: false,
     lootedHuntingCabinet: false,
