@@ -28,8 +28,8 @@
   const SIGN_Y = 18.55;
   const GATE_X = 3.15;
   const GATE_Y = 6.55;
-  const WOODS_RETURN_X = 4.45;
-  const WOODS_RETURN_Y = 7.85;
+  const WOODS_RETURN_X = 4.25;
+  const WOODS_RETURN_Y = 9.05;
   const Z2_SPAWN_X = 23.85;
   const Z2_SPAWN_Y = 19.15;
   const Z2_SIGN_X = 24.55;
