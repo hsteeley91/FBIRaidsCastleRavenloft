@@ -1035,6 +1035,11 @@
     return characters[player.idx];
   }
 
+  function syncActiveCharacter() {
+    if (!player) return null;
+    return currentChar();
+  }
+
   function spawnSparks(x, y, color, n) {
     for (let i = 0; i < (n || 8); i++) {
       sparks.push({
@@ -1533,6 +1538,7 @@
   function grantXp(amount) {
     if (!player) return;
     player.xp = Math.max(0, (player.xp || 0) + (amount || 0));
+    persistActiveProgression();
     if (!tryLevelUp()) requestAutosave('xp');
   }
 
@@ -1908,6 +1914,7 @@
 
   function exportState() {
     if (!player) return null;
+    syncActiveCharacter();
     tryLevelUp();
     persistActiveProgression();
     return {
@@ -1973,9 +1980,10 @@
     }
     storyFlags = cloneFlags(save.storyFlags);
     inventory = Array.isArray(save.inventory) ? save.inventory.slice() : [];
-    unlockedZones = Array.isArray(save.unlockedZones) && save.unlockedZones.length
-      ? save.unlockedZones.slice()
-      : ['woods'];
+    unlockedZones = Array.isArray(save.unlockedZones)
+      ? save.unlockedZones.filter(z => !!zoneDefById(z))
+      : [];
+    if (!unlockedZones.length) unlockedZones = ['woods'];
     unlockZone(currentZoneId);
     doorsOpen = !!storyFlags.inspectedDeathHouseDoor;
     gatesReached = !!storyFlags.openedIronGate;
@@ -4083,6 +4091,11 @@
   }
 
   function stop() {
+    if (running && player) {
+      syncActiveCharacter();
+      persistActiveProgression();
+      requestAutosave('stop');
+    }
     running = false;
     dialogue = null;
     transition = null;
@@ -7544,6 +7557,7 @@
     warpToZone,
     exportState,
     applySaveState,
+    syncActiveCharacter,
     applyCoopAction,
     applyCoopEnemyHit,
     applyCoopEnemies,

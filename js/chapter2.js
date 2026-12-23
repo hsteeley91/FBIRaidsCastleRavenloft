@@ -241,6 +241,10 @@
     }
     return characters[player.idx];
   }
+  function syncActiveCharacter() {
+    if (!player) return null;
+    return currentChar();
+  }
   function syncFacingSprite() {
     const scrX = (player.facingX - player.facingY);
     if (Math.abs(scrX) > 0.08) player.facing = scrX >= 0 ? 1 : -1;
@@ -423,6 +427,7 @@
   function grantXp(amount) {
     if (!player) return;
     player.xp = Math.max(0, (player.xp || 0) + (amount || 0));
+    persistActiveProgression();
     if (!tryLevelUp()) requestAutosave('xp');
   }
   function requestAutosave(reason) {
@@ -783,6 +788,7 @@
   }
   function exportState() {
     if (!player) return null;
+    syncActiveCharacter();
     tryLevelUp(); persistActiveProgression();
     return {
       zone: currentZoneId, hp: player.hp, maxHp: player.maxHp, xp: player.xp, xpToNext: player.xpToNext || XP_TO_LEVEL,
@@ -1807,6 +1813,11 @@
     if (!(opts && opts.skipAutosave)) requestAutosave(save ? 'continue' : 'start');
   }
   function stop() {
+    if (running && player) {
+      syncActiveCharacter();
+      persistActiveProgression();
+      requestAutosave('stop');
+    }
     running = false; dialogue = null; transition = null; zoneTitle = null;
     stairLockT = 0;
     if (global.Ravenloft) global.Ravenloft.stairInputLocked = false;
@@ -1857,7 +1868,7 @@
       interactQueued = true;
     },
     queueSkill(slot) { skillQueued = slot === 'l' ? 'l' : 'k'; },
-    handleStairKey, closeStairPrompt, warpToZone, exportState, applySaveState,
+    handleStairKey, closeStairPrompt, warpToZone, exportState, applySaveState, syncActiveCharacter,
     applyCoopZone, applyCoopEnemies, applyCoopEnemyHit, syncPartyScale,
     applyCoopAction() {},
     consumeItem, useInventoryItem, healActive, grantWard,
