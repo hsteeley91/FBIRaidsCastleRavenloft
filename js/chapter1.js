@@ -165,6 +165,9 @@
   let lastSavedXp = null;
   let lastSavedLevel = null;
   let lastSavedChar = null;
+  let applyingCoopZone = false;
+  let lastEnemySync = 0;
+  let lastScaledPartyCount = 1;
 
   function hash(x, y) {
     let n = (x * 374761393 + y * 668265263) | 0;
@@ -294,12 +297,42 @@
     }
   }
 
+  function coopPartyCount() {
+    if (global.Coop && global.Coop.connected) return Math.max(1, global.Coop.partyCount || (global.Coop.players && global.Coop.players.length) || 1);
+    return 1;
+  }
+
+  function coopHpMultiplier(count) {
+    const n = Math.max(1, count || 1);
+    if (n <= 1) return 1;
+    return 1 + 0.6 * (n - 1);
+  }
+
+  function scaledEnemyHp(baseMaxHp, count) {
+    return Math.max(1, Math.round(baseMaxHp * coopHpMultiplier(count)));
+  }
+
+  function extraEnemyCount(count) {
+    if (count >= 5) return 2;
+    if (count >= 3) return 1;
+    return 0;
+  }
+
+  function baseEnemyHp(kind) {
+    if (kind === 'crawler' || kind === 'rat') return 3;
+    if (kind === 'stalker' || kind === 'hound') return 5;
+    return 4;
+  }
+
   function makeEnemy(kind, wx, wy, homeR) {
+    const baseMaxHp = baseEnemyHp(kind);
+    const maxHp = scaledEnemyHp(baseMaxHp, coopPartyCount());
     return {
       kind, wx, wy, homeX: wx, homeY: wy, homeR: homeR || 1.4,
       vx: 0, vy: 0, facingX: 1, facingY: 0,
-      hp: kind === 'crawler' || kind === 'rat' ? 3 : (kind === 'stalker' || kind === 'hound' ? 5 : 4),
-      maxHp: kind === 'crawler' || kind === 'rat' ? 3 : (kind === 'stalker' || kind === 'hound' ? 5 : 4),
+      hp: maxHp,
+      maxHp,
+      baseMaxHp,
       walkT: Math.floor(hash(wx, wy) * 20),
       flashT: 0, hurtT: 0, knockX: 0, knockY: 0,
       aggro: false, attackCool: 40, windupT: 0, strikeT: 0,
@@ -309,23 +342,81 @@
     };
   }
 
+  function walkableSpawnNear(wx, wy) {
+    const offsets = [
+      [0.72, 0.18], [-0.72, 0.22], [0.28, 0.74], [-0.34, -0.7],
+      [0.92, -0.38], [-0.88, 0.46], [0.16, -0.92], [-0.18, 0.9]
+    ];
+    for (let i = 0; i < offsets.length; i++) {
+      const nx = wx + offsets[i][0];
+      const ny = wy + offsets[i][1];
+      if (!blocked(nx, ny, 0.26)) return { wx: nx, wy: ny };
+    }
+    return null;
+  }
+
+  function addCoopExtraEnemies() {
+    if (!coopHost()) return;
+    const extra = extraEnemyCount(coopPartyCount());
+    if (extra <= 0 || !enemies.length) return;
+    const templates = zone === 3
+      ? [{ kind: 'rat', from: 1 }, { kind: 'crawler', from: 0 }]
+      : (zone === 2
+        ? [{ kind: 'hound', from: 0 }, { kind: 'hound', from: 0 }]
+        : [{ kind: 'wolf', from: 0 }, { kind: 'stalker', from: 1 }]);
+    for (let i = 0; i < extra; i++) {
+      const spec = templates[i] || templates[0];
+      const src = enemies[Math.min(spec.from, enemies.length - 1)];
+      const spot = walkableSpawnNear(src.homeX != null ? src.homeX : src.wx, src.homeY != null ? src.homeY : src.wy);
+      if (!spot) continue;
+      enemies.push(makeEnemy(spec.kind, spot.wx, spot.wy, src.homeR || 1.1));
+    }
+  }
+
   function spawnEncounters() {
     if (zone === 3) {
       enemies = [
         makeEnemy('crawler', 14.15, 3.15, 0.72),
         makeEnemy('rat', 15.25, 3.85, 0.64)
       ];
-      return;
-    }
-    if (zone === 2) {
+    } else if (zone === 2) {
       enemies = [makeEnemy('hound', 18.35, 17.45, 1.05)];
-      return;
+    } else {
+      enemies = [
+        makeEnemy('wolf', 18.4, 16.6, 1.5),
+        makeEnemy('stalker', 12.2, 13.4, 1.6),
+        makeEnemy('wolf', 6.4, 9.6, 1.4)
+      ];
     }
-    enemies = [
-      makeEnemy('wolf', 18.4, 16.6, 1.5),
-      makeEnemy('stalker', 12.2, 13.4, 1.6),
-      makeEnemy('wolf', 6.4, 9.6, 1.4)
-    ];
+    addCoopExtraEnemies();
+    lastScaledPartyCount = coopPartyCount();
+  }
+
+  function rescaleEnemiesForParty(count) {
+    const next = Math.max(1, count || 1);
+    enemies.forEach(e => {
+      const base = e.baseMaxHp || baseEnemyHp(e.kind);
+      e.baseMaxHp = base;
+      const newMax = scaledEnemyHp(base, next);
+      if (e.dead) {
+        e.maxHp = newMax;
+        e.hp = 0;
+        return;
+      }
+      const ratio = e.maxHp > 0 ? (e.hp / e.maxHp) : 1;
+      e.maxHp = newMax;
+      e.hp = Math.max(1, Math.min(newMax, Math.round(newMax * ratio)));
+      e.showHpT = Math.max(e.showHpT || 0, 90);
+    });
+    lastScaledPartyCount = next;
+    lastEnemySync = 0;
+  }
+
+  function syncPartyScale() {
+    if (!running) return;
+    const next = coopPartyCount();
+    if (next === lastScaledPartyCount) return;
+    rescaleEnemiesForParty(next);
   }
 
   function isHouseFloor(c, r) {
@@ -566,8 +657,37 @@
     return Math.hypot(a.wx - b.wx, a.wy - b.wy);
   }
 
+  function coopOn() {
+    return !!(global.Coop && global.Coop.connected);
+  }
+
+  function coopHost() {
+    return coopOn() && global.Coop.isHost();
+  }
+
+  function coopGuest() {
+    return coopOn() && !global.Coop.isHost();
+  }
+
   function hurtEnemy(e, damage, kx, ky, spark) {
     if (e.dead) return;
+    if (coopGuest()) {
+      e.flashT = 8;
+      e.showHpT = 90;
+      const gs = isoToScreen(e.wx, e.wy);
+      spawnSparks(gs.x, gs.y - 18, spark, 10);
+      spawnSparks(gs.x, gs.y - 18, '#ffffff', 4);
+      spawnFloat(gs.x, gs.y - 36, String(damage), '#fff4b0');
+      global.Coop.send({
+        type: 'enemy_hit',
+        id: e.id,
+        damage: damage,
+        kx: kx,
+        ky: ky,
+        spark: spark
+      });
+      return;
+    }
     e.hp -= damage;
     e.flashT = 8;
     e.hurtT = 12;
@@ -622,6 +742,16 @@
     player.attackFrameT = 0;
     player.attackFired = false;
     player.hitIds = {};
+    if (coopOn()) {
+      global.Coop.send({
+        type: 'attack',
+        wx: player.wx,
+        wy: player.wy,
+        facingX: player.facingX,
+        facingY: player.facingY,
+        kind: player.kind
+      });
+    }
   }
 
   function fireBolt(spec, opts) {
@@ -712,7 +842,51 @@
     }
   }
 
+  function coopPartyTargets() {
+    const list = [];
+    if (player && !player.downed) {
+      list.push({ local: true, id: 'local', wx: player.wx, wy: player.wy, downed: false });
+    }
+    if (coopOn()) {
+      global.Coop.remoteList().forEach(r => {
+        if (!r || r.downed) return;
+        if (r.zone && currentZoneId && r.zone !== currentZoneId) return;
+        list.push({
+          local: false,
+          id: r.playerId,
+          wx: r.rx != null ? r.rx : r.wx,
+          wy: r.ry != null ? r.ry : r.wy,
+          downed: false
+        });
+      });
+    }
+    return list;
+  }
+
+  function nearestPartyTarget(e) {
+    const party = coopPartyTargets();
+    let best = null;
+    let bestD = 99;
+    party.forEach(p => {
+      const d = Math.hypot(e.wx - p.wx, e.wy - p.wy);
+      if (d < bestD) {
+        bestD = d;
+        best = p;
+      }
+    });
+    return best ? { target: best, dist: bestD } : { target: null, dist: 99 };
+  }
+
   function updateEnemies() {
+    if (coopGuest()) {
+      enemies.forEach(e => {
+        if (e.flashT > 0) e.flashT--;
+        if (e.showHpT > 0) e.showHpT--;
+        if (e.dead) e.dissolveT++;
+        else e.walkT++;
+      });
+      return;
+    }
     enemies.forEach(e => {
       if (e.flashT > 0) e.flashT--;
       if (e.showHpT > 0) e.showHpT--;
@@ -728,8 +902,10 @@
         e.knockY *= 0.82;
         return;
       }
-      const dist = worldDist(e, player);
-      if (dist < 3.4 && !player.downed) e.aggro = true;
+      const hunt = nearestPartyTarget(e);
+      const dist = hunt.dist;
+      const quarry = hunt.target;
+      if (dist < 3.4 && quarry) e.aggro = true;
       if (e.aggro && dist > 6.2) e.aggro = false;
       if (e.attackCool > 0) e.attackCool--;
 
@@ -740,18 +916,27 @@
       }
       if (e.strikeT > 0) {
         e.strikeT--;
-        if (e.strikeT === 6 && dist < 0.72) {
-          const dx = player.wx - e.wx, dy = player.wy - e.wy;
+        if (e.strikeT === 6 && quarry && dist < 0.72) {
+          const dx = quarry.wx - e.wx, dy = quarry.wy - e.wy;
           const len = Math.hypot(dx, dy) || 1;
-          hurtPlayer(1, (dx / len) * 0.12, (dy / len) * 0.12);
+          if (quarry.local) hurtPlayer(1, (dx / len) * 0.12, (dy / len) * 0.12);
+          else if (coopHost()) {
+            global.Coop.send({
+              type: 'player_hit',
+              targetId: quarry.id,
+              dmg: 1,
+              kx: (dx / len) * 0.12,
+              ky: (dy / len) * 0.12
+            });
+          }
         }
         return;
       }
 
       let tx, ty;
-      if (e.aggro && !player.downed) {
-        tx = player.wx;
-        ty = player.wy;
+      if (e.aggro && quarry) {
+        tx = quarry.wx;
+        ty = quarry.wy;
       } else {
         const ang = tick / 50 + e.homeX;
         tx = e.homeX + Math.cos(ang) * e.homeR * 0.55;
@@ -942,6 +1127,7 @@
     spawnSparks(s.x, s.y - 18, '#e0a040', 14);
     spawnSparks(s.x, s.y - 18, '#ffe9a0', 10);
     addSkillFx({ type: 'surge', wx: player.wx, wy: player.wy, life: 28, max: 28, color: '#e0a040' });
+    broadcastPartyHeal(2, 2.2, null);
   }
 
   function castActionSurge() {
@@ -998,6 +1184,7 @@
     spawnFloat(s.x, s.y - 48, '+6', '#fff2a0');
     spawnSparks(s.x, s.y - 18, '#ffe08a', 16);
     addSkillFx({ type: 'ward', wx: player.wx, wy: player.wy, life: 96, max: 96, color: '#ffe08a', follow: true });
+    broadcastPartyHeal(6, 2.4, 'ward');
   }
 
   function castSilverVolley() {
@@ -1094,6 +1281,7 @@
     const s = isoToScreen(player.wx, player.wy);
     spawnFloat(s.x, s.y - 48, '+4', '#ffb0a0');
     addSkillFx({ type: 'rally', wx: player.wx, wy: player.wy, life: 360, max: 360, color: '#e07050', follow: true });
+    broadcastPartyHeal(4, 2.6, 'rally');
   }
 
   const SKILL_CASTERS = {
@@ -1115,7 +1303,32 @@
     startSkillCooldown(slot, spec);
     persistActiveProgression();
     requestAutosave('skill');
+    if (coopOn()) {
+      global.Coop.send({
+        type: 'skill',
+        slot: slot,
+        name: spec.name,
+        kind: player.kind,
+        wx: player.wx,
+        wy: player.wy,
+        facingX: player.facingX,
+        facingY: player.facingY
+      });
+    }
     return true;
+  }
+
+  function broadcastPartyHeal(amount, radius, buff) {
+    if (!coopOn() || !player) return;
+    global.Coop.send({
+      type: 'party_heal',
+      amount: amount,
+      radius: radius,
+      buff: buff || null,
+      wx: player.wx,
+      wy: player.wy,
+      zone: currentZoneId
+    });
   }
 
   function tickPartyRuntime() {
@@ -1293,8 +1506,18 @@
     lastSavedChar = player ? player.kind : null;
   }
 
+  function zoneIdFromNum(zoneNum) {
+    if (zoneNum === 3) return 'death_house_1f';
+    if (zoneNum === 2) return 'outskirts';
+    return 'woods';
+  }
+
   function beginTransition(toZone, opts) {
     if (transition) return;
+    if (coopGuest()) {
+      global.Coop.send({ type: 'zone_change', zone: zoneIdFromNum(toZone) });
+      return;
+    }
     dialogue = null;
     const extra = opts || {};
     let title = 'Svalich Woods';
@@ -1403,6 +1626,9 @@
       doorsOpen = true;
     }
     requestAutosave('zone');
+    if (coopHost() && !applyingCoopZone) {
+      global.Coop.send({ type: 'zone_change', zone: currentZoneId });
+    }
   }
 
   function loadZone(zoneId, carry, showTitle) {
@@ -1426,6 +1652,10 @@
     const def = zoneDefById(zoneId);
     if (!def) return false;
     if (def.id === currentZoneId) return true;
+    if (coopGuest() && !applyingCoopZone) {
+      global.Coop.send({ type: 'zone_change', zone: def.id });
+      return true;
+    }
     loadZone(def.id, player ? carryState() : null, true);
     if (def.id === 'outskirts' || def.id === 'death_house_1f') setFlag('openedIronGate', true);
     if (def.id === 'death_house_1f') {
@@ -1435,6 +1665,9 @@
     }
     requestAutosave('zone');
     syncHtmlHud();
+    if (coopHost() && !applyingCoopZone) {
+      global.Coop.send({ type: 'zone_change', zone: currentZoneId });
+    }
     return true;
   }
 
@@ -1574,7 +1807,7 @@
 
   function update() {
     if (!running || !player) return;
-    if (global.Ravenloft && (global.Ravenloft.patchNotesOpen || global.Ravenloft.saveModalOpen)) {
+    if (global.Ravenloft && (global.Ravenloft.patchNotesOpen || global.Ravenloft.saveModalOpen || global.Ravenloft.coopModalOpen)) {
       tick++;
       return;
     }
@@ -1646,6 +1879,7 @@
     updateEnemies();
     updateBolts();
     updateBanner();
+    tickCoop();
 
     const focus = isoToScreen(player.wx, player.wy);
     const targetX = focus.x - canvas.width / 2;
@@ -2405,6 +2639,11 @@
     });
     npcs.forEach(n => drawables.push({ sort: n.wx + n.wy, type: 'npc', ref: n }));
     drawables.push({ sort: player.wx + player.wy, type: 'player', ref: player });
+    coopRemotesInZone().forEach(r => {
+      const wx = r.rx != null ? r.rx : r.wx;
+      const wy = r.ry != null ? r.ry : r.wy;
+      drawables.push({ sort: wx + wy, type: 'remote', ref: r });
+    });
     drawables.sort((a, b) => a.sort - b.sort);
 
     drawables.forEach(d => {
@@ -2415,6 +2654,7 @@
         drawWolf(d.ref);
         ctx.restore();
       } else if (d.type === 'npc') drawChild(d.ref);
+      else if (d.type === 'remote') drawRemote(d.ref);
       else drawPlayer();
     });
 
@@ -3016,6 +3256,234 @@
   function queueInteract() { interactQueued = true; }
   function queueSkill(slot) { skillQueued = slot === 'l' ? 'l' : 'k'; }
 
+  function coopRemotesInZone() {
+    if (!coopOn()) return [];
+    return global.Coop.remoteList().filter(r => {
+      if (!r || r.wx == null) return false;
+      if (r.zone && currentZoneId && r.zone !== currentZoneId) return false;
+      return true;
+    });
+  }
+
+  function tickCoop() {
+    if (!coopOn()) return;
+    syncPartyScale();
+    global.Coop.tickRemotes();
+    global.Coop.maybeSendState();
+    if (coopHost()) {
+      const now = Date.now();
+      if (now - lastEnemySync >= 80) {
+        lastEnemySync = now;
+        global.Coop.send({
+          type: 'enemies_sync',
+          zone: currentZoneId,
+          enemies: enemies.map(e => ({
+            id: e.id,
+            kind: e.kind,
+            wx: e.wx,
+            wy: e.wy,
+            hp: e.hp,
+            maxHp: e.maxHp,
+            dead: !!e.dead,
+            facingX: e.facingX,
+            facingY: e.facingY,
+            walkT: e.walkT,
+            flashT: e.flashT,
+            showHpT: e.showHpT,
+            dissolveT: e.dissolveT,
+            windupT: e.windupT,
+            aggro: !!e.aggro
+          }))
+        });
+      }
+    }
+  }
+
+  function charMeta(kind) {
+    const roster = (typeof charData !== 'undefined' && charData) ? charData : (global.charData || []);
+    const data = roster.find(c => c.kind === kind) || roster[0];
+    return data;
+  }
+
+  function drawRemote(r) {
+    const kind = r.char || 'ismark';
+    const data = charMeta(kind);
+    const attacking = !!r.attacking;
+    const spec = attacking ? ATTACKS[kind] : null;
+    const sheet = attacking ? sheets[kind + 'Attack'] : sheets[kind];
+    if (!sheet || !sheet.complete || !sheet.naturalWidth) return;
+    const wx = r.rx != null ? r.rx : r.wx;
+    const wy = r.ry != null ? r.ry : r.wy;
+    const s = isoToScreen(wx, wy);
+    const x = Math.round(s.x - camX);
+    const y = Math.round(s.y - camY + TILE_H / 2);
+    const frame = attacking
+      ? Math.max(0, Math.min(3, r.attackFrame || 0))
+      : (r.moving ? WALK_CYCLE[Math.floor((r.walkT || 0) / 7) % 4] : 0);
+    const cellW = attacking && spec ? spec.cellW : (data.cellW || 128);
+    const dw = Math.round(cellW * SCALE);
+    const dh = DISPLAY_H;
+    const foot = FOOT_ROW * SCALE;
+    const bob = attacking ? 0 : (r.moving ? ((Math.floor((r.walkT || 0) / 7) % 2) ? -3 : 0) : ((Math.floor(tick / 22) % 2) ? -1 : 0));
+    const anchorX = attacking && spec ? spec.anchorX : cellW / 2;
+    const facing = r.facing || (((r.facingX || 0) - (r.facingY || 0)) >= 0 ? 1 : -1);
+    let alpha = r.downed ? 0.55 : 1;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath();
+    ctx.ellipse(x, y - 1, Math.max(12, (data.w || 48) * 0.42), 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.translate(x, y);
+    ctx.scale(facing, 1);
+    ctx.drawImage(sheet, frame * cellW, 0, cellW, CELL_H, Math.round(-anchorX * SCALE), Math.round(-foot + bob), dw, dh);
+    ctx.restore();
+
+    if (attacking && spec && ((r.attackFrame || 0) === 1 || (r.attackFrame || 0) === 2) && spec.style !== 'bolt') {
+      ctx.save();
+      ctx.translate(x, y - 36);
+      ctx.scale(facing, 1);
+      ctx.globalAlpha = 0.85;
+      ctx.strokeStyle = spec.glow;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(10, 2, 28, -1.1, 1.0);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const hp = r.hp == null ? 12 : r.hp;
+    const maxHp = r.maxHp || 12;
+    ctx.fillStyle = '#1a0808';
+    ctx.fillRect(x - 14, y - DISPLAY_H - 16, 28, 4);
+    ctx.fillStyle = '#3ecf6a';
+    ctx.fillRect(x - 14, y - DISPLAY_H - 16, Math.round(28 * Math.max(0, hp / maxHp)), 4);
+
+    ctx.font = '10px monospace';
+    const hero = data.name || kind;
+    const tag = r.name ? hero + ' · ' + r.name : hero;
+    const tw = ctx.measureText(tag).width;
+    ctx.fillStyle = 'rgba(10,10,18,0.7)';
+    ctx.fillRect(x - tw / 2 - 3, y - DISPLAY_H - 8, tw + 6, 12);
+    ctx.fillStyle = '#c8ecff';
+    ctx.fillText(tag, x - tw / 2, y - DISPLAY_H + 2);
+  }
+
+  function skillFxForRemote(msg) {
+    const name = msg.name || '';
+    const wx = msg.wx;
+    const wy = msg.wy;
+    if (name === 'Second Wind') addSkillFx({ type: 'surge', wx, wy, life: 28, max: 28, color: '#e0a040' });
+    else if (name === 'Action Surge') addSkillFx({ type: 'whirl', wx, wy, life: 22, max: 22, color: '#d8e0ee' });
+    else if (name === 'Hexblade Smite') addSkillFx({ type: 'shock', wx, wy, life: 36, max: 36, color: '#b060ff' });
+    else if (name === 'Divine Smite') addSkillFx({ type: 'pillar', wx, wy, life: 22, max: 22, color: '#fff2a0' });
+    else if (name === 'Lay on Hands') addSkillFx({ type: 'ward', wx, wy, life: 96, max: 96, color: '#ffe08a' });
+    else if (name === 'Entangle') addSkillFx({ type: 'vines', wx, wy, life: 36, max: 36, color: '#20c060' });
+    else if (name === 'Call Lightning') {
+      stormFlash = 14;
+      addSkillFx({ type: 'lightning', wx, wy, life: 18, max: 18, color: '#d8f0ff' });
+    } else if (name === 'Sacred Flame') addSkillFx({ type: 'flame', wx, wy, life: 28, max: 28, color: '#ffd070' });
+    else if (name === 'Spirit Guardians') addSkillFx({ type: 'guardians', wx, wy, life: 180, max: 180, color: '#ffe08a' });
+    else if (name === 'Riposte Lunge') addSkillFx({ type: 'dash', wx, wy, life: 16, max: 16, color: '#c8ecff', dx: msg.facingX || 0, dy: msg.facingY || 0 });
+    else if (name === 'Noble Rally') addSkillFx({ type: 'rally', wx, wy, life: 180, max: 180, color: '#e07050' });
+    else if (name === "Hunter's Mark") addSkillFx({ type: 'mark', wx, wy, life: 180, max: 180, color: '#ffe08a' });
+    else if (name === 'Eldritch Blast' || name === 'Silver Bolt Volley') {
+      const s = isoToScreen(wx, wy);
+      spawnSparks(s.x, s.y - 22, name === 'Eldritch Blast' ? '#d8d0ff' : '#f4f7ff', 8);
+    }
+  }
+
+  function applyCoopAction(msg) {
+    if (!msg) return;
+    if (msg.type === 'skill') skillFxForRemote(msg);
+    if (msg.playerId && global.Coop) {
+      const remote = global.Coop.remoteList().find(r => r.playerId === msg.playerId);
+      if (remote && msg.type === 'attack') {
+        remote.attacking = true;
+        remote.attackFrame = 1;
+      }
+    }
+  }
+
+  function applyCoopEnemyHit(msg) {
+    if (!coopHost() || !msg) return;
+    const enemy = enemies.find(e => e.id === msg.id);
+    if (!enemy || enemy.dead) return;
+    const before = enemy.hp;
+    hurtEnemy(enemy, msg.damage || 1, msg.kx || 0, msg.ky || 0, msg.spark || '#fff4b0');
+    if (before > 0 && enemy.dead && msg.playerId) {
+      global.Coop.send({ type: 'xp', targetId: msg.playerId, amount: enemy.xp || 30 });
+    }
+  }
+
+  function applyCoopEnemies(list) {
+    if (!Array.isArray(list)) return;
+    list.forEach(snap => {
+      let enemy = enemies.find(e => e.id === snap.id);
+      if (!enemy) {
+        enemy = makeEnemy(snap.kind || 'wolf', snap.wx, snap.wy, 1.2);
+        enemy.id = snap.id;
+        enemies.push(enemy);
+      }
+      enemy.wx = snap.wx;
+      enemy.wy = snap.wy;
+      enemy.hp = snap.hp;
+      enemy.maxHp = snap.maxHp || enemy.maxHp;
+      enemy.facingX = snap.facingX;
+      enemy.facingY = snap.facingY;
+      enemy.walkT = snap.walkT || enemy.walkT;
+      enemy.flashT = snap.flashT || 0;
+      enemy.showHpT = snap.showHpT || enemy.showHpT;
+      enemy.windupT = snap.windupT || 0;
+      enemy.aggro = !!snap.aggro;
+      if (snap.dead && !enemy.dead) {
+        enemy.dead = true;
+        enemy.hp = 0;
+        enemy.dissolveT = snap.dissolveT || 0;
+      } else if (!snap.dead) {
+        enemy.dead = false;
+        enemy.dissolveT = 0;
+      } else {
+        enemy.dissolveT = snap.dissolveT || enemy.dissolveT;
+      }
+    });
+  }
+
+  function applyCoopHeal(msg) {
+    if (!player || !msg || player.downed) return;
+    if (msg.zone && currentZoneId && msg.zone !== currentZoneId) return;
+    if (global.Coop && msg.playerId === global.Coop.playerId) return;
+    const dist = Math.hypot(player.wx - msg.wx, player.wy - msg.wy);
+    if (dist > (msg.radius || 2.4)) return;
+    player.hp = Math.min(player.maxHp, player.hp + (msg.amount || 0));
+    if (msg.buff === 'rally') player.nobleRallyT = Math.max(player.nobleRallyT || 0, 360);
+    if (msg.buff === 'ward') {
+      player.wardT = Math.max(player.wardT || 0, 96);
+      player.invulnT = Math.max(player.invulnT || 0, 48);
+    }
+    const s = isoToScreen(player.wx, player.wy);
+    spawnFloat(s.x, s.y - 48, '+' + (msg.amount || 0), '#fff2a0');
+    persistActiveProgression();
+    requestAutosave('hp');
+  }
+
+  function applyCoopZone(zoneId) {
+    if (!zoneId || zoneId === currentZoneId) return;
+    applyingCoopZone = true;
+    warpToZone(zoneId);
+    applyingCoopZone = false;
+  }
+
+  function applyCoopPlayerHit(msg) {
+    if (!msg) return;
+    hurtPlayer(msg.dmg || 1, msg.kx || 0, msg.ky || 0);
+  }
+
+  function applyCoopXp(amount) {
+    grantXp(amount || 0);
+  }
+
 
   function deathHouseRoomLabel() {
     if (!player) return 'Death House · 1F';
@@ -3560,6 +4028,16 @@
     warpToZone,
     exportState,
     applySaveState,
+    applyCoopAction,
+    applyCoopEnemyHit,
+    applyCoopEnemies,
+    applyCoopHeal,
+    applyCoopZone,
+    applyCoopPlayerHit,
+    applyCoopXp,
+    syncPartyScale,
+    get remotes() { return coopRemotesInZone(); },
+    get partyCount() { return coopPartyCount(); },
     get storyFlags() { return cloneFlags(storyFlags); },
     get inventory() { return inventory.slice(); },
     get unlockedZones() { return unlockedZones.slice(); },
