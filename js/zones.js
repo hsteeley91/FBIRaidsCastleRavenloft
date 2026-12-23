@@ -105,7 +105,8 @@
     const zoneRaw = params.get('zone');
     const charRaw = params.get('char');
     const ch = chapter(chapterRaw);
-    const zn = ch ? zone(ch, zoneRaw) : null;
+    // Omit zone when the URL has no zone query so a saved Death House run can resume.
+    const zn = ch && zoneRaw ? zone(ch, zoneRaw) : null;
     return {
       chapterRaw,
       zoneRaw,
