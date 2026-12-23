@@ -1709,7 +1709,7 @@
       return;
     }
 
-    if (zone === 1) {
+    if (zone === 1 && currentZoneId === 'woods') {
       if (Math.hypot(player.wx - SIGN_X, player.wy - SIGN_Y) < 1.05) {
         inspect = 'Signpost: ← DURST MANOR  The house waits beyond the iron.';
         if (interactQueued) {
@@ -1728,9 +1728,9 @@
       } else if (signRead && inspect) {
         banner = { text: inspect, life: 90 };
       }
-    } else if (zone === 2) {
+    } else if (zone === 2 && currentZoneId === 'outskirts') {
       updateOutskirtsInspect();
-    } else {
+    } else if (zone === 3 && currentZoneId === 'death_house_1f') {
       updateDeathHouseInspect();
     }
 
@@ -1742,6 +1742,7 @@
   }
 
   function updateOutskirtsInspect() {
+    if (zone !== 2 || currentZoneId !== 'outskirts') return;
     const signDist = Math.hypot(player.wx - Z2_SIGN_X, player.wy - Z2_SIGN_Y);
     const wellDist = Math.hypot(player.wx - Z2_WELL_X, player.wy - Z2_WELL_Y);
     const noticeDist = Math.hypot(player.wx - Z2_NOTICE_X, player.wy - Z2_NOTICE_Y);
@@ -3633,7 +3634,14 @@
     });
   }
 
+  function deathHouseAtExitDoor() {
+    if (!player || zone !== 3 || currentZoneId !== 'death_house_1f') return false;
+    // Front doors sit on the south edge of the 1A portico.
+    return player.wy >= 21.18 && player.wx >= 2.85 && player.wx <= 6.15;
+  }
+
   function updateDeathHouseInspect() {
+    if (zone !== 3 || currentZoneId !== 'death_house_1f') return;
     const spots = [
       { id: 'exit', wx: Z3_EXIT_X, wy: Z3_EXIT_Y, near: 1.25, text: 'Heavy double oak doors. Inspect [E] or step through to return to Barovia Outskirts.' },
       { id: 'arms', wx: 2.45, wy: 17.15, near: 1.15, flag: 'inspectedDurstArms', text: 'Durst coat-of-arms: a stylized golden windmill on a red field, flanked by stern ancestral portraits.' },
@@ -3679,18 +3687,19 @@
           banner = { text: best.text, life: 120 };
         }
       } else if (best.id === 'exit') {
-        if (transitionGrace <= 0) {
+        if (transitionGrace <= 0 && deathHouseAtExitDoor()) {
           beginTransition(2, {
             spawn: { wx: Z2_HOUSE_RETURN_X, wy: Z2_HOUSE_RETURN_Y, facingX: 1, facingY: 1 }
           });
+        } else {
+          banner = { text: best.text, life: 130 };
         }
       } else {
         banner = { text: best.text, life: 130 };
       }
     }
 
-    const exitDist = Math.hypot(player.wx - Z3_EXIT_X, player.wy - Z3_EXIT_Y);
-    if (transitionGrace <= 0 && exitDist < 0.92) {
+    if (transitionGrace <= 0 && deathHouseAtExitDoor()) {
       beginTransition(2, {
         spawn: { wx: Z2_HOUSE_RETURN_X, wy: Z2_HOUSE_RETURN_Y, facingX: 1, facingY: 1 }
       });

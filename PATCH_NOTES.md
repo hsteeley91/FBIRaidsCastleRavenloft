@@ -1,6 +1,7 @@
 # Patch Notes
 
 ## December 23, 2026
+- **Death House zone boot:** Exploring Death House 1F keeps the party inside the manor. Reloading `?chapter=1` restores the saved zone, the portico exit returns you to Barovia Outskirts when you step through the front doors, and downed hunters revive on the Death House 1F spawn.
 - **PR #13 — PvP Deathmatch Arena:** Castle Ravenloft opens a Blood Moon Arena for live PvP. Host or join an Arena room, pick Team Crimson, Team Cobalt, FFA, or Spectator, and fight with every hero's Level 3 kit. Spectators watch the full match without taking a fighter slot, KOs feed a live scoreboard, and the host can Rematch or return to the lobby. Offline Practice still lets a solo hunter spar a dummy with the same arena layout.
 
 ## December 22, 2026

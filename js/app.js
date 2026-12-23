@@ -462,12 +462,13 @@
     if (launch.chapter.action === 'chapter1') {
       if (mode === 'chapter1' && window.Chapter1 && Chapter1.running) return true;
       const save = window.RavenloftSave ? RavenloftSave.load() : null;
+      const urlZoneId = launch.zoneRaw && launch.zone ? launch.zone.id : null;
       if (save && Number(save.chapter) === 1) {
-        enterChapter1(launch.zone ? launch.zone.id : (save.zone || 'woods'), { save: save });
+        enterChapter1(urlZoneId || save.zone || 'woods', { save: save });
         if (launch.charIndex >= 0) switchChar(launch.charIndex);
         return true;
       }
-      enterChapter1(launch.zone ? launch.zone.id : 'woods', { skipAutosave: true, fresh: true });
+      enterChapter1(urlZoneId || 'woods', { skipAutosave: true, fresh: true });
       return true;
     }
     return false;
