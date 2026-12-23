@@ -136,6 +136,41 @@
       category: 'gear',
       desc: 'A rune-forged hexblade gifted to Dina after Death House fell.',
       inspect: 'Deathwish is a long, dark blade veined with violet runes. In Dina\'s hands the steel drinks the moonlight and answers with a low eldritch hum. The hexblade pact sealed on the foggy Barovian street: the party escaped Durst Manor, and the weapon chose its warlock.'
+    },
+    'Barovian Silvered Bolts': {
+      category: 'gear',
+      desc: 'A short bundle of silvered bolts from Bildrath\'s overpriced crate.',
+      inspect: 'Bildrath charges ten times a fair price, but the silver still bites. Each bolt is nicked and cold, packed in straw that smells of lamp oil and wet wool.'
+    },
+    'Blinsky Toy Doll': {
+      category: 'lore',
+      desc: 'A painted doll from Mad Mary\'s sill, dressed like a missing girl.',
+      inspect: 'The doll wears a tiny Barovian dress and a stitched smile. Mad Mary still weeps behind the shutters for Gertruda. Someone left this toy where a daughter should have been.'
+    },
+    'Dream Pastry Wrapper': {
+      category: 'lore',
+      desc: 'A greasy paper from Morgantha\'s cart, still warm with spice.',
+      inspect: 'The wrapper smells of sugar, cinnamon, and something older. You refused the pastry. The paper keeps a faint warmth, as if the dream inside never quite cooled.'
+    },
+    'Burgomaster\'s Sealed Letter': {
+      category: 'lore',
+      desc: 'Kolyan Indirovich\'s sealed plea, left at the Blood of the Vine.',
+      inspect: 'The wax bears the burgomaster\'s mark. Inside, Kolyan begs any soul who still walks the village to protect Ireena and see him buried before the wolves return. The ink is hurried, as if written between sieges.'
+    },
+    'Kolyan\'s Funeral Sigil': {
+      category: 'lore',
+      desc: 'A mourning token taken after the mansion siege broke.',
+      inspect: 'The sigil is a small iron sunburst blackened by claw marks. Father Donavich can use it to speak the burial rite for Kolyan Indirovich.'
+    },
+    'Morninglord\'s Silver Holy Symbol': {
+      category: 'gear',
+      desc: 'A silver sunburst recovered after Doru fell in the church undercroft.',
+      inspect: 'The holy symbol is cool and bright. Donavich pressed it into the party\'s keeping after the starving cry below the church finally went quiet.'
+    },
+    'Chapter 2: Village of Barovia Cleared': {
+      category: 'lore',
+      desc: 'A milestone mark: the Village of Barovia chapter is finished.',
+      inspect: 'Doru is defeated, Kolyan\'s house was held, and the village still huddles under Castle Ravenloft. The road east leads to Tser Pool Encampment, where Madam Eva waits.'
     }
   };
 
@@ -151,8 +186,18 @@
     };
   }
 
+  function liveChapter() {
+    const mode = global.Ravenloft && Ravenloft.mode;
+    if (mode === 'chapter2' && global.Chapter2 && Chapter2.running) return Chapter2;
+    if (mode === 'chapter1' && global.Chapter1 && Chapter1.running) return Chapter1;
+    if (global.Chapter2 && Chapter2.running) return Chapter2;
+    if (global.Chapter1 && Chapter1.running) return Chapter1;
+    return null;
+  }
+
   function currentInventory() {
-    if (global.Chapter1 && Array.isArray(Chapter1.inventory)) return Chapter1.inventory.slice();
+    const live = liveChapter();
+    if (live && Array.isArray(live.inventory)) return live.inventory.slice();
     const save = global.RavenloftSave && RavenloftSave.load ? RavenloftSave.load() : null;
     return save && Array.isArray(save.inventory) ? save.inventory.slice() : [];
   }
@@ -188,8 +233,8 @@
   function syncButton() {
     const btn = document.getElementById('inventoryBtn');
     const badge = document.getElementById('inventoryBadge');
-    const chapter1 = global.Ravenloft && Ravenloft.mode === 'chapter1';
-    if (btn) btn.hidden = !chapter1;
+    const story = global.Ravenloft && (Ravenloft.mode === 'chapter1' || Ravenloft.mode === 'chapter2');
+    if (btn) btn.hidden = !story;
     const count = currentInventory().length;
     if (badge) badge.textContent = String(count);
     if (btn) btn.setAttribute('aria-label', 'Inventory, ' + count + ' item' + (count === 1 ? '' : 's') + ', shortcut I');
@@ -296,18 +341,19 @@
       setStatus(name + ' cannot be used.');
       return;
     }
-    if (!global.Chapter1 || !Chapter1.running) {
-      setStatus('Enter Chapter 1 to use pack items.');
+    const live = liveChapter();
+    if (!live || !live.running) {
+      setStatus('Enter Chapter 1 or Chapter 2 to use pack items.');
       return;
     }
-    const result = Chapter1.useInventoryItem ? Chapter1.useInventoryItem(name, spec.use) : { ok: false, message: 'The pack will not open.' };
+    const result = live.useInventoryItem ? live.useInventoryItem(name, spec.use) : { ok: false, message: 'The pack will not open.' };
     setStatus(result && result.message ? result.message : (result && result.ok ? 'Used ' + name + '.' : 'Nothing happened.'));
     if (result && result.ok) selectedItem = null;
     renderList();
   }
 
   function openInventoryModal() {
-    if (!global.Ravenloft || Ravenloft.mode !== 'chapter1') return;
+    if (!global.Ravenloft || (Ravenloft.mode !== 'chapter1' && Ravenloft.mode !== 'chapter2')) return;
     if (otherModalOpen()) return;
     const overlay = document.getElementById('inventoryOverlay');
     if (!overlay) return;
@@ -368,7 +414,7 @@
       }
       if (e.key.toLowerCase() !== 'i' || e.repeat) return;
       if (typingTarget(e.target) || typingTarget(document.activeElement)) return;
-      if (!global.Ravenloft || Ravenloft.mode !== 'chapter1') return;
+      if (!global.Ravenloft || (Ravenloft.mode !== 'chapter1' && Ravenloft.mode !== 'chapter2')) return;
       if (otherModalOpen() && !modalOpen) return;
       e.preventDefault();
       toggleInventoryModal();
