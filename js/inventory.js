@@ -64,6 +64,27 @@
       category: 'lore',
       desc: 'An empty infant bundle from the third-floor crib, still tied as if Walter were only sleeping.',
       inspect: 'The crib holds a carefully swaddled bundle with no child inside. The linen is cold. A stitched name, WALTER, has been picked out and restitched. Rose and Thorn still wait in the street for a brother the house never released. The nursery door was shut from the outside.'
+    },
+    'Silvered Dagger': {
+      category: 'gear',
+      desc: 'A short silvered blade from the attic trunk, still sharp under a film of dust.',
+      inspect: 'The dagger is light and cold. Silver filigree runs the fuller, nicked where someone pried at a lock. In Barovia, silver still matters when a shadow will not stay a shadow.'
+    },
+    'Healing Draught': {
+      category: 'consumable',
+      desc: 'A stoppered vial of bitter red tonic from the attic trunk.',
+      use: { type: 'heal', amount: 10 },
+      useLabel: 'Use'
+    },
+    'Dollhouse Blueprint Clue': {
+      category: 'lore',
+      desc: 'A tracing of the Death House dollhouse, with a hidden stair marked behind the attic wall.',
+      inspect: 'The dollhouse is an exact miniature of Durst Manor. Behind the attic hall and storage, a penciled S marks a secret door. Beyond it, a spiral stair drops toward the dungeon. Rose and Thorn\'s room is drawn with a padlock on the outside of the door.'
+    },
+    'Rose & Thorn\'s Locket': {
+      category: 'lore',
+      desc: 'A small shared locket from the children\'s attic room, still warm as if just held.',
+      inspect: 'Inside the locket, two tiny portraits: Rose and Thorn Durst. On the reverse, a child\'s scratch: "Please don\'t leave us. The monster is in the basement." The chain is broken, as if someone tore it free in a hurry.'
     }
   };
 
