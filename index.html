@@ -100,7 +100,7 @@
     z-index: 4;
     margin: 0;
     min-height: 30px;
-    max-width: 148px;
+    max-width: 168px;
     padding: 4px 6px;
     font-size: 11px;
     font-family: monospace;
@@ -180,6 +180,8 @@
   #ch1Attack { font-size: 10px; color: #c9a227; margin-top: 2px; }
   #ch1Atk { font-size: 10px; color: #ffe9a0; margin-top: 2px; }
   #ch1Zone { font-size: 10px; color: #8a8070; }
+  #ch1Inv { font-size: 9px; color: #d8c8a0; margin-top: 2px; max-width: 150px; line-height: 1.25; }
+  #ch1Inv[hidden] { display: none !important; }
   #ch1Banner {
     position: absolute;
     left: 50%;
@@ -962,7 +964,7 @@
       top: 8px;
       right: 90px;
       min-height: 32px;
-      max-width: 112px;
+      max-width: 128px;
       font-size: 10px;
       padding: 3px 4px;
     }
@@ -976,7 +978,8 @@
     }
     #ch1Portrait { width: 28px; height: 28px; }
     #ch1Name { font-size: 10px; }
-    #ch1Status, #ch1Attack, #ch1Atk, #ch1Zone, .ch1Meta { font-size: 8px; }
+    #ch1Status, #ch1Attack, #ch1Atk, #ch1Zone, #ch1Inv, .ch1Meta { font-size: 8px; }
+    #ch1Inv { max-width: 108px; }
     .ch1Bar { width: 72px; height: 5px; }
     #ch1Banner { font-size: 10px; bottom: 8px; }
     #ch1Dialogue { bottom: 8px; padding: 6px 8px 8px; }
@@ -1062,6 +1065,7 @@
       <div id="ch1Atk">ATK 2</div>
       <div id="ch1Attack">Broadsword Cleave</div>
       <div id="ch1Zone">Ch. 1 · Svalich Woods</div>
+      <div id="ch1Inv" hidden></div>
     </div>
   </div>
   <div id="ch1Banner" hidden></div>

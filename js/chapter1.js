@@ -1,4 +1,4 @@
-/* Chapter 1: Death House — isometric Svalich Woods and Barovia outskirts */
+/* Chapter 1: Death House — isometric Svalich Woods, Barovia outskirts, and Death House 1F */
 (function (global) {
   let MAP_W = 26;
   let MAP_H = 26;
@@ -11,7 +11,6 @@
   const XP_TO_LEVEL = 100;
   const DEFAULT_HP = 12;
   const DEFAULT_ATK = 2;
-  const ENEMY_RESPAWN = 480;
   const PARTY_IDS = ['ismark', 'hrdina', 'justinia', 'topsy', 'cliagh', 'vito', 'ireena'];
   const CLASS_SKILLS = {
     ismark: {
@@ -51,7 +50,20 @@
     inspectedWoodsSign: false,
     inspectedOutskirtsSign: false,
     inspectedWell: false,
-    inspectedBoardedDoor: false
+    inspectedBoardedDoor: false,
+    enteredDeathHouse: false,
+    inspectedDurstArms: false,
+    inspectedDurstPortrait: false,
+    inspectedHallPaneling: false,
+    inspectedGrandStair: false,
+    inspectedServantStair: false,
+    inspectedCloakCloset: false,
+    inspectedHuntingCabinet: false,
+    lootedHuntingCabinet: false,
+    inspectedDumbwaiter: false,
+    inspectedDiningRoom: false,
+    inspectedKitchen: false,
+    inspectedPantry: false
   };
 
   const PATH = [
@@ -94,6 +106,12 @@
   const PORTICO_Y = 4.05;
   const RETURN_X = 25.35;
   const RETURN_Y = 20.55;
+  const Z3_SPAWN_X = 4.5;
+  const Z3_SPAWN_Y = 20.35;
+  const Z3_EXIT_X = 4.5;
+  const Z3_EXIT_Y = 21.35;
+  const Z2_HOUSE_RETURN_X = 5.35;
+  const Z2_HOUSE_RETURN_Y = 5.25;
 
   const TALK_LINES = [
     { speaker: 'Rose Durst', text: 'Please... there is a monster in our basement. Mother and Father locked us out.' },
@@ -181,6 +199,10 @@
   }
 
   function buildMap() {
+    if (zone === 3) {
+      buildDeathHouse1F();
+      return;
+    }
     if (zone === 2) {
       buildOutskirtsMap();
       return;
@@ -276,18 +298,25 @@
     return {
       kind, wx, wy, homeX: wx, homeY: wy, homeR: homeR || 1.4,
       vx: 0, vy: 0, facingX: 1, facingY: 0,
-      hp: kind === 'stalker' || kind === 'hound' ? 5 : 4,
-      maxHp: kind === 'stalker' || kind === 'hound' ? 5 : 4,
+      hp: kind === 'crawler' || kind === 'rat' ? 3 : (kind === 'stalker' || kind === 'hound' ? 5 : 4),
+      maxHp: kind === 'crawler' || kind === 'rat' ? 3 : (kind === 'stalker' || kind === 'hound' ? 5 : 4),
       walkT: Math.floor(hash(wx, wy) * 20),
       flashT: 0, hurtT: 0, knockX: 0, knockY: 0,
       aggro: false, attackCool: 40, windupT: 0, strikeT: 0,
       dead: false, dissolveT: 0, showHpT: 0, rootT: 0,
-      xp: kind === 'stalker' || kind === 'hound' ? 40 : 30,
+      xp: kind === 'crawler' || kind === 'rat' ? 20 : (kind === 'stalker' || kind === 'hound' ? 40 : 30),
       id: kind + wx + ',' + wy
     };
   }
 
   function spawnEncounters() {
+    if (zone === 3) {
+      enemies = [
+        makeEnemy('crawler', 14.15, 3.15, 0.72),
+        makeEnemy('rat', 15.25, 3.85, 0.64)
+      ];
+      return;
+    }
     if (zone === 2) {
       enemies = [makeEnemy('hound', 18.35, 17.45, 1.05)];
       return;
@@ -299,8 +328,25 @@
     ];
   }
 
+  function isHouseFloor(c, r) {
+    if (c < 0 || r < 0 || c >= MAP_W || r >= MAP_H) return false;
+    const t = tiles[r] && tiles[r][c];
+    return t === 1 || t === 2 || t === 3;
+  }
+
   function blocked(wx, wy, radius) {
     if (wx < 0.85 || wy < 0.85 || wx > MAP_W - 0.85 || wy > MAP_H - 0.85) return true;
+    if (zone === 3) {
+      const reach = Math.max(0.12, radius * 0.92);
+      const samples = [
+        [0, 0], [reach, 0], [-reach, 0], [0, reach], [0, -reach],
+        [reach * 0.7, reach * 0.7], [-reach * 0.7, reach * 0.7],
+        [reach * 0.7, -reach * 0.7], [-reach * 0.7, -reach * 0.7]
+      ];
+      for (let i = 0; i < samples.length; i++) {
+        if (!isHouseFloor(Math.floor(wx + samples[i][0]), Math.floor(wy + samples[i][1]))) return true;
+      }
+    }
     for (let i = 0; i < obstacles.length; i++) {
       const o = obstacles[i];
       const dx = wx - o.wx, dy = wy - o.wy;
@@ -672,21 +718,6 @@
       if (e.showHpT > 0) e.showHpT--;
       if (e.dead) {
         e.dissolveT++;
-        if (e.dissolveT > ENEMY_RESPAWN) {
-          e.dead = false;
-          e.hp = e.maxHp;
-          e.wx = e.homeX;
-          e.wy = e.homeY;
-          e.dissolveT = 0;
-          e.flashT = 0;
-          e.hurtT = 0;
-          e.aggro = false;
-          e.attackCool = 40;
-          e.windupT = 0;
-          e.strikeT = 0;
-          e.rootT = 0;
-          e.showHpT = 0;
-        }
         return;
       }
       if (e.rootT > 0) e.rootT--;
@@ -795,6 +826,14 @@
   function unlockZone(zoneId) {
     if (!zoneId) return;
     if (unlockedZones.indexOf(zoneId) < 0) unlockedZones.push(zoneId);
+  }
+
+  function addItem(name) {
+    if (!name) return false;
+    if (inventory.indexOf(name) >= 0) return false;
+    inventory.push(name);
+    requestAutosave('inventory');
+    return true;
   }
 
   function tryLevelUp() {
@@ -1254,16 +1293,28 @@
     lastSavedChar = player ? player.kind : null;
   }
 
-  function beginTransition(toZone) {
+  function beginTransition(toZone, opts) {
     if (transition) return;
     dialogue = null;
+    const extra = opts || {};
+    let title = 'Svalich Woods';
+    let sub = 'Death House Gates';
+    if (toZone === 2) {
+      title = 'Village of Barovia';
+      sub = 'Barovia Outskirts';
+    } else if (toZone === 3) {
+      title = 'Death House';
+      sub = 'First Floor';
+    }
     transition = {
       t: 0,
       dur: 52,
       toZone,
+      fromZone: zone,
+      spawn: extra.spawn || null,
       swapped: false,
-      title: toZone === 2 ? 'Village of Barovia' : 'Svalich Woods',
-      sub: toZone === 2 ? 'Barovia Outskirts' : 'Death House Gates'
+      title,
+      sub
     };
     banner = null;
     inspect = null;
@@ -1280,19 +1331,21 @@
   function zoneLabelFor(zoneNum) {
     const def = zoneDefByNum(zoneNum);
     if (def) return def.label;
+    if (zoneNum === 3) return 'Death House · 1F';
     return zoneNum === 2 ? 'Barovia Outskirts' : 'Svalich Woods';
   }
 
   function defaultSpawnFor(zoneNum) {
     const def = zoneDefByNum(zoneNum);
     if (def && def.spawn) return def.spawn;
+    if (zoneNum === 3) return { wx: Z3_SPAWN_X, wy: Z3_SPAWN_Y, facingX: 0, facingY: -1 };
     if (zoneNum === 2) return { wx: Z2_SPAWN_X, wy: Z2_SPAWN_Y, facingX: -1, facingY: -1 };
     return { wx: SPAWN_X, wy: SPAWN_Y, facingX: -1, facingY: 1 };
   }
 
   function syncZoneId() {
     const def = zoneDefByNum(zone);
-    currentZoneId = def ? def.id : (zone === 2 ? 'outskirts' : 'woods');
+    currentZoneId = def ? def.id : (zone === 3 ? 'death_house_1f' : (zone === 2 ? 'outskirts' : 'woods'));
   }
 
   function placeAtSpawn(spawn, carry) {
@@ -1318,10 +1371,18 @@
   }
 
   function applyZone(nextZone, carry) {
+    const fromZone = transition && transition.fromZone ? transition.fromZone : zone;
+    const spawnOverride = transition && transition.spawn ? transition.spawn : null;
     zone = nextZone;
     syncZoneId();
     resetZoneRuntime(true);
-    if (nextZone === 2) {
+    if (spawnOverride) {
+      placeAtSpawn(spawnOverride, carry);
+    } else if (nextZone === 3) {
+      placeAtSpawn({ wx: Z3_SPAWN_X, wy: Z3_SPAWN_Y, facingX: 0, facingY: -1 }, carry);
+    } else if (nextZone === 2 && fromZone === 3) {
+      placeAtSpawn({ wx: Z2_HOUSE_RETURN_X, wy: Z2_HOUSE_RETURN_Y, facingX: 1, facingY: 1 }, carry);
+    } else if (nextZone === 2) {
       placeAtSpawn({ wx: Z2_SPAWN_X, wy: Z2_SPAWN_Y, facingX: -1, facingY: -1 }, carry);
     } else {
       placeAtSpawn({ wx: WOODS_RETURN_X, wy: WOODS_RETURN_Y, facingX: 1, facingY: 1 }, carry);
@@ -1335,6 +1396,12 @@
     seedAtmosphere();
     unlockZone(currentZoneId);
     if (nextZone === 2) setFlag('openedIronGate', true);
+    if (nextZone === 3) {
+      setFlag('openedIronGate', true);
+      setFlag('inspectedDeathHouseDoor', true);
+      setFlag('enteredDeathHouse', true);
+      doorsOpen = true;
+    }
     requestAutosave('zone');
   }
 
@@ -1360,7 +1427,12 @@
     if (!def) return false;
     if (def.id === currentZoneId) return true;
     loadZone(def.id, player ? carryState() : null, true);
-    if (def.id === 'outskirts') setFlag('openedIronGate', true);
+    if (def.id === 'outskirts' || def.id === 'death_house_1f') setFlag('openedIronGate', true);
+    if (def.id === 'death_house_1f') {
+      setFlag('inspectedDeathHouseDoor', true);
+      setFlag('enteredDeathHouse', true);
+      doorsOpen = true;
+    }
     requestAutosave('zone');
     syncHtmlHud();
     return true;
@@ -1423,8 +1495,10 @@
       } else if (signRead && inspect) {
         banner = { text: inspect, life: 90 };
       }
-    } else {
+    } else if (zone === 2) {
       updateOutskirtsInspect();
+    } else {
+      updateDeathHouseInspect();
     }
 
     interactQueued = false;
@@ -1467,10 +1541,14 @@
       setFlag('metRoseAndThorn', true);
     }
 
-    if ((porticoDist < 1.55 || doorsDist < 1.45) && (interactQueued || porticoDist < 1.35 || doorsDist < 1.25)) {
+    if ((porticoDist < 1.55 || doorsDist < 1.45) && (interactQueued || porticoDist < 1.28 || doorsDist < 1.18)) {
       doorsOpen = true;
       setFlag('inspectedDeathHouseDoor', true);
-      banner = { text: 'The heavy oak doors creak open... Death House Foyer & Ground Floor coming next!', life: 200 };
+      if (transitionGrace <= 0) {
+        beginTransition(3, {
+          spawn: { wx: Z3_SPAWN_X, wy: Z3_SPAWN_Y, facingX: 0, facingY: -1 }
+        });
+      }
     }
 
     if (returnDist < 1.7) {
@@ -1525,10 +1603,10 @@
       if (player.downT <= 0) {
         player.downed = false;
         player.hp = player.maxHp;
-        player.wx = zone === 2 ? Z2_SPAWN_X : SPAWN_X;
-        player.wy = zone === 2 ? Z2_SPAWN_Y : SPAWN_Y;
-        player.facingX = -1;
-        player.facingY = zone === 2 ? -1 : 1;
+        player.wx = zone === 3 ? Z3_SPAWN_X : (zone === 2 ? Z2_SPAWN_X : SPAWN_X);
+        player.wy = zone === 3 ? Z3_SPAWN_Y : (zone === 2 ? Z2_SPAWN_Y : SPAWN_Y);
+        player.facingX = zone === 3 ? 0 : -1;
+        player.facingY = zone === 3 ? -1 : (zone === 2 ? -1 : 1);
         player.facing = -1;
         player.invulnT = 40;
         requestAutosave('hp');
@@ -1666,6 +1744,13 @@
   function tileColor(c, r) {
     const t = tiles[r][c];
     const n = hash(c, r);
+    if (zone === 3) {
+      if (t === 1) return n > 0.5 ? '#7a5230' : '#6a4628';
+      if (t === 2) return n > 0.55 ? '#8a2c38' : '#742430';
+      if (t === 3) return n > 0.5 ? '#6a665c' : '#5a564e';
+      if (t === 4) return n > 0.5 ? '#2e2018' : '#261812';
+      return '#0c0a0c';
+    }
     if (zone === 2) {
       if (t === 1) return n > 0.5 ? '#5a4434' : '#4a3628';
       if (t === 2) return n > 0.55 ? '#5c5e68' : '#4c4e58';
@@ -1687,13 +1772,27 @@
         if (x < -TILE_W || x > canvas.width + TILE_W || y < -TILE_H || y > canvas.height + 80) continue;
         const outside = c < 0 || r < 0 || c >= MAP_W || r >= MAP_H;
         if (outside) {
-          drawDiamond(c, r, zone === 2
-            ? (hash(c, r) > 0.5 ? '#1a1c18' : '#141612')
-            : (hash(c, r) > 0.5 ? '#1a261c' : '#162018'), 'rgba(0,0,0,0.18)');
+          drawDiamond(c, r, zone === 3
+            ? (hash(c, r) > 0.5 ? '#100c0e' : '#0c0a0c')
+            : (zone === 2
+              ? (hash(c, r) > 0.5 ? '#1a1c18' : '#141612')
+              : (hash(c, r) > 0.5 ? '#1a261c' : '#162018')), 'rgba(0,0,0,0.18)');
           continue;
         }
         drawDiamond(c, r, tileColor(c, r), 'rgba(0,0,0,0.18)');
-        if (tiles[r][c] === 1) {
+        if (zone === 3 && tiles[r][c] === 1) {
+          ctx.strokeStyle = 'rgba(40, 22, 12, 0.38)';
+          ctx.beginPath();
+          ctx.moveTo(x - 12, y + 16);
+          ctx.lineTo(x + 12, y + 16);
+          ctx.stroke();
+        } else if (zone === 3 && tiles[r][c] === 2) {
+          ctx.fillStyle = 'rgba(180, 70, 70, 0.16)';
+          ctx.fillRect(Math.round(x - 6), Math.round(y + 14), 10, 3);
+        } else if (zone === 3 && tiles[r][c] === 3) {
+          ctx.strokeStyle = 'rgba(20, 18, 16, 0.4)';
+          ctx.strokeRect(Math.round(x - 7), Math.round(y + 13), 9, 5);
+        } else if (tiles[r][c] === 1) {
           ctx.fillStyle = 'rgba(70, 48, 28, 0.35)';
           ctx.fillRect(Math.round(x - 4), Math.round(y + 14), 3, 2);
           ctx.fillRect(Math.round(x + 6), Math.round(y + 18), 2, 2);
@@ -1895,6 +1994,8 @@
     else if (p.kind === 'manor') drawManor(p);
     else if (p.kind === 'sconce') drawSconce(p);
     else if (p.kind === 'returnarch') drawReturnArch(p);
+    else if (p.kind === 'iwall') drawInteriorWall(p);
+    else if (p.kind && p.kind.indexOf('dh_') === 0) drawDeathHouseProp(p);
   }
 
   function drawWolf(e) {
@@ -1909,23 +2010,40 @@
     if (e.flashT > 0) ctx.filter = 'brightness(6) saturate(0)';
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath();
-    ctx.ellipse(0, 0, 14, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, e.kind === 'crawler' || e.kind === 'rat' ? 8 : 14, 4, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = e.kind === 'stalker' || e.kind === 'hound' ? '#2a2434' : '#3a342c';
-    ctx.fillRect(-12, -14, 22, 10);
-    ctx.fillRect(6, -18, 10, 8);
-    ctx.fillRect(-14, -10, 5, 8);
-    ctx.fillRect(-6, -6, 3, 6);
-    ctx.fillRect(4, -6, 3, 6);
-    ctx.fillStyle = e.kind === 'stalker' || e.kind === 'hound' ? '#c8b0ff' : '#e0c040';
-    ctx.fillRect(12, -16, 2, 2);
-    ctx.fillStyle = '#1a1010';
-    ctx.fillRect(14, -14, 3, 2);
-    if (e.kind === 'stalker' || e.kind === 'hound') {
-      ctx.globalAlpha = 0.35;
-      ctx.fillStyle = '#8a70c0';
-      ctx.fillRect(-16, -20, 30, 16);
-      ctx.globalAlpha = 1;
+    if (e.kind === 'crawler' || e.kind === 'rat') {
+      ctx.fillStyle = e.kind === 'crawler' ? '#2a2434' : '#3a3028';
+      ctx.fillRect(-7, -8, 12, 6);
+      ctx.fillRect(4, -10, 6, 5);
+      ctx.fillRect(-9, -6, 3, 4);
+      ctx.fillStyle = e.kind === 'crawler' ? '#c8b0ff' : '#e0c040';
+      ctx.fillRect(7, -9, 2, 2);
+      ctx.fillStyle = '#1a1010';
+      ctx.fillRect(8, -7, 2, 2);
+      if (e.kind === 'crawler') {
+        ctx.globalAlpha = 0.38;
+        ctx.fillStyle = '#8a70c0';
+        ctx.fillRect(-10, -12, 18, 10);
+        ctx.globalAlpha = 1;
+      }
+    } else {
+      ctx.fillStyle = e.kind === 'stalker' || e.kind === 'hound' ? '#2a2434' : '#3a342c';
+      ctx.fillRect(-12, -14, 22, 10);
+      ctx.fillRect(6, -18, 10, 8);
+      ctx.fillRect(-14, -10, 5, 8);
+      ctx.fillRect(-6, -6, 3, 6);
+      ctx.fillRect(4, -6, 3, 6);
+      ctx.fillStyle = e.kind === 'stalker' || e.kind === 'hound' ? '#c8b0ff' : '#e0c040';
+      ctx.fillRect(12, -16, 2, 2);
+      ctx.fillStyle = '#1a1010';
+      ctx.fillRect(14, -14, 3, 2);
+      if (e.kind === 'stalker' || e.kind === 'hound') {
+        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = '#8a70c0';
+        ctx.fillRect(-16, -20, 30, 16);
+        ctx.globalAlpha = 1;
+      }
     }
     ctx.restore();
     if (!e.dead && (e.hp < e.maxHp || e.showHpT > 0)) {
@@ -2127,7 +2245,7 @@
   }
 
   function drawLighting() {
-    ctx.fillStyle = 'rgba(4, 6, 12, 0.22)';
+    ctx.fillStyle = zone === 3 ? 'rgba(8, 4, 8, 0.22)' : 'rgba(4, 6, 12, 0.22)';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.globalCompositeOperation = 'lighter';
     lanterns.forEach(l => {
@@ -2195,6 +2313,16 @@
     document.getElementById('ch1Status').textContent = player.downed ? 'DOWNED' : 'LV ' + player.level;
     const zoneEl = document.getElementById('ch1Zone');
     if (zoneEl) zoneEl.textContent = zoneLabel();
+    const invEl = document.getElementById('ch1Inv');
+    if (invEl) {
+      if (inventory.length) {
+        invEl.hidden = false;
+        invEl.textContent = 'Inv: ' + inventory.join(', ');
+      } else {
+        invEl.hidden = true;
+        invEl.textContent = '';
+      }
+    }
     document.getElementById('ch1HpFill').style.width = Math.max(0, (player.hp / player.maxHp) * 100) + '%';
     document.getElementById('ch1HpText').textContent = player.hp + '/' + player.maxHp;
     const xpNeed = player.xpToNext || XP_TO_LEVEL;
@@ -2246,6 +2374,7 @@
 
   function zoneLabel() {
     if (zone === 1) return 'Ch. 1 · Svalich Woods';
+    if (zone === 3) return 'Ch. 1 · ' + deathHouseRoomLabel();
     if (player.wx + player.wy < 18.5) return 'Ch. 1 · Death House Approach';
     return 'Ch. 1 · Barovia Outskirts';
   }
@@ -2258,12 +2387,12 @@
     if (!running || !player) return;
     ctx.imageSmoothingEnabled = false;
     ctx.filter = 'none';
-    ctx.fillStyle = zone === 2 ? '#0c0c12' : '#101610';
+    ctx.fillStyle = zone === 3 ? '#0c080a' : (zone === 2 ? '#0c0c12' : '#101610');
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = zone === 2 ? '#14141c' : '#101810';
+    ctx.fillStyle = zone === 3 ? '#161014' : (zone === 2 ? '#14141c' : '#101810');
     for (let i = 0; i < 18; i++) {
       const tx = ((i * 97) - (camX * 0.15) % 97);
-      ctx.fillRect(tx, 18 + (i % 5) * 10, zone === 2 ? 16 : 10, 70 + (i % 4) * 12);
+      ctx.fillRect(tx, 18 + (i % 5) * 10, zone === 3 ? 12 : (zone === 2 ? 16 : 10), 70 + (i % 4) * 12);
     }
 
     drawTiles();
@@ -2798,6 +2927,14 @@
       vy: (Math.random() - 0.5) * 0.3,
       life: 40 + Math.random() * 80
     })) : [];
+    if (zone === 3) {
+      fog = [
+        { x: 80, y: 120, rx: 90, ry: 22, vx: 0.08, color: 'rgba(90,50,30,0.10)' },
+        { x: 360, y: 220, rx: 110, ry: 24, vx: 0.06, color: 'rgba(70,40,28,0.09)' },
+        { x: 560, y: 300, rx: 100, ry: 20, vx: 0.07, color: 'rgba(80,46,30,0.08)' }
+      ];
+      eyes = [];
+    }
   }
 
   function start(opts) {
@@ -2847,6 +2984,11 @@
     loadZone(zoneId, carry, !!(opts && opts.zone && opts.zone !== 'woods') || !!(save && save.zone && save.zone !== 'woods'));
     if (save) applySaveState(save);
     else if (player) loadProgressionFor(player.kind);
+    if (currentZoneId === 'death_house_1f') {
+      doorsOpen = true;
+      setFlag('inspectedDeathHouseDoor', true);
+      setFlag('enteredDeathHouse', true);
+    }
     running = true;
     const hud = document.getElementById('ch1Hud');
     if (hud) hud.hidden = false;
@@ -2873,6 +3015,529 @@
   function queueAttack() { attackQueued = true; }
   function queueInteract() { interactQueued = true; }
   function queueSkill(slot) { skillQueued = slot === 'l' ? 'l' : 'k'; }
+
+
+  function deathHouseRoomLabel() {
+    if (!player) return 'Death House · 1F';
+    const c = Math.floor(player.wx);
+    const r = Math.floor(player.wy);
+    if (r >= 20 && c <= 6) return 'Death House · 1A Portico';
+    if (r >= 16 && c <= 6) return 'Death House · 1B Entry Hall';
+    if (r >= 16) return 'Death House · 3 Den of Wolves';
+    if (r >= 11) return 'Death House · 2A Main Hall';
+    if (r >= 8 && c <= 4) return 'Death House · Servant Stair';
+    if (r >= 8 && c <= 8) return 'Death House · 2B Cloak Closet';
+    if (c >= 12 && r <= 4) return 'Death House · 4B Pantry';
+    if (c >= 12) return 'Death House · 4A Kitchen';
+    if (r >= 8) return 'Death House · 2A Main Hall';
+    return 'Death House · 5 Dining Room';
+  }
+
+  function paintTiles(c0, r0, c1, r1, kind) {
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
+        if (c < 0 || r < 0 || c >= MAP_W || r >= MAP_H) continue;
+        tiles[r][c] = kind;
+        if (kind === 1 || kind === 2 || kind === 3) pathSet[keyOf(c, r)] = 1;
+      }
+    }
+  }
+
+  function buildDeathHouse1F() {
+    setMapSize(20, 24);
+    tiles = [];
+    pathSet = {};
+    obstacles = [];
+    props = [];
+    lanterns = [];
+    npcs = [];
+
+    for (let r = 0; r < MAP_H; r++) {
+      tiles[r] = [];
+      for (let c = 0; c < MAP_W; c++) tiles[r][c] = 0;
+    }
+
+    paintTiles(1, 1, 17, 22, 4);
+
+    paintTiles(2, 2, 10, 7, 1);
+    paintTiles(12, 2, 16, 4, 1);
+    paintTiles(12, 6, 16, 9, 1);
+    paintTiles(2, 8, 4, 9, 1);
+    paintTiles(6, 8, 8, 9, 1);
+    paintTiles(9, 8, 10, 10, 1);
+    paintTiles(2, 11, 16, 14, 1);
+    paintTiles(2, 16, 6, 18, 1);
+    paintTiles(8, 16, 16, 20, 1);
+    paintTiles(2, 20, 6, 21, 3);
+
+    paintTiles(12, 5, 15, 5, 1);
+    paintTiles(11, 3, 11, 6, 1);
+    paintTiles(13, 10, 15, 10, 1);
+    paintTiles(2, 7, 4, 8, 1);
+    paintTiles(6, 10, 8, 10, 1);
+    paintTiles(2, 10, 4, 10, 1);
+    paintTiles(3, 15, 5, 15, 1);
+    paintTiles(10, 15, 13, 15, 1);
+    paintTiles(3, 19, 5, 19, 3);
+    paintTiles(3, 22, 5, 22, 3);
+    paintTiles(8, 8, 10, 10, 1);
+
+    paintTiles(3, 16, 5, 18, 2);
+    paintTiles(5, 12, 11, 13, 2);
+    paintTiles(4, 4, 8, 6, 2);
+    paintTiles(10, 17, 14, 19, 2);
+
+    function addProp(p) {
+      props.push(p);
+      if (p.solid) obstacles.push({ wx: p.wx, wy: p.wy, r: p.r || 0.34 });
+    }
+
+    for (let r = 0; r < MAP_H; r++) {
+      for (let c = 0; c < MAP_W; c++) {
+        if (tiles[r][c] !== 4) continue;
+        addProp({
+          kind: 'iwall',
+          wx: c + 0.5,
+          wy: r + 0.5,
+          solid: false,
+          sort: c + r + 0.15,
+          rose: (c + r) % 3 === 0
+        });
+      }
+    }
+
+    addProp({ kind: 'dh_doors', wx: 4.5, wy: 21.55, r: 0.12, solid: false, sort: 4.5 + 21.55 });
+    addProp({ kind: 'dh_arms', wx: 2.45, wy: 17.15, r: 0.16, solid: false, sort: 2.45 + 17.15 });
+    addProp({ kind: 'dh_cloaks', wx: 6.35, wy: 17.85, r: 0.16, solid: true, sort: 6.35 + 17.85 });
+    addProp({ kind: 'dh_hearth', wx: 2.55, wy: 12.55, r: 0.42, solid: true, sort: 2.55 + 12.55, flicker: 7, red: true });
+    addProp({ kind: 'dh_portrait', wx: 2.55, wy: 12.15, r: 0.1, solid: false, sort: 2.55 + 12.05 });
+    addProp({ kind: 'dh_panel', wx: 8.55, wy: 11.35, r: 0.12, solid: false, sort: 8.55 + 11.35 });
+    addProp({ kind: 'dh_grandstair', wx: 14.55, wy: 12.85, r: 0.78, solid: true, sort: 14.55 + 12.85 });
+    addProp({ kind: 'dh_servantstair', wx: 3.15, wy: 8.85, r: 0.42, solid: true, sort: 3.15 + 8.85 });
+    addProp({ kind: 'dh_cloakhooks', wx: 7.15, wy: 8.45, r: 0.16, solid: false, sort: 7.15 + 8.45 });
+
+    addProp({ kind: 'dh_wolf', wx: 9.15, wy: 16.55, r: 0.28, solid: true, sort: 9.15 + 16.55, face: 1 });
+    addProp({ kind: 'dh_wolf', wx: 15.35, wy: 16.65, r: 0.28, solid: true, sort: 15.35 + 16.65, face: -1 });
+    addProp({ kind: 'dh_wolf', wx: 9.35, wy: 19.55, r: 0.28, solid: true, sort: 9.35 + 19.55, face: 1 });
+    addProp({ kind: 'dh_hearth', wx: 15.45, wy: 17.15, r: 0.38, solid: true, sort: 15.45 + 17.15, flicker: 19 });
+    addProp({ kind: 'dh_stag', wx: 15.45, wy: 16.75, r: 0.1, solid: false, sort: 15.45 + 16.65 });
+    addProp({ kind: 'dh_gametable', wx: 11.35, wy: 18.35, r: 0.38, solid: true, sort: 11.35 + 18.35 });
+    addProp({ kind: 'dh_chair', wx: 10.55, wy: 18.35, r: 0.16, solid: true, sort: 10.55 + 18.35 });
+    addProp({ kind: 'dh_chair', wx: 12.15, wy: 18.35, r: 0.16, solid: true, sort: 12.15 + 18.35 });
+    addProp({ kind: 'dh_chair', wx: 11.35, wy: 17.55, r: 0.16, solid: true, sort: 11.35 + 17.55 });
+    addProp({ kind: 'dh_chair', wx: 11.35, wy: 19.15, r: 0.16, solid: true, sort: 11.35 + 19.15 });
+    addProp({ kind: 'dh_cabinet', wx: 15.45, wy: 19.45, r: 0.24, solid: true, sort: 15.45 + 19.45 });
+
+    addProp({ kind: 'dh_diningtable', wx: 6.15, wy: 4.85, r: 0.72, solid: true, sort: 6.15 + 4.85 });
+    [[4.55, 4.15], [5.55, 3.85], [6.75, 3.85], [7.75, 4.15], [4.55, 5.55], [5.55, 5.85], [6.75, 5.85], [7.75, 5.55]].forEach(([wx, wy]) => {
+      addProp({ kind: 'dh_chair', wx, wy, r: 0.18, solid: true, sort: wx + wy });
+    });
+    addProp({ kind: 'dh_chandelier', wx: 6.15, wy: 4.85, r: 0.08, solid: false, sort: 6.15 + 4.55, flicker: 3 });
+    addProp({ kind: 'dh_drapes', wx: 2.45, wy: 3.35, r: 0.12, solid: false, sort: 2.45 + 3.35 });
+    addProp({ kind: 'dh_drapes', wx: 2.45, wy: 6.15, r: 0.12, solid: false, sort: 2.45 + 6.15 });
+    addProp({ kind: 'dh_hearth', wx: 9.45, wy: 2.55, r: 0.36, solid: true, sort: 9.45 + 2.55, flicker: 27 });
+
+    addProp({ kind: 'dh_stove', wx: 15.45, wy: 7.15, r: 0.36, solid: true, sort: 15.45 + 7.15, flicker: 13 });
+    addProp({ kind: 'dh_worktable', wx: 13.35, wy: 8.15, r: 0.38, solid: true, sort: 13.35 + 8.15 });
+    addProp({ kind: 'dh_pots', wx: 12.45, wy: 6.45, r: 0.14, solid: false, sort: 12.45 + 6.45 });
+    addProp({ kind: 'dh_dumbwaiter', wx: 12.45, wy: 9.15, r: 0.22, solid: true, sort: 12.45 + 9.15 });
+
+    addProp({ kind: 'dh_shelves', wx: 13.15, wy: 2.45, r: 0.28, solid: true, sort: 13.15 + 2.45 });
+    addProp({ kind: 'dh_shelves', wx: 15.55, wy: 2.45, r: 0.28, solid: true, sort: 15.55 + 2.45 });
+    addProp({ kind: 'dh_jars', wx: 14.35, wy: 2.35, r: 0.12, solid: false, sort: 14.35 + 2.35 });
+
+    const lights = [
+      { wx: 4.5, wy: 20.6, flicker: 4 },
+      { wx: 4.4, wy: 17.2, flicker: 11 },
+      { wx: 2.7, wy: 12.5, flicker: 7 },
+      { wx: 8.4, wy: 12.6, flicker: 16 },
+      { wx: 14.2, wy: 12.4, flicker: 21 },
+      { wx: 12.2, wy: 18.1, flicker: 9 },
+      { wx: 15.3, wy: 17.2, flicker: 19 },
+      { wx: 6.15, wy: 4.85, flicker: 3 },
+      { wx: 9.3, wy: 2.7, flicker: 27 },
+      { wx: 14.2, wy: 7.4, flicker: 13 },
+      { wx: 14.3, wy: 3.2, flicker: 18 }
+    ];
+    lights.forEach(l => {
+      const lamp = { kind: 'lantern', wx: l.wx, wy: l.wy, r: 0.04, solid: false, flicker: l.flicker, sort: l.wx + l.wy };
+      lanterns.push(lamp);
+    });
+  }
+
+  function updateDeathHouseInspect() {
+    const spots = [
+      { id: 'exit', wx: Z3_EXIT_X, wy: Z3_EXIT_Y, near: 1.25, text: 'Heavy double oak doors. Inspect [E] or step through to return to Barovia Outskirts.' },
+      { id: 'arms', wx: 2.45, wy: 17.15, near: 1.15, flag: 'inspectedDurstArms', text: 'Durst coat-of-arms: a stylized golden windmill on a red field, flanked by stern ancestral portraits.' },
+      { id: 'cloaks', wx: 6.35, wy: 17.55, near: 1.1, text: 'Dark travel cloaks hang beside the stained-glass doors to the Main Hall.' },
+      { id: 'portrait', wx: 3.15, wy: 12.45, near: 1.25, flag: 'inspectedDurstPortrait', text: 'Durst family portrait: Gustav and Elisabeth stand behind Rose and Thorn, the children smiling as if the house were still kind.' },
+      { id: 'hearth', wx: 2.7, wy: 12.55, near: 1.2, text: 'A red-marble fireplace crackles with warm, restless firelight.' },
+      { id: 'panel', wx: 8.55, wy: 11.55, near: 1.2, flag: 'inspectedHallPaneling', text: 'Oak paneling carved with roses. Look closer: tiny skulls and serpentine vines hide among the blooms.' },
+      { id: 'grand', wx: 13.55, wy: 13.15, near: 1.35, flag: 'inspectedGrandStair', text: 'Stairs up to 2nd Floor. The grand red-marble spiral climbs into colder air. The landing waits for a later visit.' },
+      { id: 'servant', wx: 3.35, wy: 9.15, near: 1.2, flag: 'inspectedServantStair', text: 'A narrow servant spiral staircase twists between the Main Hall and the dining wing.' },
+      { id: 'cloak', wx: 7.15, wy: 8.7, near: 1.15, flag: 'inspectedCloakCloset', text: 'Cloak closet: black traveling cloaks and a lonely top hat on a high shelf.' },
+      { id: 'wolves', wx: 9.2, wy: 16.7, near: 1.15, text: 'A lifelike stuffed wolf watches the den with glass eyes.' },
+      { id: 'game', wx: 11.35, wy: 18.35, near: 1.2, text: 'A hunter\'s game table: cards, carved goblets, and a cooling cask of wine.' },
+      { id: 'cabinet', wx: 15.35, wy: 19.35, near: 1.25, text: storyFlags.lootedHuntingCabinet
+        ? 'The hunting cabinet stands open. The Silvered Bolt Case is already in your pack.'
+        : 'Locked hunting cabinet (T). Inspect [E] to force the latch.' },
+      { id: 'dining', wx: 6.15, wy: 5.15, near: 1.35, flag: 'inspectedDiningRoom', text: 'A long mahogany table set with silver for eight, under a crystal chandelier and crimson silk drapes.' },
+      { id: 'kitchen', wx: 13.45, wy: 8.05, near: 1.2, flag: 'inspectedKitchen', text: 'Cast-iron stove, butcher worktable, and hanging pots. The kitchen is tidy and strangely ready.' },
+      { id: 'dumb', wx: 12.55, wy: 9.15, near: 1.15, flag: 'inspectedDumbwaiter', text: 'Wooden dumbwaiter shaft: a rope pulley rises through the dark toward the upper floors.' },
+      { id: 'pantry', wx: 14.35, wy: 2.7, near: 1.2, flag: 'inspectedPantry', text: 'Pantry shelves lined with jars and dusty rations. Something small skitters in the shadows.' }
+    ];
+
+    let best = null;
+    let bestDist = 99;
+    spots.forEach(spot => {
+      const dist = Math.hypot(player.wx - spot.wx, player.wy - spot.wy);
+      if (dist < spot.near && dist < bestDist) {
+        best = spot;
+        bestDist = dist;
+      }
+    });
+
+    if (best) inspect = best.text;
+
+    if (best && interactQueued) {
+      if (best.flag) setFlag(best.flag, true);
+      if (best.id === 'cabinet') {
+        setFlag('inspectedHuntingCabinet', true);
+        if (!storyFlags.lootedHuntingCabinet) {
+          setFlag('lootedHuntingCabinet', true);
+          addItem('Silvered Bolt Case');
+          banner = { text: 'The hunting cabinet clicks open. You take the Silvered Bolt Case.', life: 160 };
+        } else {
+          banner = { text: best.text, life: 120 };
+        }
+      } else if (best.id === 'exit') {
+        if (transitionGrace <= 0) {
+          beginTransition(2, {
+            spawn: { wx: Z2_HOUSE_RETURN_X, wy: Z2_HOUSE_RETURN_Y, facingX: 1, facingY: 1 }
+          });
+        }
+      } else {
+        banner = { text: best.text, life: 130 };
+      }
+    }
+
+    const exitDist = Math.hypot(player.wx - Z3_EXIT_X, player.wy - Z3_EXIT_Y);
+    if (transitionGrace <= 0 && exitDist < 0.92) {
+      beginTransition(2, {
+        spawn: { wx: Z2_HOUSE_RETURN_X, wy: Z2_HOUSE_RETURN_Y, facingX: 1, facingY: 1 }
+      });
+    }
+  }
+
+  function drawInteriorWall(p) {
+    const s = isoToScreen(p.wx, p.wy);
+    const x = Math.round(s.x - camX);
+    const y = Math.round(s.y - camY);
+    const h = 22;
+    ctx.fillStyle = '#241810';
+    ctx.beginPath();
+    ctx.moveTo(x - TILE_W / 2, y + TILE_H / 2);
+    ctx.lineTo(x, y + TILE_H);
+    ctx.lineTo(x, y + TILE_H - h);
+    ctx.lineTo(x - TILE_W / 2, y + TILE_H / 2 - h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#3a281c';
+    ctx.beginPath();
+    ctx.moveTo(x + TILE_W / 2, y + TILE_H / 2);
+    ctx.lineTo(x, y + TILE_H);
+    ctx.lineTo(x, y + TILE_H - h);
+    ctx.lineTo(x + TILE_W / 2, y + TILE_H / 2 - h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#4a3424';
+    ctx.beginPath();
+    ctx.moveTo(x, y - h);
+    ctx.lineTo(x + TILE_W / 2, y + TILE_H / 2 - h);
+    ctx.lineTo(x, y + TILE_H - h);
+    ctx.lineTo(x - TILE_W / 2, y + TILE_H / 2 - h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(90, 58, 32, 0.55)';
+    ctx.beginPath();
+    ctx.moveTo(x - 10, y + 10 - h);
+    ctx.lineTo(x - 10, y + 22);
+    ctx.moveTo(x + 10, y + 10 - h);
+    ctx.lineTo(x + 10, y + 22);
+    ctx.stroke();
+    if (p.rose) {
+      ctx.fillStyle = '#6a2430';
+      ctx.fillRect(x - 3, y + 8 - h, 3, 3);
+      ctx.fillStyle = '#8a3040';
+      ctx.fillRect(x + 4, y + 14 - h, 2, 2);
+    }
+  }
+
+  function dhAnchor(p) {
+    const s = isoToScreen(p.wx, p.wy);
+    return {
+      x: Math.round(s.x - camX),
+      y: Math.round(s.y - camY + TILE_H / 2)
+    };
+  }
+
+  function drawDeathHouseProp(p) {
+    const a = dhAnchor(p);
+    const x = a.x;
+    const y = a.y;
+    if (p.kind === 'dh_doors') {
+      ctx.fillStyle = '#4a2c1c';
+      ctx.fillRect(x - 16, y - 40, 14, 40);
+      ctx.fillRect(x + 2, y - 40, 14, 40);
+      ctx.strokeStyle = '#2a180e';
+      ctx.strokeRect(x - 16, y - 40, 14, 40);
+      ctx.strokeRect(x + 2, y - 40, 14, 40);
+      ctx.fillStyle = '#c9a227';
+      ctx.fillRect(x - 5, y - 22, 3, 3);
+      ctx.fillRect(x + 3, y - 22, 3, 3);
+      ctx.fillStyle = 'rgba(255, 190, 90, 0.28)';
+      ctx.fillRect(x - 8, y - 36, 16, 32);
+      return;
+    }
+    if (p.kind === 'dh_arms') {
+      ctx.fillStyle = '#6a1820';
+      ctx.beginPath();
+      ctx.moveTo(x, y - 34);
+      ctx.lineTo(x + 12, y - 28);
+      ctx.lineTo(x + 10, y - 12);
+      ctx.lineTo(x, y - 6);
+      ctx.lineTo(x - 10, y - 12);
+      ctx.lineTo(x - 12, y - 28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#c9a227';
+      ctx.stroke();
+      ctx.fillStyle = '#e0c060';
+      ctx.fillRect(x - 2, y - 26, 4, 12);
+      ctx.fillRect(x - 6, y - 22, 12, 3);
+      ctx.fillStyle = '#d8c8a0';
+      ctx.fillRect(x - 22, y - 30, 8, 10);
+      ctx.fillRect(x + 14, y - 30, 8, 10);
+      return;
+    }
+    if (p.kind === 'dh_cloaks' || p.kind === 'dh_cloakhooks') {
+      ctx.fillStyle = '#2a2428';
+      ctx.fillRect(x - 10, y - 28, 6, 22);
+      ctx.fillRect(x - 2, y - 30, 6, 24);
+      ctx.fillRect(x + 6, y - 27, 6, 21);
+      ctx.fillStyle = '#4a4038';
+      ctx.fillRect(x - 12, y - 32, 22, 3);
+      return;
+    }
+    if (p.kind === 'dh_hearth') {
+      const flick = 0.6 + 0.4 * Math.sin((tick + (p.flicker || 0)) / 5);
+      ctx.fillStyle = p.red ? '#9a3838' : '#4a4038';
+      ctx.fillRect(x - 26, y - 42, 52, 42);
+      ctx.fillStyle = p.red ? '#7a2828' : '#3a342c';
+      ctx.fillRect(x - 28, y - 46, 56, 6);
+      ctx.fillStyle = '#1a1010';
+      ctx.fillRect(x - 14, y - 26, 28, 24);
+      ctx.fillStyle = flick > 0.8 ? '#ffe08a' : '#e07030';
+      ctx.fillRect(x - 9, y - 18, 18, 14);
+      ctx.fillStyle = '#fff0b0';
+      ctx.fillRect(x - 3, y - 16, 6, 8);
+      return;
+    }
+    if (p.kind === 'dh_portrait') {
+      ctx.fillStyle = '#3a2418';
+      ctx.fillRect(x - 26, y - 78, 52, 32);
+      ctx.strokeStyle = '#c9a227';
+      ctx.strokeRect(x - 26, y - 78, 52, 32);
+      ctx.fillStyle = '#c8b090';
+      ctx.fillRect(x - 18, y - 64, 8, 10);
+      ctx.fillRect(x - 7, y - 64, 8, 10);
+      ctx.fillStyle = '#e8d0c0';
+      ctx.fillRect(x + 4, y - 60, 6, 8);
+      ctx.fillRect(x + 12, y - 60, 6, 8);
+      ctx.fillStyle = '#2a3040';
+      ctx.fillRect(x - 18, y - 54, 8, 10);
+      ctx.fillRect(x - 7, y - 54, 8, 10);
+      ctx.fillStyle = '#7a3850';
+      ctx.fillRect(x + 4, y - 52, 6, 8);
+      ctx.fillStyle = '#3e4254';
+      ctx.fillRect(x + 12, y - 52, 6, 8);
+      return;
+    }
+    if (p.kind === 'dh_panel') {
+      ctx.fillStyle = '#5a3824';
+      ctx.fillRect(x - 14, y - 30, 28, 22);
+      ctx.fillStyle = '#7a3040';
+      ctx.fillRect(x - 8, y - 24, 4, 4);
+      ctx.fillRect(x + 3, y - 20, 4, 4);
+      ctx.fillStyle = '#d8d0c0';
+      ctx.fillRect(x - 2, y - 16, 3, 3);
+      return;
+    }
+    if (p.kind === 'dh_grandstair' || p.kind === 'dh_servantstair') {
+      const steps = p.kind === 'dh_grandstair' ? 11 : 6;
+      const rad = p.kind === 'dh_grandstair' ? 34 : 14;
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, rad + 4, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      for (let i = 0; i < steps; i++) {
+        const ang = -0.4 + i * 0.28;
+        const sx = x + Math.cos(ang) * rad;
+        const sy = y - 6 - i * 4 + Math.sin(ang) * 6;
+        ctx.fillStyle = p.kind === 'dh_grandstair' ? (i % 2 ? '#8a3038' : '#6a242c') : '#4a3428';
+        ctx.fillRect(Math.round(sx - 10), Math.round(sy - 5), 20, 6);
+      }
+      ctx.fillStyle = '#c9a227';
+      ctx.font = '8px monospace';
+      ctx.fillText(p.kind === 'dh_grandstair' ? '2F' : 'UP', x - 6, y - 8 - steps * 4);
+      return;
+    }
+    if (p.kind === 'dh_wolf') {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(p.face || 1, 1);
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 12, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#4a4034';
+      ctx.fillRect(-14, -18, 26, 12);
+      ctx.fillRect(8, -23, 12, 10);
+      ctx.fillRect(-16, -12, 5, 10);
+      ctx.fillStyle = '#d8c040';
+      ctx.fillRect(11, -16, 2, 2);
+      ctx.restore();
+      return;
+    }
+    if (p.kind === 'dh_stag') {
+      ctx.fillStyle = '#5a4030';
+      ctx.fillRect(x - 6, y - 42, 12, 10);
+      ctx.strokeStyle = '#c8b090';
+      ctx.beginPath();
+      ctx.moveTo(x - 4, y - 42);
+      ctx.lineTo(x - 10, y - 52);
+      ctx.moveTo(x + 4, y - 42);
+      ctx.lineTo(x + 10, y - 52);
+      ctx.stroke();
+      return;
+    }
+    if (p.kind === 'dh_gametable' || p.kind === 'dh_worktable') {
+      ctx.fillStyle = '#5a3820';
+      ctx.fillRect(x - 14, y - 12, 28, 10);
+      ctx.fillStyle = '#3a2414';
+      ctx.fillRect(x - 12, y - 2, 4, 8);
+      ctx.fillRect(x + 8, y - 2, 4, 8);
+      if (p.kind === 'dh_gametable') {
+        ctx.fillStyle = '#d8d0c0';
+        ctx.fillRect(x - 6, y - 10, 5, 4);
+        ctx.fillRect(x + 2, y - 9, 5, 4);
+      } else {
+        ctx.fillStyle = '#8a8070';
+        ctx.fillRect(x - 4, y - 11, 8, 3);
+      }
+      return;
+    }
+    if (p.kind === 'dh_chair') {
+      ctx.fillStyle = '#4a3020';
+      ctx.fillRect(x - 5, y - 12, 10, 8);
+      ctx.fillRect(x - 5, y - 20, 10, 8);
+      ctx.fillStyle = '#6a2430';
+      ctx.fillRect(x - 4, y - 11, 8, 5);
+      return;
+    }
+    if (p.kind === 'dh_cabinet') {
+      ctx.fillStyle = storyFlags.lootedHuntingCabinet ? '#4a3424' : '#3a2818';
+      ctx.fillRect(x - 10, y - 28, 20, 28);
+      ctx.strokeStyle = '#c9a227';
+      ctx.strokeRect(x - 10, y - 28, 20, 28);
+      ctx.fillStyle = '#c9a227';
+      ctx.fillRect(x + 4, y - 16, 3, 3);
+      ctx.font = '8px monospace';
+      ctx.fillText('T', x - 3, y - 18);
+      return;
+    }
+    if (p.kind === 'dh_diningtable') {
+      ctx.fillStyle = '#5a2c1c';
+      ctx.fillRect(x - 34, y - 14, 68, 16);
+      ctx.fillStyle = '#d8d0c8';
+      for (let i = -3; i <= 3; i++) ctx.fillRect(x + i * 7 - 1, y - 9, 2, 6);
+      ctx.fillStyle = '#3a1c12';
+      ctx.fillRect(x - 24, y + 2, 4, 8);
+      ctx.fillRect(x + 20, y + 2, 4, 8);
+      return;
+    }
+    if (p.kind === 'dh_chandelier') {
+      const flick = 0.65 + 0.35 * Math.sin((tick + (p.flicker || 0)) / 5);
+      ctx.strokeStyle = '#c8c0a0';
+      ctx.beginPath();
+      ctx.moveTo(x, y - 58);
+      ctx.lineTo(x, y - 42);
+      ctx.stroke();
+      ctx.fillStyle = '#d8d0b0';
+      ctx.fillRect(x - 16, y - 46, 32, 5);
+      ctx.fillStyle = flick > 0.8 ? '#fff0b0' : '#e0b050';
+      ctx.fillRect(x - 10, y - 40, 4, 5);
+      ctx.fillRect(x - 2, y - 40, 4, 5);
+      ctx.fillRect(x + 6, y - 40, 4, 5);
+      return;
+    }
+    if (p.kind === 'dh_drapes') {
+      ctx.fillStyle = '#7a2030';
+      ctx.fillRect(x - 8, y - 36, 16, 28);
+      ctx.fillStyle = '#5a1824';
+      ctx.fillRect(x - 2, y - 36, 4, 28);
+      return;
+    }
+    if (p.kind === 'dh_stove') {
+      const flick = 0.6 + 0.4 * Math.sin((tick + (p.flicker || 0)) / 6);
+      ctx.fillStyle = '#2a2a2e';
+      ctx.fillRect(x - 12, y - 22, 24, 22);
+      ctx.fillStyle = '#1a1a1e';
+      ctx.fillRect(x - 8, y - 16, 16, 10);
+      ctx.fillStyle = flick > 0.75 ? '#ffb050' : '#c06028';
+      ctx.fillRect(x - 5, y - 13, 10, 6);
+      ctx.fillStyle = '#3a3a40';
+      ctx.fillRect(x + 6, y - 34, 4, 14);
+      return;
+    }
+    if (p.kind === 'dh_pots') {
+      ctx.strokeStyle = '#8a8070';
+      ctx.beginPath();
+      ctx.moveTo(x - 10, y - 30);
+      ctx.lineTo(x + 10, y - 30);
+      ctx.stroke();
+      ctx.fillStyle = '#4a4a50';
+      ctx.fillRect(x - 8, y - 28, 6, 8);
+      ctx.fillRect(x + 2, y - 27, 6, 7);
+      return;
+    }
+    if (p.kind === 'dh_dumbwaiter') {
+      ctx.fillStyle = '#3a3028';
+      ctx.fillRect(x - 10, y - 30, 20, 30);
+      ctx.fillStyle = '#1a1410';
+      ctx.fillRect(x - 6, y - 24, 12, 16);
+      ctx.strokeStyle = '#c8b080';
+      ctx.beginPath();
+      ctx.moveTo(x, y - 24);
+      ctx.lineTo(x, y - 8);
+      ctx.stroke();
+      return;
+    }
+    if (p.kind === 'dh_shelves' || p.kind === 'dh_jars') {
+      ctx.fillStyle = '#4a3424';
+      ctx.fillRect(x - 12, y - 28, 24, 28);
+      ctx.fillStyle = '#6a8a58';
+      ctx.fillRect(x - 9, y - 24, 5, 6);
+      ctx.fillStyle = '#8a7050';
+      ctx.fillRect(x - 2, y - 23, 5, 5);
+      ctx.fillStyle = '#7a8860';
+      ctx.fillRect(x + 5, y - 24, 5, 6);
+      ctx.fillStyle = '#c8b080';
+      ctx.fillRect(x - 8, y - 14, 6, 5);
+      ctx.fillRect(x + 2, y - 13, 6, 5);
+    }
+  }
+
 
   global.Chapter1 = {
     start,

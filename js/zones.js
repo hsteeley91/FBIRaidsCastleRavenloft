@@ -27,6 +27,12 @@
           label: 'Barovia Outskirts',
           zoneNum: 2,
           spawn: { wx: 23.85, wy: 19.15, facingX: -1, facingY: -1 }
+        },
+        {
+          id: 'death_house_1f',
+          label: 'Death House · 1F',
+          zoneNum: 3,
+          spawn: { wx: 4.5, wy: 20.35, facingX: 0, facingY: -1 }
         }
       ]
     }
@@ -49,7 +55,14 @@
     outskirts: 'outskirts',
     barovia: 'outskirts',
     village: 'outskirts',
-    '2': 'outskirts'
+    '2': 'outskirts',
+    death_house_1f: 'death_house_1f',
+    deathhouse1f: 'death_house_1f',
+    death_house: 'death_house_1f',
+    deathhouse: 'death_house_1f',
+    '1f': 'death_house_1f',
+    dh1: 'death_house_1f',
+    '3': 'death_house_1f'
   };
 
   function chapter(raw) {
