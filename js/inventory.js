@@ -131,6 +131,11 @@
       category: 'lore',
       desc: 'A milestone mark: the Death House finale is finished.',
       inspect: 'Lorghoth the Decayer is destroyed. The flooded ritual chamber is quiet. Rose and Thorn asked you to end the monster in the basement. The house may still hate the living, but the rite that bound it is broken.'
+    },
+    'Deathwish': {
+      category: 'gear',
+      desc: 'A rune-forged hexblade gifted to Dina after Death House fell.',
+      inspect: 'Deathwish is a long, dark blade veined with violet runes. In Dina\'s hands the steel drinks the moonlight and answers with a low eldritch hum. The hexblade pact sealed on the foggy Barovian street: the party escaped Durst Manor, and the weapon chose its warlock.'
     }
   };
 

@@ -124,7 +124,9 @@
     inspectedRitualAltar: false,
     lorghothAwakened: false,
     lorghothDefeated: false,
-    deathHouseCleared: false
+    deathHouseCleared: false,
+    deathwishGifted: false,
+    ch1Cleared: false
   };
 
   const PATH = [
@@ -1990,6 +1992,7 @@
       syncPrisonSecretGeometry();
       syncPortcullisGeometry();
       spawnEncounters();
+      if (storyFlags.lorghothDefeated) showEscapePrompt({ auto: false });
     }
     lastSavedHp = player ? player.hp : null;
     lastSavedXp = player ? player.xp : null;
@@ -3282,8 +3285,9 @@
         dialogueEl.hidden = true;
       }
     }
+    const escapePrompt = document.getElementById('ch1EscapePrompt');
     if (bannerEl) {
-      if (dialogue) {
+      if (dialogue || (escapePrompt && !escapePrompt.hidden)) {
         bannerEl.hidden = true;
       } else if (banner) {
         bannerEl.hidden = false;
@@ -3987,6 +3991,7 @@
         syncPrisonSecretGeometry();
         syncPortcullisGeometry();
         unlockDeathHousePath(8);
+        if (storyFlags.lorghothDefeated) showEscapePrompt({ auto: false });
       }
     }
     running = true;
@@ -4014,6 +4019,7 @@
     closeStairPrompt();
     if (global.RavenloftInventory && RavenloftInventory.close) RavenloftInventory.close();
     if (global.RavenloftInventory && RavenloftInventory.sync) RavenloftInventory.sync();
+    hideEscapePrompt();
   }
 
   function queueAttack() { attackQueued = true; }
@@ -6648,14 +6654,79 @@
     }
   }
 
+  let escapePromptTimer = 0;
+  let escapeAutoTimer = 0;
+
+  function hideEscapePrompt() {
+    if (escapePromptTimer) {
+      clearTimeout(escapePromptTimer);
+      escapePromptTimer = 0;
+    }
+    if (escapeAutoTimer) {
+      clearTimeout(escapeAutoTimer);
+      escapeAutoTimer = 0;
+    }
+    const prompt = document.getElementById('ch1EscapePrompt');
+    if (prompt) prompt.hidden = true;
+  }
+
+  function launchDeathHouseEscape() {
+    hideEscapePrompt();
+    if (global.Ravenloft && Ravenloft.enterCutscene) {
+      Ravenloft.enterCutscene({ from: 'boss' });
+    }
+  }
+
+  function cancelEscapeAuto() {
+    if (escapeAutoTimer) {
+      clearTimeout(escapeAutoTimer);
+      escapeAutoTimer = 0;
+    }
+    const text = document.getElementById('ch1EscapeText');
+    if (text) text.textContent = 'Death House is cleared. Escape the manor and watch the Chapter 1 finale.';
+  }
+
+  function showEscapePrompt(opts) {
+    const prompt = document.getElementById('ch1EscapePrompt');
+    const text = document.getElementById('ch1EscapeText');
+    if (!prompt) return;
+    if (text) {
+      text.textContent = (opts && opts.auto)
+        ? 'Death House is turning on the living. Escape the manor — the cutscene begins in a moment.'
+        : 'Death House is cleared. Escape the manor and watch the Chapter 1 finale.';
+    }
+    prompt.hidden = false;
+    if (opts && opts.auto) {
+      escapeAutoTimer = setTimeout(() => {
+        escapeAutoTimer = 0;
+        if (!prompt.hidden) launchDeathHouseEscape();
+      }, 2800);
+    }
+  }
+
+  function applyCutsceneRewards() {
+    setFlag('deathwishGifted', true);
+    setFlag('ch1Cleared', true);
+    setFlag('deathHouseCleared', true);
+    addItem('Deathwish');
+  }
+
   function onLorghothDefeated() {
-    if (storyFlags.lorghothDefeated) return;
+    if (storyFlags.lorghothDefeated) {
+      showEscapePrompt({ auto: false });
+      return;
+    }
     setFlag('lorghothDefeated', true);
     setFlag('deathHouseCleared', true);
     addItem('Heart of the Mound');
     addItem('Death House Cleared');
     grantXp(80);
     banner = { text: 'Death House Cleared! Lorghoth the Decayer collapses into roots and grave-soil. +80 XP.', life: 260 };
+    hideEscapePrompt();
+    escapePromptTimer = setTimeout(() => {
+      escapePromptTimer = 0;
+      showEscapePrompt({ auto: !storyFlags.ch1Cleared });
+    }, 700);
   }
 
   function awakenLorghoth() {
@@ -7409,6 +7480,10 @@
     get storyFlags() { return cloneFlags(storyFlags); },
     get inventory() { return inventory.slice(); },
     consumeItem,
+    applyCutsceneRewards,
+    hideEscapePrompt,
+    launchDeathHouseEscape,
+    cancelEscapeAuto,
     useInventoryItem,
     healActive,
     grantWard,

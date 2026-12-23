@@ -86,9 +86,9 @@
     document.body.dataset.mode = next;
     els.title.style.display = next === 'title' ? 'flex' : 'none';
     els.select.hidden = next !== 'select';
-    if (els.shell) els.shell.hidden = next === 'title' || next === 'select';
-    els.stage.hidden = next === 'title' || next === 'select';
-    els.ui.hidden = next === 'title' || next === 'select';
+    if (els.shell) els.shell.hidden = next === 'title' || next === 'select' || next === 'cutscene';
+    els.stage.hidden = next === 'title' || next === 'select' || next === 'cutscene';
+    els.ui.hidden = next === 'title' || next === 'select' || next === 'cutscene';
     els.chaptersBtn.hidden = next !== 'sandbox' && next !== 'chapter1' && next !== 'arena';
     if (els.zoneSelect) els.zoneSelect.hidden = next !== 'chapter1';
     if (els.ch1Hud) els.ch1Hud.hidden = next !== 'chapter1';
@@ -109,11 +109,13 @@
       Chapter1.stop();
       if (window.Arena) Arena.stop();
       if (window.Sandbox) Sandbox.pause();
+      if (window.RavenloftCutscene) RavenloftCutscene.stop();
       renderSelect();
       if (window.RavenloftSave) RavenloftSave.refreshContinueUi();
       startPreview();
     } else {
       stopPreview();
+      if (next !== 'cutscene' && window.RavenloftCutscene) RavenloftCutscene.stop();
     }
   }
 
@@ -130,6 +132,7 @@
     const save = window.RavenloftSave ? RavenloftSave.load() : null;
     const savedParty = save && (save.partyProgression || (save.progression && save.progression.partyProgression));
     const party = liveParty || savedParty || {};
+    const ch1Cleared = !!(save && save.storyFlags && (save.storyFlags.ch1Cleared || save.storyFlags.deathHouseCleared));
     const activeStats = party[data.kind] || {};
     const levelTag = document.querySelector('.levelTag');
     if (levelTag) levelTag.textContent = 'Level ' + (activeStats.level || 1);
@@ -146,13 +149,14 @@
     els.cards.innerHTML = '';
     CHAPTERS.forEach((ch, idx) => {
       const card = document.createElement('div');
-      card.className = 'chapterCard' + (ch.playable ? ' playable' : ' locked') + (idx === 0 ? ' default' : '');
+      const cleared = ch.id === 'ch1' && ch1Cleared;
+      card.className = 'chapterCard' + (ch.playable ? ' playable' : ' locked') + (idx === 0 ? ' default' : '') + (cleared ? ' cleared' : '');
       const launch = document.createElement('button');
       launch.type = 'button';
       launch.className = 'chapterLaunch';
       launch.disabled = !ch.playable;
       launch.innerHTML =
-        '<div class="chapterStatus">' + ch.status + '</div>' +
+        '<div class="chapterStatus">' + (cleared ? 'Cleared' : ch.status) + '</div>' +
         '<div class="chapterTitle">' + ch.title + '</div>' +
         '<div class="chapterSub">' + ch.subtitle + '</div>';
       card.appendChild(launch);
@@ -181,6 +185,18 @@
           pills.appendChild(b);
         });
         card.appendChild(pills);
+      }
+      if (ch.id === 'ch1' || ch.id === 'ch2') {
+        const cutsceneBtn = document.createElement('button');
+        cutsceneBtn.type = 'button';
+        cutsceneBtn.className = 'cutsceneLaunch';
+        cutsceneBtn.textContent = 'Ch. 1 → 2 Cutscene';
+        cutsceneBtn.addEventListener('click', e => {
+          e.preventDefault();
+          e.stopPropagation();
+          enterCutscene({ from: 'select' });
+        });
+        card.appendChild(cutsceneBtn);
       }
       els.cards.appendChild(card);
     });
@@ -282,6 +298,7 @@
     if (window.Sandbox) Sandbox.pause();
     Chapter1.stop();
     if (window.Arena) Arena.stop();
+    if (window.RavenloftCutscene) RavenloftCutscene.stop();
     els.canvas.width = 800;
     els.canvas.height = 400;
     setMode('select');
@@ -338,6 +355,21 @@
     }
   }
 
+  function enterCutscene(opts) {
+    if (window.Sandbox) Sandbox.pause();
+    if (window.Arena) Arena.stop();
+    if (window.Chapter1 && Chapter1.running) {
+      if (window.RavenloftSave) RavenloftSave.autosave('cutscene');
+      Chapter1.stop();
+    }
+    setMode('cutscene');
+    const url = new URL(window.location.href);
+    url.searchParams.set('cutscene', 'ch1_to_ch2');
+    url.searchParams.delete('mode');
+    history.replaceState({}, '', url.pathname + url.search + url.hash);
+    if (window.RavenloftCutscene) RavenloftCutscene.start(opts || {});
+  }
+
   function enterChapter1(zoneId, opts) {
     if (window.Coop && Coop.leaveIfMismatched) Coop.leaveIfMismatched('coop');
     if (window.Sandbox) Sandbox.pause();
@@ -389,6 +421,7 @@
   window.Ravenloft.enterSelect = enterSelect;
   window.Ravenloft.enterSandbox = enterSandbox;
   window.Ravenloft.enterChapter1 = enterChapter1;
+  window.Ravenloft.enterCutscene = enterCutscene;
   window.Ravenloft.enterArena = enterArena;
   window.Ravenloft.warpToZone = function (zoneId) {
     if (mode !== 'chapter1' || !window.Chapter1) return false;
@@ -437,6 +470,24 @@
     els.zoneSelect.addEventListener('pointerdown', e => e.stopPropagation());
   }
 
+  const escapeBtn = document.getElementById('ch1EscapeBtn');
+  const escapeStayBtn = document.getElementById('ch1EscapeStayBtn');
+  if (escapeBtn) {
+    escapeBtn.addEventListener('click', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (window.Chapter1 && Chapter1.launchDeathHouseEscape) Chapter1.launchDeathHouseEscape();
+      else enterCutscene({ from: 'boss' });
+    });
+  }
+  if (escapeStayBtn) {
+    escapeStayBtn.addEventListener('click', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (window.Chapter1 && Chapter1.cancelEscapeAuto) Chapter1.cancelEscapeAuto();
+    });
+  }
+
   function assetsReady() {
     const btn = document.getElementById('startBtn');
     return btn && !btn.disabled;
@@ -448,6 +499,10 @@
 
   function tryAutoSpawn() {
     const params = new URLSearchParams(window.location.search || '');
+    if (params.get('cutscene') === 'ch1_to_ch2') {
+      enterCutscene({ from: 'url' });
+      return true;
+    }
     if (params.get('mode') === 'arena') {
       const charRaw = params.get('char');
       if (charRaw && window.RavenloftZones) {
@@ -499,6 +554,7 @@
   bootFromUrl();
 
   window.addEventListener('keydown', e => {
+    if (mode === 'cutscene' && window.RavenloftCutscene && RavenloftCutscene.handleKey(e)) return;
     if ((mode === 'chapter1' || mode === 'arena') && (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
     }
