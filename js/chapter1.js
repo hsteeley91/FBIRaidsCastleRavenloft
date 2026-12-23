@@ -1390,7 +1390,8 @@
       const fill = btn.querySelector('.cdFill');
       btn.classList.toggle('locked', !unlocked);
       btn.classList.toggle('cooling', unlocked && cool > 0);
-      btn.disabled = !unlocked;
+      btn.disabled = false;
+      btn.setAttribute('aria-disabled', unlocked ? 'false' : 'true');
       if (!unlocked) {
         if (label) label.textContent = 'Lv ' + spec.level + ': ' + spec.name;
         btn.style.setProperty('--cd', '0%');

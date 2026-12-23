@@ -1244,8 +1244,10 @@
     const lBtn = $('skillLBtn');
     if (!kBtn || !lBtn) return;
     if (!player || isSpectator()) {
-      kBtn.disabled = true;
-      lBtn.disabled = true;
+      kBtn.disabled = false;
+      lBtn.disabled = false;
+      kBtn.setAttribute('aria-disabled', 'true');
+      lBtn.setAttribute('aria-disabled', 'true');
       return;
     }
     const skills = skillsFor(player.kind);
@@ -1256,7 +1258,8 @@
       const fill = btn.querySelector('.cdFill');
       btn.classList.toggle('locked', !unlocked);
       btn.classList.toggle('cooling', unlocked && cool > 0);
-      btn.disabled = !unlocked;
+      btn.disabled = false;
+      btn.setAttribute('aria-disabled', unlocked ? 'false' : 'true');
       if (!unlocked) {
         if (label) label.textContent = 'Lv ' + spec.level + ': ' + spec.name;
         btn.style.setProperty('--cd', '0%');
