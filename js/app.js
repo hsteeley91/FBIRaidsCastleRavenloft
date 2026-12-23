@@ -88,8 +88,8 @@
     if (els.jumpBtn) els.jumpBtn.hidden = next !== 'sandbox';
     if (els.hint) {
       els.hint.textContent = next === 'chapter1'
-        ? 'WASD/Arrows move (north is up) • J attack • E inspect • 1-7 switch'
-        : 'Arrows/WASD move • Space jump • J attack • G aggro • 1-7 switch';
+        ? 'WASD/Arrows move (north is up) • J attack • K/L skills • E inspect • 1-7 switch'
+        : 'Arrows/WASD move • Space jump • J attack • K/L skills • G aggro • 1-7 switch';
     }
     if (next === 'select') {
       Chapter1.stop();
@@ -111,11 +111,19 @@
     els.portrait.alt = data.name + ' portrait';
     els.name.textContent = data.name;
     els.attack.textContent = spec.label;
+    const liveParty = window.Chapter1 && Chapter1.partyProgression ? Chapter1.partyProgression : null;
+    const save = window.RavenloftSave ? RavenloftSave.load() : null;
+    const savedParty = save && (save.partyProgression || (save.progression && save.progression.partyProgression));
+    const party = liveParty || savedParty || {};
+    const activeStats = party[data.kind] || {};
+    const levelTag = document.querySelector('.levelTag');
+    if (levelTag) levelTag.textContent = 'Level ' + (activeStats.level || 1);
     els.switcher.innerHTML = '';
     charData.forEach((d, idx) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.textContent = (idx + 1) + ' ' + d.name;
+      const lv = (party[d.kind] && party[d.kind].level) || 1;
+      b.textContent = (idx + 1) + ' ' + d.name + ' · Lv ' + lv;
       b.classList.toggle('active', idx === i);
       b.addEventListener('click', () => switchChar(idx));
       els.switcher.appendChild(b);
@@ -272,16 +280,34 @@
     }
   }
 
+  function chapter1SaveToResume(opts) {
+    if (opts && opts.save) return opts.save;
+    if (opts && opts.fresh) return null;
+    if (!window.RavenloftSave) return null;
+    const existing = RavenloftSave.load();
+    if (existing && Number(existing.chapter) === 1) return existing;
+    return null;
+  }
+
+  function applySavedCharacter(save) {
+    if (!save || !save.character) return;
+    const idx = window.RavenloftZones
+      ? window.RavenloftZones.resolveChar(save.character, charData)
+      : charData.findIndex(c => c.kind === save.character);
+    if (idx >= 0) switchChar(idx);
+  }
+
   function enterChapter1(zoneId, opts) {
     if (window.Sandbox) Sandbox.pause();
+    const save = chapter1SaveToResume(opts);
+    if (save) applySavedCharacter(save);
     setMode('chapter1');
     if (window.Sandbox && Sandbox.ensureCharButtons) Sandbox.ensureCharButtons();
-    const save = opts && opts.save ? opts.save : null;
     const resolved = window.RavenloftZones
-      ? window.RavenloftZones.zone('1', (save && save.zone) || zoneId)
+      ? window.RavenloftZones.zone('1', zoneId || (save && save.zone))
       : null;
     Chapter1.start({
-      zone: resolved ? resolved.id : 'woods',
+      zone: resolved ? resolved.id : (zoneId || (save && save.zone) || 'woods'),
       save: save,
       skipAutosave: !!(opts && opts.skipAutosave)
     });
@@ -371,11 +397,19 @@
     if (!launch.chapter || !launch.valid) return false;
     applyLaunchChar(launch.charIndex);
     if (launch.chapter.action === 'sandbox') {
+      if (mode === 'sandbox') return true;
       enterSandbox();
       return true;
     }
     if (launch.chapter.action === 'chapter1') {
-      enterChapter1(launch.zone ? launch.zone.id : 'woods', { skipAutosave: true });
+      if (mode === 'chapter1' && window.Chapter1 && Chapter1.running) return true;
+      const save = window.RavenloftSave ? RavenloftSave.load() : null;
+      if (save && Number(save.chapter) === 1) {
+        enterChapter1(launch.zone ? launch.zone.id : (save.zone || 'woods'), { save: save });
+        if (launch.charIndex >= 0) switchChar(launch.charIndex);
+        return true;
+      }
+      enterChapter1(launch.zone ? launch.zone.id : 'woods', { skipAutosave: true, fresh: true });
       return true;
     }
     return false;
@@ -406,6 +440,10 @@
     if (mode === 'chapter1' && e.key.toLowerCase() === 'e') {
       Chapter1.queueInteract();
     }
+    if (mode === 'chapter1' && (e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 'l')) {
+      e.preventDefault();
+      if (!e.repeat) Chapter1.queueSkill(e.key.toLowerCase());
+    }
   });
 
   els.canvas.addEventListener('pointerdown', e => {
@@ -419,6 +457,20 @@
     els.interactBtn.addEventListener('pointerdown', e => {
       e.preventDefault();
       if (mode === 'chapter1') Chapter1.queueInteract();
+    });
+  }
+  const skillKBtn = document.getElementById('skillKBtn');
+  const skillLBtn = document.getElementById('skillLBtn');
+  if (skillKBtn) {
+    skillKBtn.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (mode === 'chapter1' && window.Chapter1) Chapter1.queueSkill('k');
+    });
+  }
+  if (skillLBtn) {
+    skillLBtn.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (mode === 'chapter1' && window.Chapter1) Chapter1.queueSkill('l');
     });
   }
 

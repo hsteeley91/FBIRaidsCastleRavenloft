@@ -10,6 +10,39 @@
   const ISO_SPEED = 0.112;
   const XP_TO_LEVEL = 100;
   const DEFAULT_HP = 12;
+  const DEFAULT_ATK = 2;
+  const ENEMY_RESPAWN = 480;
+  const PARTY_IDS = ['ismark', 'hrdina', 'justinia', 'topsy', 'cliagh', 'vito', 'ireena'];
+  const CLASS_SKILLS = {
+    ismark: {
+      k: { level: 2, name: 'Second Wind', key: 'K', cooldown: 480 },
+      l: { level: 3, name: 'Action Surge', key: 'L', cooldown: 600 }
+    },
+    hrdina: {
+      k: { level: 2, name: 'Eldritch Blast', key: 'K', cooldown: 360 },
+      l: { level: 3, name: 'Hexblade Smite', key: 'L', cooldown: 540 }
+    },
+    justinia: {
+      k: { level: 2, name: 'Divine Smite', key: 'K', cooldown: 480 },
+      l: { level: 3, name: 'Lay on Hands', key: 'L', cooldown: 720 }
+    },
+    topsy: {
+      k: { level: 2, name: 'Silver Bolt Volley', key: 'K', cooldown: 420 },
+      l: { level: 3, name: "Hunter's Mark", key: 'L', cooldown: 840 }
+    },
+    cliagh: {
+      k: { level: 2, name: 'Entangle', key: 'K', cooldown: 540 },
+      l: { level: 3, name: 'Call Lightning', key: 'L', cooldown: 600 }
+    },
+    vito: {
+      k: { level: 2, name: 'Sacred Flame', key: 'K', cooldown: 420 },
+      l: { level: 3, name: 'Spirit Guardians', key: 'L', cooldown: 840 }
+    },
+    ireena: {
+      k: { level: 2, name: 'Riposte Lunge', key: 'K', cooldown: 360 },
+      l: { level: 3, name: 'Noble Rally', key: 'L', cooldown: 840 }
+    }
+  };
   const DEFAULT_FLAGS = {
     metRoseAndThorn: false,
     inspectedNoticeBoard: false,
@@ -92,6 +125,10 @@
   let sparks = [];
   let floats = [];
   let dust = [];
+  let skillFx = [];
+  let partyProgression = {};
+  let skillQueued = null;
+  let stormFlash = 0;
   let banner = null;
   let inspect = null;
   let gatesReached = false;
@@ -244,7 +281,7 @@
       walkT: Math.floor(hash(wx, wy) * 20),
       flashT: 0, hurtT: 0, knockX: 0, knockY: 0,
       aggro: false, attackCool: 40, windupT: 0, strikeT: 0,
-      dead: false, dissolveT: 0, showHpT: 0,
+      dead: false, dissolveT: 0, showHpT: 0, rootT: 0,
       xp: kind === 'stalker' || kind === 'hound' ? 40 : 30,
       id: kind + wx + ',' + wy
     };
@@ -329,13 +366,23 @@
       xp: carry && carry.xp != null ? carry.xp : 0,
       xpToNext: carry && carry.xpToNext ? carry.xpToNext : XP_TO_LEVEL,
       level: carry && carry.level ? carry.level : 1,
+      atk: carry && carry.atk ? carry.atk : DEFAULT_ATK,
+      skillKCool: carry && carry.skillKCool ? carry.skillKCool : 0,
+      skillKMax: carry && carry.skillKMax ? carry.skillKMax : 0,
+      skillLCool: carry && carry.skillLCool ? carry.skillLCool : 0,
+      skillLMax: carry && carry.skillLMax ? carry.skillLMax : 0,
+      huntersMarkT: carry && carry.huntersMarkT ? carry.huntersMarkT : 0,
+      spiritGuardiansT: carry && carry.spiritGuardiansT ? carry.spiritGuardiansT : 0,
+      spiritPulseT: carry && carry.spiritPulseT ? carry.spiritPulseT : 0,
+      nobleRallyT: carry && carry.nobleRallyT ? carry.nobleRallyT : 0,
+      wardT: carry && carry.wardT ? carry.wardT : 0,
       flashT: 0,
       invulnT: 0,
       hurtT: 0,
       knockX: 0,
       knockY: 0,
-      downed: false,
-      downT: 0,
+      downed: !!(carry && carry.downed),
+      downT: carry && carry.downT ? carry.downT : 0,
       cellW: data.cellW,
       w: data.w,
       h: data.h
@@ -348,9 +395,86 @@
     if (Math.abs(scrX) > 0.08) player.facing = scrX >= 0 ? 1 : -1;
   }
 
+  function defaultCharStats() {
+    if (global.RavenloftSave && RavenloftSave.defaultStats) return RavenloftSave.defaultStats();
+    return { level: 1, xp: 0, xpToNext: XP_TO_LEVEL, hp: DEFAULT_HP, maxHp: DEFAULT_HP, atk: DEFAULT_ATK };
+  }
+
+  function blankRuntimeStats() {
+    return Object.assign(defaultCharStats(), {
+      skillKCool: 0, skillKMax: 0, skillLCool: 0, skillLMax: 0,
+      huntersMarkT: 0, spiritGuardiansT: 0, spiritPulseT: 0,
+      nobleRallyT: 0, wardT: 0, downed: false, downT: 0
+    });
+  }
+
+  function ensurePartyProgression() {
+    PARTY_IDS.forEach(id => {
+      if (!partyProgression[id]) partyProgression[id] = blankRuntimeStats();
+    });
+  }
+
+  function snapshotPlayerStats() {
+    if (!player) return blankRuntimeStats();
+    return {
+      level: player.level || 1,
+      xp: player.xp || 0,
+      xpToNext: player.xpToNext || XP_TO_LEVEL,
+      hp: player.hp,
+      maxHp: player.maxHp,
+      atk: player.atk || DEFAULT_ATK,
+      skillKCool: player.skillKCool || 0,
+      skillKMax: player.skillKMax || 0,
+      skillLCool: player.skillLCool || 0,
+      skillLMax: player.skillLMax || 0,
+      huntersMarkT: player.huntersMarkT || 0,
+      spiritGuardiansT: player.spiritGuardiansT || 0,
+      spiritPulseT: player.spiritPulseT || 0,
+      nobleRallyT: player.nobleRallyT || 0,
+      wardT: player.wardT || 0,
+      downed: !!player.downed,
+      downT: player.downT || 0
+    };
+  }
+
+  function persistActiveProgression() {
+    if (!player) return;
+    ensurePartyProgression();
+    partyProgression[player.kind] = snapshotPlayerStats();
+  }
+
+  function applyStatsToPlayer(stats) {
+    if (!player || !stats) return;
+    player.level = stats.level == null ? 1 : stats.level;
+    player.xp = stats.xp == null ? 0 : stats.xp;
+    player.xpToNext = stats.xpToNext || xpToNextForLevel(player.level);
+    player.maxHp = stats.maxHp || maxHpForLevel(player.level);
+    player.hp = stats.hp == null ? player.maxHp : stats.hp;
+    player.atk = stats.atk == null ? atkForLevel(player.level) : stats.atk;
+    player.skillKCool = stats.skillKCool || 0;
+    player.skillKMax = stats.skillKMax || 0;
+    player.skillLCool = stats.skillLCool || 0;
+    player.skillLMax = stats.skillLMax || 0;
+    player.huntersMarkT = stats.huntersMarkT || 0;
+    player.spiritGuardiansT = stats.spiritGuardiansT || 0;
+    player.spiritPulseT = stats.spiritPulseT || 0;
+    player.nobleRallyT = stats.nobleRallyT || 0;
+    player.wardT = stats.wardT || 0;
+    player.downed = !!stats.downed;
+    player.downT = stats.downT || 0;
+    player.attacking = false;
+    player.attackCool = 0;
+  }
+
+  function loadProgressionFor(kind) {
+    ensurePartyProgression();
+    applyStatsToPlayer(partyProgression[kind] || blankRuntimeStats());
+  }
+
   function currentChar() {
     const idx = global.Ravenloft && global.Ravenloft.active != null ? global.Ravenloft.active : player.idx;
     if (player && idx !== player.idx) {
+      persistActiveProgression();
       const data = charData[idx];
       player.idx = idx;
       player.kind = data.kind;
@@ -358,7 +482,7 @@
       player.cellW = data.cellW;
       player.w = data.w;
       player.h = data.h;
-      player.attacking = false;
+      loadProgressionFor(player.kind);
     }
     return characters[player.idx];
   }
@@ -418,8 +542,14 @@
     }
   }
 
+  function basicDamage() {
+    let dmg = player && player.atk ? player.atk : DEFAULT_ATK;
+    if (player && player.huntersMarkT > 0) dmg += 2;
+    return dmg;
+  }
+
   function hurtPlayer(dmg, kx, ky) {
-    if (!player || player.downed || player.invulnT > 0) return;
+    if (!player || player.downed || player.invulnT > 0 || player.wardT > 0) return;
     player.hp = Math.max(0, player.hp - dmg);
     player.flashT = 10;
     player.invulnT = 48;
@@ -448,22 +578,28 @@
     player.hitIds = {};
   }
 
-  function fireBolt(spec) {
-    const len = Math.hypot(player.facingX, player.facingY) || 1;
-    const dx = player.facingX / len;
-    const dy = player.facingY / len;
+  function fireBolt(spec, opts) {
+    const extra = opts || {};
+    const len = Math.hypot(extra.dx != null ? extra.dx : player.facingX, extra.dy != null ? extra.dy : player.facingY) || 1;
+    const dx = (extra.dx != null ? extra.dx : player.facingX) / len;
+    const dy = (extra.dy != null ? extra.dy : player.facingY) / len;
     bolts.push({
       wx: player.wx + dx * 0.35,
       wy: player.wy + dy * 0.35,
-      vx: dx * 0.16,
-      vy: dy * 0.16,
-      life: 70,
-      damage: spec.damage,
-      knock: spec.knockback * 0.08,
-      trail: []
+      vx: dx * (extra.speed || 0.16),
+      vy: dy * (extra.speed || 0.16),
+      life: extra.life || 70,
+      damage: extra.damage != null ? extra.damage : basicDamage(),
+      knock: (extra.knock != null ? extra.knock : spec.knockback) * 0.08,
+      trail: [],
+      color: extra.color || '#c87820',
+      core: extra.core || '#fff4c0',
+      trailColor: extra.trailColor || '#ffe08a',
+      spark: extra.spark || spec.spark || '#ffb040',
+      radius: extra.radius || 0.55
     });
     const s = isoToScreen(player.wx, player.wy);
-    spawnSparks(s.x, s.y - 22, spec.spark, 6);
+    spawnSparks(s.x, s.y - 22, extra.spark || spec.spark, 6);
   }
 
   function applyMelee(spec) {
@@ -480,7 +616,7 @@
       const dot = dist < 0.001 ? 1 : (dx * fx + dy * fy) / dist;
       if (dot < 0.15 && dist > 0.35) return;
       player.hitIds[e.id] = true;
-      hurtEnemy(e, spec.damage, fx * spec.knockback * 0.07, fy * spec.knockback * 0.07, spec.spark);
+      hurtEnemy(e, basicDamage(), fx * spec.knockback * 0.07, fy * spec.knockback * 0.07, spec.spark);
     });
   }
 
@@ -496,7 +632,7 @@
       if (player.attackFrame >= 4) {
         player.attacking = false;
         player.attackFrame = 0;
-        player.attackCool = spec.cooldown;
+        player.attackCool = player.nobleRallyT > 0 ? Math.max(4, Math.round(spec.cooldown * 0.62)) : spec.cooldown;
         return;
       }
       if (player.attackFrame === 1 && spec.style === 'bolt' && !player.attackFired) {
@@ -518,9 +654,9 @@
       let hit = false;
       for (const e of enemies) {
         if (e.dead) continue;
-        if (Math.hypot(e.wx - b.wx, e.wy - b.wy) < 0.55) {
+        if (Math.hypot(e.wx - b.wx, e.wy - b.wy) < (b.radius || 0.55)) {
           const len = Math.hypot(b.vx, b.vy) || 1;
-          hurtEnemy(e, b.damage, (b.vx / len) * b.knock, (b.vy / len) * b.knock, '#ffb040');
+          hurtEnemy(e, b.damage, (b.vx / len) * b.knock, (b.vy / len) * b.knock, b.spark || '#ffb040');
           hit = true;
           break;
         }
@@ -536,8 +672,24 @@
       if (e.showHpT > 0) e.showHpT--;
       if (e.dead) {
         e.dissolveT++;
+        if (e.dissolveT > ENEMY_RESPAWN) {
+          e.dead = false;
+          e.hp = e.maxHp;
+          e.wx = e.homeX;
+          e.wy = e.homeY;
+          e.dissolveT = 0;
+          e.flashT = 0;
+          e.hurtT = 0;
+          e.aggro = false;
+          e.attackCool = 40;
+          e.windupT = 0;
+          e.strikeT = 0;
+          e.rootT = 0;
+          e.showHpT = 0;
+        }
         return;
       }
+      if (e.rootT > 0) e.rootT--;
       if (e.hurtT > 0) {
         e.hurtT--;
         trySlide(e, e.knockX, e.knockY, 0.26);
@@ -583,8 +735,8 @@
         e.attackCool = 70;
         return;
       }
-      const spd = e.aggro ? 0.048 : 0.026;
-      if (d > 0.18) {
+      const spd = (e.aggro ? 0.048 : 0.026) * (e.rootT > 0 ? 0 : 1);
+      if (d > 0.18 && spd > 0) {
         trySlide(e, (dx / d) * spd, (dy / d) * spd, 0.26);
         e.walkT++;
       }
@@ -603,6 +755,24 @@
       return RavenloftSave.maxHpForLevel(level);
     }
     return DEFAULT_HP + (Math.max(1, level || 1) - 1) * 2;
+  }
+
+  function atkForLevel(level) {
+    if (global.RavenloftSave && RavenloftSave.atkForLevel) {
+      return RavenloftSave.atkForLevel(level);
+    }
+    return DEFAULT_ATK + (Math.max(1, level || 1) - 1);
+  }
+
+  function skillsFor(kind) {
+    return CLASS_SKILLS[kind] || CLASS_SKILLS.ismark;
+  }
+
+  function unlockedSkillName(kind, level) {
+    const skills = skillsFor(kind);
+    if (level === 2) return skills.k.name + ' [K]';
+    if (level === 3) return skills.l.name + ' [L]';
+    return '';
   }
 
   function cloneFlags(src) {
@@ -631,17 +801,29 @@
     if (!player) return false;
     if (!player.xpToNext) player.xpToNext = xpToNextForLevel(player.level || 1);
     let leveled = false;
+    let lastUnlock = '';
     while (player.xp >= player.xpToNext) {
       player.xp -= player.xpToNext;
       player.level = (player.level || 1) + 1;
       player.maxHp = Math.max((player.maxHp || DEFAULT_HP) + 2, maxHpForLevel(player.level));
       player.hp = player.maxHp;
+      player.atk = Math.max((player.atk || DEFAULT_ATK) + 1, atkForLevel(player.level));
       player.xpToNext = xpToNextForLevel(player.level);
       leveled = true;
+      lastUnlock = unlockedSkillName(player.kind, player.level);
       const s = isoToScreen(player.wx, player.wy);
       spawnFloat(s.x, s.y - 58, 'LEVEL ' + player.level + '!', '#ffe9a0');
+      spawnSparks(s.x, s.y - 24, '#ffe08a', 16);
     }
-    if (leveled) requestAutosave('level');
+    if (leveled) {
+      persistActiveProgression();
+      const unlockText = lastUnlock ? ' · Unlocked: ' + lastUnlock : '';
+      banner = {
+        text: 'LEVEL ' + player.level + '! +2 Max HP · +1 ATK' + unlockText,
+        life: 180
+      };
+      requestAutosave('level');
+    }
     return leveled;
   }
 
@@ -658,19 +840,344 @@
     }
   }
 
+  function facingVec() {
+    const len = Math.hypot(player.facingX, player.facingY) || 1;
+    return { dx: player.facingX / len, dy: player.facingY / len };
+  }
+
+  function nearestEnemy(maxDist) {
+    let best = null;
+    let bestD = maxDist == null ? 99 : maxDist;
+    enemies.forEach(e => {
+      if (e.dead) return;
+      const d = worldDist(e, player);
+      if (d < bestD) {
+        bestD = d;
+        best = e;
+      }
+    });
+    return best;
+  }
+
+  function hitEnemiesInRadius(radius, damage, knock, spark) {
+    let hits = 0;
+    enemies.forEach(e => {
+      if (e.dead) return;
+      const dist = worldDist(e, player);
+      if (dist > radius) return;
+      const dx = e.wx - player.wx;
+      const dy = e.wy - player.wy;
+      const len = Math.hypot(dx, dy) || 1;
+      hurtEnemy(e, damage, (dx / len) * knock, (dy / len) * knock, spark);
+      hits++;
+    });
+    return hits;
+  }
+
+  function addSkillFx(fx) {
+    skillFx.push(fx);
+  }
+
+  function startSkillCooldown(slot, spec) {
+    if (slot === 'k') {
+      player.skillKCool = spec.cooldown;
+      player.skillKMax = spec.cooldown;
+    } else {
+      player.skillLCool = spec.cooldown;
+      player.skillLMax = spec.cooldown;
+    }
+  }
+
+  function canUseSkill(slot) {
+    if (!player || player.downed) return false;
+    const spec = skillsFor(player.kind)[slot];
+    if (!spec || (player.level || 1) < spec.level) return false;
+    const cool = slot === 'k' ? player.skillKCool : player.skillLCool;
+    return !(cool > 0);
+  }
+
+  function castSecondWind() {
+    player.hp = Math.min(player.maxHp, player.hp + 4);
+    const s = isoToScreen(player.wx, player.wy);
+    spawnFloat(s.x, s.y - 48, '+4', '#ffe08a');
+    spawnSparks(s.x, s.y - 18, '#e0a040', 14);
+    spawnSparks(s.x, s.y - 18, '#ffe9a0', 10);
+    addSkillFx({ type: 'surge', wx: player.wx, wy: player.wy, life: 28, max: 28, color: '#e0a040' });
+  }
+
+  function castActionSurge() {
+    const dmg = (player.atk || DEFAULT_ATK) + 2;
+    hitEnemiesInRadius(1.7, dmg, 0.16, '#d8e0ee');
+    addSkillFx({ type: 'whirl', wx: player.wx, wy: player.wy, life: 22, max: 22, color: '#d8e0ee' });
+    player.attacking = true;
+    player.attackFrame = 1;
+    player.attackFrameT = 0;
+    player.attackFired = true;
+    player.hitIds = {};
+    enemies.forEach(e => { player.hitIds[e.id] = true; });
+  }
+
+  function castEldritchBlast() {
+    const spec = ATTACKS[player.kind];
+    fireBolt(spec, {
+      damage: (player.atk || DEFAULT_ATK) + 1,
+      knock: 5.2,
+      speed: 0.2,
+      life: 78,
+      color: '#7a3cff',
+      core: '#efe8ff',
+      trailColor: '#b080ff',
+      spark: '#d8d0ff',
+      radius: 0.62
+    });
+  }
+
+  function castHexbladeSmite() {
+    const dmg = (player.atk || DEFAULT_ATK) + 3;
+    hitEnemiesInRadius(1.45, dmg, 0.18, '#c080ff');
+    addSkillFx({ type: 'shock', wx: player.wx, wy: player.wy, life: 36, max: 36, color: '#b060ff' });
+  }
+
+  function castDivineSmite() {
+    const dmg = (player.atk || DEFAULT_ATK) + 2;
+    enemies.forEach(e => {
+      if (e.dead) return;
+      if (worldDist(e, player) > 1.5) return;
+      const dx = e.wx - player.wx, dy = e.wy - player.wy;
+      const len = Math.hypot(dx, dy) || 1;
+      hurtEnemy(e, dmg, (dx / len) * 0.14, (dy / len) * 0.14, '#ffe08a');
+      addSkillFx({ type: 'pillar', wx: e.wx, wy: e.wy, life: 26, max: 26, color: '#ffe08a' });
+    });
+    addSkillFx({ type: 'pillar', wx: player.wx, wy: player.wy, life: 22, max: 22, color: '#fff2a0' });
+  }
+
+  function castLayOnHands() {
+    player.hp = Math.min(player.maxHp, player.hp + 6);
+    player.wardT = 96;
+    player.invulnT = Math.max(player.invulnT, 96);
+    const s = isoToScreen(player.wx, player.wy);
+    spawnFloat(s.x, s.y - 48, '+6', '#fff2a0');
+    spawnSparks(s.x, s.y - 18, '#ffe08a', 16);
+    addSkillFx({ type: 'ward', wx: player.wx, wy: player.wy, life: 96, max: 96, color: '#ffe08a', follow: true });
+  }
+
+  function castSilverVolley() {
+    const spec = ATTACKS[player.kind];
+    const face = facingVec();
+    [-0.28, 0, 0.28].forEach(ang => {
+      const cos = Math.cos(ang), sin = Math.sin(ang);
+      fireBolt(spec, {
+        dx: face.dx * cos - face.dy * sin,
+        dy: face.dx * sin + face.dy * cos,
+        damage: basicDamage(),
+        knock: 2.4,
+        speed: 0.18,
+        color: '#c8d0dc',
+        core: '#ffffff',
+        trailColor: '#e8eef8',
+        spark: '#f4f7ff'
+      });
+    });
+  }
+
+  function castHuntersMark() {
+    player.huntersMarkT = 480;
+    addSkillFx({ type: 'mark', wx: player.wx, wy: player.wy, life: 480, max: 480, color: '#ffe08a', follow: true });
+  }
+
+  function castEntangle() {
+    const dmg = player.atk || DEFAULT_ATK;
+    enemies.forEach(e => {
+      if (e.dead) return;
+      if (worldDist(e, player) > 1.7) return;
+      const dx = e.wx - player.wx, dy = e.wy - player.wy;
+      const len = Math.hypot(dx, dy) || 1;
+      hurtEnemy(e, dmg, (dx / len) * 0.04, (dy / len) * 0.04, '#7dff9a');
+      e.rootT = 180;
+    });
+    addSkillFx({ type: 'vines', wx: player.wx, wy: player.wy, life: 36, max: 36, color: '#20c060' });
+  }
+
+  function castCallLightning() {
+    const target = nearestEnemy(5.2);
+    const face = facingVec();
+    const wx = target ? target.wx : player.wx + face.dx * 1.6;
+    const wy = target ? target.wy : player.wy + face.dy * 1.6;
+    const dmg = (player.atk || DEFAULT_ATK) + 3;
+    if (target) hurtEnemy(target, dmg, face.dx * 0.08, face.dy * 0.08, '#d8f0ff');
+    else {
+      enemies.forEach(e => {
+        if (e.dead) return;
+        if (Math.hypot(e.wx - wx, e.wy - wy) < 1.1) hurtEnemy(e, dmg, face.dx * 0.08, face.dy * 0.08, '#d8f0ff');
+      });
+    }
+    stormFlash = 14;
+    addSkillFx({ type: 'lightning', wx, wy, life: 18, max: 18, color: '#d8f0ff' });
+  }
+
+  function castSacredFlame() {
+    const target = nearestEnemy(4.6);
+    const face = facingVec();
+    const wx = target ? target.wx : player.wx + face.dx * 1.4;
+    const wy = target ? target.wy : player.wy + face.dy * 1.4;
+    const dmg = (player.atk || DEFAULT_ATK) + 2;
+    if (target) hurtEnemy(target, dmg, 0, 0, '#ffe08a');
+    addSkillFx({ type: 'flame', wx, wy, life: 28, max: 28, color: '#ffd070' });
+  }
+
+  function castSpiritGuardians() {
+    player.spiritGuardiansT = 360;
+    player.spiritPulseT = 0;
+    addSkillFx({ type: 'guardians', wx: player.wx, wy: player.wy, life: 360, max: 360, color: '#ffe08a', follow: true });
+  }
+
+  function castRiposteLunge() {
+    const face = facingVec();
+    player.invulnT = Math.max(player.invulnT, 22);
+    trySlide(player, face.dx * 0.85, face.dy * 0.85, PLAYER_R);
+    trySlide(player, face.dx * 0.35, face.dy * 0.35, PLAYER_R);
+    const dmg = (player.atk || DEFAULT_ATK) + 2;
+    enemies.forEach(e => {
+      if (e.dead) return;
+      const dx = e.wx - player.wx, dy = e.wy - player.wy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 1.25) return;
+      const dot = dist < 0.001 ? 1 : (dx * face.dx + dy * face.dy) / dist;
+      if (dot < 0.05 && dist > 0.4) return;
+      hurtEnemy(e, dmg, face.dx * 0.16, face.dy * 0.16, '#e8f8ff');
+    });
+    addSkillFx({ type: 'dash', wx: player.wx, wy: player.wy, life: 16, max: 16, color: '#c8ecff', dx: face.dx, dy: face.dy });
+  }
+
+  function castNobleRally() {
+    player.hp = Math.min(player.maxHp, player.hp + 4);
+    player.nobleRallyT = 360;
+    const s = isoToScreen(player.wx, player.wy);
+    spawnFloat(s.x, s.y - 48, '+4', '#ffb0a0');
+    addSkillFx({ type: 'rally', wx: player.wx, wy: player.wy, life: 360, max: 360, color: '#e07050', follow: true });
+  }
+
+  const SKILL_CASTERS = {
+    ismark: { k: castSecondWind, l: castActionSurge },
+    hrdina: { k: castEldritchBlast, l: castHexbladeSmite },
+    justinia: { k: castDivineSmite, l: castLayOnHands },
+    topsy: { k: castSilverVolley, l: castHuntersMark },
+    cliagh: { k: castEntangle, l: castCallLightning },
+    vito: { k: castSacredFlame, l: castSpiritGuardians },
+    ireena: { k: castRiposteLunge, l: castNobleRally }
+  };
+
+  function trySkill(slot) {
+    if (!canUseSkill(slot)) return false;
+    const spec = skillsFor(player.kind)[slot];
+    const caster = SKILL_CASTERS[player.kind] && SKILL_CASTERS[player.kind][slot];
+    if (!caster) return false;
+    caster();
+    startSkillCooldown(slot, spec);
+    persistActiveProgression();
+    requestAutosave('skill');
+    return true;
+  }
+
+  function tickPartyRuntime() {
+    PARTY_IDS.forEach(id => {
+      const st = partyProgression[id];
+      if (!st) return;
+      if (player && id === player.kind) return;
+      if (st.skillKCool > 0) st.skillKCool--;
+      if (st.skillLCool > 0) st.skillLCool--;
+      if (st.huntersMarkT > 0) st.huntersMarkT--;
+      if (st.spiritGuardiansT > 0) st.spiritGuardiansT--;
+      if (st.nobleRallyT > 0) st.nobleRallyT--;
+      if (st.wardT > 0) st.wardT--;
+      if (st.downed) {
+        st.downT = (st.downT || 0) - 1;
+        if (st.downT <= 0) {
+          st.downed = false;
+          st.hp = st.maxHp;
+          st.downT = 0;
+        }
+      }
+    });
+  }
+
+  function updatePlayerBuffs() {
+    if (player.skillKCool > 0) player.skillKCool--;
+    if (player.skillLCool > 0) player.skillLCool--;
+    if (player.huntersMarkT > 0) player.huntersMarkT--;
+    if (player.nobleRallyT > 0) player.nobleRallyT--;
+    if (player.wardT > 0) player.wardT--;
+    if (player.spiritGuardiansT > 0) {
+      player.spiritGuardiansT--;
+      player.spiritPulseT = (player.spiritPulseT || 0) + 1;
+      if (player.spiritPulseT >= 48) {
+        player.spiritPulseT = 0;
+        const dmg = Math.max(1, player.atk || DEFAULT_ATK);
+        hitEnemiesInRadius(1.55, dmg, 0.06, '#ffe08a');
+      }
+    }
+  }
+
+  function moveSpeed() {
+    let spd = ISO_SPEED;
+    if (player.huntersMarkT > 0) spd *= 1.16;
+    if (player.nobleRallyT > 0) spd *= 1.22;
+    return spd;
+  }
+
+  function syncSkillButtons() {
+    const kBtn = document.getElementById('skillKBtn');
+    const lBtn = document.getElementById('skillLBtn');
+    if (!kBtn || !lBtn || !player) return;
+    const skills = skillsFor(player.kind);
+    [['k', kBtn, skills.k, player.skillKCool, player.skillKMax],
+     ['l', lBtn, skills.l, player.skillLCool, player.skillLMax]].forEach(([, btn, spec, cool, max]) => {
+      const unlocked = (player.level || 1) >= spec.level;
+      const label = btn.querySelector('.skillLabel');
+      const fill = btn.querySelector('.cdFill');
+      btn.classList.toggle('locked', !unlocked);
+      btn.classList.toggle('cooling', unlocked && cool > 0);
+      btn.disabled = !unlocked;
+      if (!unlocked) {
+        if (label) label.textContent = 'Lv ' + spec.level + ': ' + spec.name;
+        btn.style.setProperty('--cd', '0%');
+        if (fill) fill.style.width = '0%';
+      } else {
+        const remain = cool > 0 ? ' · ' + Math.ceil(cool / 60) + 's' : '';
+        if (label) label.textContent = spec.name + ' [' + spec.key + ']' + remain;
+        const pct = max > 0 && cool > 0 ? Math.round((cool / max) * 100) : 0;
+        btn.style.setProperty('--cd', pct + '%');
+        if (fill) fill.style.width = pct + '%';
+      }
+    });
+  }
+
   function carryState() {
-    return {
-      hp: player.hp,
-      maxHp: player.maxHp,
-      xp: player.xp,
-      xpToNext: player.xpToNext || XP_TO_LEVEL,
-      level: player.level
-    };
+    persistActiveProgression();
+    return snapshotPlayerStats();
+  }
+
+  function clonePartyProgression() {
+    persistActiveProgression();
+    const out = {};
+    PARTY_IDS.forEach(id => {
+      const src = partyProgression[id] || blankRuntimeStats();
+      out[id] = {
+        level: src.level == null ? 1 : src.level,
+        xp: src.xp == null ? 0 : src.xp,
+        xpToNext: src.xpToNext || xpToNextForLevel(src.level || 1),
+        hp: src.hp,
+        maxHp: src.maxHp,
+        atk: src.atk == null ? atkForLevel(src.level || 1) : src.atk
+      };
+    });
+    return out;
   }
 
   function exportState() {
     if (!player) return null;
     tryLevelUp();
+    persistActiveProgression();
     return {
       zone: currentZoneId,
       hp: player.hp,
@@ -678,6 +1185,8 @@
       xp: player.xp,
       xpToNext: player.xpToNext || XP_TO_LEVEL,
       level: player.level,
+      atk: player.atk || DEFAULT_ATK,
+      partyProgression: clonePartyProgression(),
       storyFlags: cloneFlags(storyFlags),
       inventory: inventory.slice(),
       unlockedZones: unlockedZones.slice(),
@@ -685,15 +1194,49 @@
     };
   }
 
+  function loadPartyFromSave(save) {
+    partyProgression = {};
+    const src = save && (save.partyProgression || (save.progression && save.progression.partyProgression));
+    const activeId = (save && save.character) || (player && player.kind) || 'ismark';
+    const legacy = save ? (save.progression || save) : null;
+    PARTY_IDS.forEach(id => {
+      if (src && src[id]) {
+        partyProgression[id] = Object.assign(blankRuntimeStats(), {
+          level: src[id].level == null ? 1 : src[id].level,
+          xp: src[id].xp == null ? 0 : src[id].xp,
+          xpToNext: src[id].xpToNext || xpToNextForLevel(src[id].level || 1),
+          hp: src[id].hp,
+          maxHp: src[id].maxHp || maxHpForLevel(src[id].level || 1),
+          atk: src[id].atk == null ? atkForLevel(src[id].level || 1) : src[id].atk
+        });
+      } else if (!src && id === activeId && legacy) {
+        partyProgression[id] = Object.assign(blankRuntimeStats(), {
+          level: legacy.level == null ? 1 : legacy.level,
+          xp: legacy.xp == null ? 0 : legacy.xp,
+          xpToNext: legacy.xpToNext || xpToNextForLevel(legacy.level || 1),
+          hp: legacy.hp,
+          maxHp: legacy.maxHp || maxHpForLevel(legacy.level || 1),
+          atk: legacy.atk == null ? atkForLevel(legacy.level || 1) : legacy.atk
+        });
+      } else {
+        partyProgression[id] = blankRuntimeStats();
+      }
+    });
+  }
+
   function applySaveState(save) {
     if (!save) return;
-    const stats = save.progression || save;
+    loadPartyFromSave(save);
     if (player) {
-      player.level = stats.level || 1;
-      player.xp = stats.xp || 0;
-      player.xpToNext = stats.xpToNext || xpToNextForLevel(player.level);
-      player.maxHp = stats.maxHp || maxHpForLevel(player.level);
-      player.hp = stats.hp == null ? player.maxHp : stats.hp;
+      const idx = global.Ravenloft && global.Ravenloft.active != null ? global.Ravenloft.active : player.idx;
+      const data = charData[idx] || charData[0];
+      player.idx = idx;
+      player.kind = data.kind;
+      player.name = data.name;
+      player.cellW = data.cellW;
+      player.w = data.w;
+      player.h = data.h;
+      loadProgressionFor(player.kind);
       tryLevelUp();
     }
     storyFlags = cloneFlags(save.storyFlags);
@@ -766,6 +1309,8 @@
     sparks = [];
     floats = [];
     dust = [];
+    skillFx = [];
+    stormFlash = 0;
     banner = null;
     inspect = null;
     dialogue = null;
@@ -831,6 +1376,7 @@
     if (transition.t >= transition.dur) transition = null;
     interactQueued = false;
     attackQueued = false;
+    skillQueued = null;
     return true;
   }
 
@@ -956,11 +1502,15 @@
     }
     tick++;
     currentChar();
+    persistActiveProgression();
+    tickPartyRuntime();
     if (player && lastSavedChar && player.kind !== lastSavedChar) requestAutosave('character');
     if (player) lastSavedChar = player.kind;
 
     if (player.flashT > 0) player.flashT--;
     if (player.invulnT > 0) player.invulnT--;
+    if (stormFlash > 0) stormFlash--;
+    updatePlayerBuffs();
 
     if (updateTransition()) {
       const focusT = isoToScreen(player.wx, player.wy);
@@ -986,12 +1536,15 @@
     } else {
       if (attackQueued) tryAttack();
       attackQueued = false;
+      if (skillQueued) trySkill(skillQueued);
+      skillQueued = null;
       const mv = dialogue ? { dx: 0, dy: 0 } : readMove();
       player.moving = false;
       if ((mv.dx || mv.dy) && !player.attacking) {
         const len = Math.hypot(mv.dx, mv.dy) || 1;
-        const stepX = (mv.dx / len) * ISO_SPEED;
-        const stepY = (mv.dy / len) * ISO_SPEED;
+        const spd = moveSpeed();
+        const stepX = (mv.dx / len) * spd;
+        const stepY = (mv.dy / len) * spd;
         player.facingX = mv.dx / len;
         player.facingY = mv.dy / len;
         syncFacingSprite();
@@ -1079,6 +1632,15 @@
       const f = floats[i];
       f.y += f.vy; f.life--;
       if (f.life <= 0) floats.splice(i, 1);
+    }
+    for (let i = skillFx.length - 1; i >= 0; i--) {
+      const fx = skillFx[i];
+      if (fx.follow && player) {
+        fx.wx = player.wx;
+        fx.wy = player.wy;
+      }
+      fx.life--;
+      if (fx.life <= 0) skillFx.splice(i, 1);
     }
   }
 
@@ -1377,6 +1939,16 @@
       ctx.font = '12px monospace';
       ctx.fillText('!', x - 3, y - 32);
     }
+    if (!e.dead && e.rootT > 0) {
+      ctx.strokeStyle = '#3dcc6a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(x, y - 2, 16, 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#1f8a40';
+      ctx.fillRect(x - 10, y - 8, 3, 8);
+      ctx.fillRect(x + 7, y - 10, 3, 10);
+    }
   }
 
   function drawPlayer() {
@@ -1423,6 +1995,34 @@
       ctx.restore();
     }
 
+    if (player.huntersMarkT > 0) {
+      ctx.strokeStyle = '#ffe08a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y - 28, 22, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x - 10, y - 28);
+      ctx.lineTo(x + 10, y - 28);
+      ctx.moveTo(x, y - 38);
+      ctx.lineTo(x, y - 18);
+      ctx.stroke();
+    }
+    if (player.nobleRallyT > 0) {
+      ctx.strokeStyle = '#e07050';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(x, y - 8, 20, 8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (player.wardT > 0) {
+      ctx.strokeStyle = '#ffe08a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y - 30, 26, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     ctx.font = '10px monospace';
     const label = player.name;
     const tw = ctx.measureText(label).width;
@@ -1437,16 +2037,93 @@
       b.trail.forEach(t => {
         const s = isoToScreen(t.wx, t.wy);
         ctx.globalAlpha = Math.max(0, t.life / 10) * 0.7;
-        ctx.fillStyle = '#ffe08a';
+        ctx.fillStyle = b.trailColor || '#ffe08a';
         ctx.fillRect(Math.round(s.x - camX), Math.round(s.y - camY + 8), 4, 2);
       });
       const s = isoToScreen(b.wx, b.wy);
       ctx.globalAlpha = 1;
-      ctx.fillStyle = '#c87820';
-      ctx.fillRect(Math.round(s.x - camX), Math.round(s.y - camY + 8), 14, 3);
-      ctx.fillStyle = '#fff4c0';
-      ctx.fillRect(Math.round(s.x - camX + 8), Math.round(s.y - camY + 8), 5, 2);
+      ctx.fillStyle = b.color || '#c87820';
+      ctx.fillRect(Math.round(s.x - camX), Math.round(s.y - camY + 6), b.radius && b.radius > 0.58 ? 18 : 14, b.radius && b.radius > 0.58 ? 6 : 3);
+      ctx.fillStyle = b.core || '#fff4c0';
+      ctx.fillRect(Math.round(s.x - camX + 8), Math.round(s.y - camY + 7), 6, 3);
     });
+  }
+
+  function drawSkillFx() {
+    skillFx.forEach(fx => {
+      const s = isoToScreen(fx.wx, fx.wy);
+      const x = Math.round(s.x - camX);
+      const y = Math.round(s.y - camY + TILE_H / 2);
+      const t = 1 - fx.life / fx.max;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.35, fx.life / fx.max);
+      if (fx.type === 'surge' || fx.type === 'ward' || fx.type === 'rally' || fx.type === 'mark') {
+        ctx.strokeStyle = fx.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x, y - 24, 18 + t * 20, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 0.22;
+        ctx.fillStyle = fx.color;
+        ctx.beginPath();
+        ctx.arc(x, y - 24, 16 + t * 10, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (fx.type === 'whirl' || fx.type === 'shock' || fx.type === 'vines') {
+        ctx.strokeStyle = fx.color;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(x, y - 8, 22 + t * 34, 10 + t * 16, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x, y - 22, 16 + t * 26, -0.4, 2.6);
+        ctx.stroke();
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = fx.color;
+        ctx.beginPath();
+        ctx.ellipse(x, y - 10, 18 + t * 20, 8 + t * 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (fx.type === 'pillar' || fx.type === 'flame') {
+        ctx.fillStyle = fx.color;
+        ctx.globalAlpha = 0.7;
+        ctx.fillRect(x - 8, y - 78, 16, 78);
+        ctx.fillStyle = '#fff4c0';
+        ctx.fillRect(x - 3, y - 82, 6, 82);
+      } else if (fx.type === 'lightning') {
+        ctx.strokeStyle = '#f4fbff';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(x + 6, y - 92);
+        ctx.lineTo(x - 4, y - 58);
+        ctx.lineTo(x + 5, y - 40);
+        ctx.lineTo(x - 2, y - 8);
+        ctx.stroke();
+        ctx.strokeStyle = fx.color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else if (fx.type === 'guardians') {
+        for (let i = 0; i < 4; i++) {
+          const ang = tick / 12 + i * (Math.PI / 2);
+          const gx = x + Math.cos(ang) * 24;
+          const gy = y - 22 + Math.sin(ang) * 12;
+          ctx.fillStyle = '#ffe08a';
+          ctx.fillRect(Math.round(gx) - 4, Math.round(gy) - 4, 8, 8);
+          ctx.fillStyle = '#fff4c0';
+          ctx.fillRect(Math.round(gx) - 2, Math.round(gy) - 2, 4, 4);
+        }
+      } else if (fx.type === 'dash') {
+        ctx.strokeStyle = fx.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x, y - 20);
+        ctx.lineTo(x - (fx.dx - fx.dy) * 28, y - 20 - (fx.dx + fx.dy) * 10);
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+    if (stormFlash > 0) {
+      ctx.fillStyle = 'rgba(220, 235, 255,' + (stormFlash / 18) + ')';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
   }
 
   function drawLighting() {
@@ -1523,7 +2200,10 @@
     const xpNeed = player.xpToNext || XP_TO_LEVEL;
     document.getElementById('ch1XpFill').style.width = Math.max(0, (player.xp / xpNeed) * 100) + '%';
     document.getElementById('ch1XpText').textContent = player.xp + ' / ' + xpNeed + ' XP';
+    const atkEl = document.getElementById('ch1Atk');
+    if (atkEl) atkEl.textContent = 'ATK ' + (player.atk || DEFAULT_ATK);
     document.getElementById('ch1Attack').textContent = spec.label;
+    syncSkillButtons();
     const bannerEl = document.getElementById('ch1Banner');
     const dialogueEl = document.getElementById('ch1Dialogue');
     const titleEl = document.getElementById('ch1ZoneTitle');
@@ -1630,6 +2310,7 @@
 
     drawLighting();
     drawAtmosphere();
+    drawSkillFx();
     drawTransitionFade();
     drawHud();
   }
@@ -2143,17 +2824,29 @@
     camX = 0;
     camY = 0;
     const save = opts && opts.save ? opts.save : null;
-    const stats = save ? (save.progression || save) : null;
-    const zoneId = (save && save.zone) || (opts && opts.zone ? opts.zone : 'woods');
+    skillQueued = null;
+    skillFx = [];
+    stormFlash = 0;
+    if (save) loadPartyFromSave(save);
+    else {
+      partyProgression = {};
+      ensurePartyProgression();
+    }
+    const idx = global.Ravenloft && global.Ravenloft.active != null ? global.Ravenloft.active : 0;
+    const activeKind = (charData[idx] && charData[idx].kind) || 'ismark';
+    const stats = partyProgression[activeKind] || (save ? (save.progression || save) : null);
+    const zoneId = (opts && opts.zone) || (save && save.zone) || 'woods';
     const carry = stats ? {
       hp: stats.hp,
       maxHp: stats.maxHp,
       xp: stats.xp,
       xpToNext: stats.xpToNext,
-      level: stats.level
+      level: stats.level,
+      atk: stats.atk
     } : null;
     loadZone(zoneId, carry, !!(opts && opts.zone && opts.zone !== 'woods') || !!(save && save.zone && save.zone !== 'woods'));
     if (save) applySaveState(save);
+    else if (player) loadProgressionFor(player.kind);
     running = true;
     const hud = document.getElementById('ch1Hud');
     if (hud) hud.hidden = false;
@@ -2179,6 +2872,7 @@
 
   function queueAttack() { attackQueued = true; }
   function queueInteract() { interactQueued = true; }
+  function queueSkill(slot) { skillQueued = slot === 'l' ? 'l' : 'k'; }
 
   global.Chapter1 = {
     start,
@@ -2187,8 +2881,13 @@
     draw,
     queueAttack,
     queueInteract,
+    queueSkill,
     get running() { return running; },
     get player() { return player; },
+    get partyProgression() {
+      persistActiveProgression();
+      return clonePartyProgression();
+    },
     get enemies() { return enemies; },
     get gatesReached() { return gatesReached; },
     get zone() { return zone; },
