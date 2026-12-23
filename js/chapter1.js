@@ -61,6 +61,7 @@
   let canvas, ctx;
   let running = false;
   let zone = 1;
+  let currentZoneId = 'woods';
   let tiles = [];
   let pathSet = {};
   let obstacles = [];
@@ -286,7 +287,7 @@
   }
 
   function spawnPlayer(wx, wy, facingX, facingY, carry) {
-    const idx = global.Ravenloft ? global.Ravenloft.active : 0;
+    const idx = global.Ravenloft && global.Ravenloft.active != null ? global.Ravenloft.active : 0;
     const data = charData[idx];
     player = {
       idx,
@@ -329,7 +330,7 @@
   }
 
   function currentChar() {
-    const idx = global.Ravenloft ? global.Ravenloft.active : player.idx;
+    const idx = global.Ravenloft && global.Ravenloft.active != null ? global.Ravenloft.active : player.idx;
     if (player && idx !== player.idx) {
       const data = charData[idx];
       player.idx = idx;
@@ -594,8 +595,40 @@
     inspect = null;
   }
 
-  function applyZone(nextZone, carry) {
-    zone = nextZone;
+  function zoneDefByNum(zoneNum) {
+    return global.RavenloftZones ? global.RavenloftZones.zoneByNum('1', zoneNum) : null;
+  }
+
+  function zoneDefById(zoneId) {
+    return global.RavenloftZones ? global.RavenloftZones.zone('1', zoneId) : null;
+  }
+
+  function zoneLabelFor(zoneNum) {
+    const def = zoneDefByNum(zoneNum);
+    if (def) return def.label;
+    return zoneNum === 2 ? 'Barovia Outskirts' : 'Svalich Woods';
+  }
+
+  function defaultSpawnFor(zoneNum) {
+    const def = zoneDefByNum(zoneNum);
+    if (def && def.spawn) return def.spawn;
+    if (zoneNum === 2) return { wx: Z2_SPAWN_X, wy: Z2_SPAWN_Y, facingX: -1, facingY: -1 };
+    return { wx: SPAWN_X, wy: SPAWN_Y, facingX: -1, facingY: 1 };
+  }
+
+  function syncZoneId() {
+    const def = zoneDefByNum(zone);
+    currentZoneId = def ? def.id : (zone === 2 ? 'outskirts' : 'woods');
+  }
+
+  function placeAtSpawn(spawn, carry) {
+    spawnPlayer(spawn.wx, spawn.wy, spawn.facingX, spawn.facingY, carry);
+    const focus = isoToScreen(player.wx, player.wy);
+    camX = focus.x - canvas.width / 2;
+    camY = focus.y - canvas.height / 2 + 18;
+  }
+
+  function resetZoneRuntime(keepTransition) {
     buildMap();
     spawnEncounters();
     bolts = [];
@@ -605,21 +638,50 @@
     banner = null;
     inspect = null;
     dialogue = null;
+    if (!keepTransition) transition = null;
+  }
+
+  function applyZone(nextZone, carry) {
+    zone = nextZone;
+    syncZoneId();
+    resetZoneRuntime(true);
     if (nextZone === 2) {
-      spawnPlayer(Z2_SPAWN_X, Z2_SPAWN_Y, -1, -1, carry);
+      placeAtSpawn({ wx: Z2_SPAWN_X, wy: Z2_SPAWN_Y, facingX: -1, facingY: -1 }, carry);
     } else {
-      spawnPlayer(WOODS_RETURN_X, WOODS_RETURN_Y, 1, 1, carry);
+      placeAtSpawn({ wx: WOODS_RETURN_X, wy: WOODS_RETURN_Y, facingX: 1, facingY: 1 }, carry);
     }
-    const focus = isoToScreen(player.wx, player.wy);
-    camX = focus.x - canvas.width / 2;
-    camY = focus.y - canvas.height / 2 + 18;
     transitionGrace = 50;
     zoneTitle = {
       kicker: 'CHAPTER 1',
-      name: nextZone === 2 ? 'Village of Barovia' : 'Svalich Woods',
+      name: zoneLabelFor(nextZone),
       life: 110
     };
     seedAtmosphere();
+  }
+
+  function loadZone(zoneId, carry, showTitle) {
+    const def = zoneDefById(zoneId) || zoneDefById('woods');
+    zone = def && def.zoneNum ? def.zoneNum : 1;
+    currentZoneId = def && def.id ? def.id : 'woods';
+    resetZoneRuntime();
+    placeAtSpawn(defaultSpawnFor(zone), carry);
+    transitionGrace = 40;
+    zoneTitle = showTitle ? {
+      kicker: 'CHAPTER 1',
+      name: zoneLabelFor(zone),
+      life: 110
+    } : null;
+    seedAtmosphere();
+  }
+
+  function warpToZone(zoneId) {
+    if (!running) return false;
+    const def = zoneDefById(zoneId);
+    if (!def) return false;
+    if (def.id === currentZoneId) return true;
+    loadZone(def.id, player ? carryState() : null, true);
+    syncHtmlHud();
+    return true;
   }
 
   function updateTransition() {
@@ -700,7 +762,7 @@
 
     if (signDist < 1.1) inspect = 'Signpost: ← VILLAGE OF BAROVIA';
     else if (wellDist < 1.15) inspect = 'The village well is dry. A cold draft rises from the dark.';
-    else if (noticeDist < 1.15) inspect = 'Notice board: Two children last seen near Durst Manor. Report to the Burgomaster.';
+    else if (noticeDist < 1.15) inspect = 'Village Notice: Keep shutters barred after dusk. Stay clear of the old Durst house at the end of the lane.';
     else if (doorDist < 1.2) inspect = 'Boarded door: muffled weeping seeps through the shutters.';
     else if (childDist < 1.45) inspect = 'Inspect / Talk [E]';
     else if (porticoDist < 1.45 || doorsDist < 1.35) inspect = doorsOpen
@@ -1905,36 +1967,24 @@
     })) : [];
   }
 
-  function start() {
+  function start(opts) {
     canvas = document.getElementById('game');
     ctx = canvas.getContext('2d');
     canvas.width = 800;
     canvas.height = 480;
     ctx.imageSmoothingEnabled = false;
-    zone = 1;
     doorsOpen = false;
     transition = null;
     transitionGrace = 0;
     dialogue = null;
     zoneTitle = null;
-    buildMap();
-    spawnEncounters();
-    spawnPlayer();
-    bolts = [];
-    sparks = [];
-    floats = [];
-    dust = [];
-    banner = null;
-    inspect = null;
     gatesReached = false;
     signRead = false;
     tick = 0;
     camX = 0;
     camY = 0;
-    seedAtmosphere();
-    const focus = isoToScreen(player.wx, player.wy);
-    camX = focus.x - canvas.width / 2;
-    camY = focus.y - canvas.height / 2 + 18;
+    const zoneId = opts && opts.zone ? opts.zone : 'woods';
+    loadZone(zoneId, null, !!(opts && opts.zone && opts.zone !== 'woods'));
     running = true;
     const hud = document.getElementById('ch1Hud');
     if (hud) hud.hidden = false;
@@ -1971,6 +2021,8 @@
     get enemies() { return enemies; },
     get gatesReached() { return gatesReached; },
     get zone() { return zone; },
+    get zoneId() { return currentZoneId; },
+    warpToZone,
     get doorsOpen() { return doorsOpen; },
     get dialogue() { return dialogue; },
     get cam() { return { x: camX, y: camY }; },
