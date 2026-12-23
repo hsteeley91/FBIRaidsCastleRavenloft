@@ -2,20 +2,20 @@
 (function () {
   const CHAPTERS = [
     {
-      id: 'ch1',
-      title: 'Chapter 1: Death House',
-      subtitle: 'The Svalich Woods → Durst Manor',
-      status: 'Playable',
-      playable: true,
-      action: 'chapter1'
-    },
-    {
       id: 'sandbox',
       title: 'Castle Courtyard (Sandbox)',
       subtitle: 'Character & Aggro testing arena',
       status: 'Playable',
       playable: true,
       action: 'sandbox'
+    },
+    {
+      id: 'ch1',
+      title: 'Chapter 1: Death House',
+      subtitle: 'The Svalich Woods → Durst Manor',
+      status: 'Playable',
+      playable: true,
+      action: 'chapter1'
     },
     {
       id: 'ch2',
@@ -82,7 +82,7 @@
     if (els.interactBtn) els.interactBtn.hidden = next !== 'chapter1';
     if (els.hint) {
       els.hint.textContent = next === 'chapter1'
-        ? 'WASD/Arrows move • J attack • E inspect • 1-7 switch'
+        ? 'WASD/Arrows move (north is up) • J attack • E inspect • 1-7 switch'
         : 'Arrows/WASD move • Space jump • J attack • G aggro • 1-7 switch';
     }
     if (next === 'select') {
@@ -114,10 +114,10 @@
       els.switcher.appendChild(b);
     });
     els.cards.innerHTML = '';
-    CHAPTERS.forEach(ch => {
+    CHAPTERS.forEach((ch, idx) => {
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = 'chapterCard' + (ch.playable ? ' playable' : ' locked');
+      card.className = 'chapterCard' + (ch.playable ? ' playable' : ' locked') + (idx === 0 ? ' default' : '');
       card.disabled = !ch.playable;
       card.innerHTML =
         '<div class="chapterStatus">' + ch.status + '</div>' +

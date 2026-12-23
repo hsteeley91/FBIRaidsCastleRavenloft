@@ -11,10 +11,16 @@
   const XP_TO_LEVEL = 100;
 
   const PATH = [
-    [3, 22], [4, 21], [5, 20], [6, 19], [7, 19], [8, 18], [8, 17], [9, 16],
-    [10, 16], [11, 15], [12, 14], [13, 14], [14, 13], [15, 12], [16, 11],
-    [16, 10], [17, 9], [18, 8], [19, 8], [20, 7], [21, 6], [21, 5], [22, 4], [23, 3]
+    [22, 19], [21, 19], [20, 19], [19, 18], [18, 18], [17, 18], [16, 17],
+    [15, 17], [14, 16], [13, 16], [12, 15], [11, 15], [10, 14], [9, 13],
+    [8, 13], [7, 12], [6, 11], [5, 10], [4, 9], [3, 8], [3, 7]
   ];
+  const SPAWN_X = 22.15;
+  const SPAWN_Y = 19.25;
+  const SIGN_X = 20.85;
+  const SIGN_Y = 18.55;
+  const GATE_X = 3.15;
+  const GATE_Y = 6.55;
 
   let canvas, ctx;
   let running = false;
@@ -97,7 +103,7 @@
 
     for (let r = 0; r < MAP_H; r++) {
       for (let c = 0; c < MAP_W; c++) {
-        if (c >= 19 && r <= 6 && (isPath(c, r) || nearPath(c, r, 1))) tiles[r][c] = 2;
+        if (c <= 6 && r <= 10 && (isPath(c, r) || nearPath(c, r, 1))) tiles[r][c] = 2;
         if (!isPath(c, r) && hash(c * 3, r * 7) > 0.93 && !nearPath(c, r, 1)) tiles[r][c] = 3;
       }
     }
@@ -107,14 +113,14 @@
       if (p.solid) obstacles.push({ wx: p.wx, wy: p.wy, r: p.r || 0.34 });
     }
 
-    addProp({ kind: 'sign', wx: 4.15, wy: 21.35, r: 0.22, solid: true, sort: 4.15 + 21.35 });
-    addProp({ kind: 'gateL', wx: 22.15, wy: 2.55, r: 0.42, solid: true, sort: 22.15 + 2.55 });
-    addProp({ kind: 'gateR', wx: 23.85, wy: 3.55, r: 0.42, solid: true, sort: 23.85 + 3.55 });
-    addProp({ kind: 'gateArch', wx: 23.05, wy: 2.95, r: 0.18, solid: false, sort: 23.05 + 2.95 });
+    addProp({ kind: 'sign', wx: SIGN_X, wy: SIGN_Y, r: 0.22, solid: true, sort: SIGN_X + SIGN_Y });
+    addProp({ kind: 'gateL', wx: 2.35, wy: 5.85, r: 0.42, solid: true, sort: 2.35 + 5.85 });
+    addProp({ kind: 'gateR', wx: 4.05, wy: 7.15, r: 0.42, solid: true, sort: 4.05 + 7.15 });
+    addProp({ kind: 'gateArch', wx: GATE_X, wy: GATE_Y, r: 0.18, solid: false, sort: GATE_X + GATE_Y });
 
     const lanternSpots = [
-      [5.4, 20.2], [8.2, 17.4], [11.1, 14.8], [14.2, 12.6],
-      [16.8, 9.6], [19.6, 7.4], [21.6, 5.1]
+      [20.4, 18.6], [18.1, 17.6], [15.6, 16.6], [13.2, 15.4],
+      [10.6, 14.2], [7.8, 12.2], [5.2, 9.8]
     ];
     lanternSpots.forEach(([wx, wy], i) => {
       const lamp = { kind: 'lantern', wx, wy, r: 0.18, solid: true, flicker: i * 17, sort: wx + wy };
@@ -122,7 +128,7 @@
       addProp(lamp);
     });
 
-    [[21.2, 3.4], [22.0, 2.2], [23.6, 4.6], [24.4, 3.8], [20.4, 5.6], [22.8, 5.4]].forEach(([wx, wy], i) => {
+    [[2.1, 5.2], [1.7, 6.4], [4.7, 7.8], [5.3, 6.6], [3.5, 8.6], [2.5, 8.2]].forEach(([wx, wy], i) => {
       addProp({ kind: 'fence', wx, wy, r: 0.28, solid: true, variant: i, sort: wx + wy });
     });
 
@@ -132,12 +138,12 @@
         const deep = !nearPath(c, r, 1);
         const roll = hash(c, r);
         if (isPath(c, r) && tiles[r][c] !== 2) continue;
-        if (c >= 21 && r <= 4) continue;
+        if (c <= 4 && r <= 7) continue;
         if (edge || (deep && roll > 0.38) || (!deep && !isPath(c, r) && roll > 0.78)) {
           const wx = c + 0.35 + hash(c + 9, r) * 0.3;
           const wy = r + 0.35 + hash(c, r + 4) * 0.3;
-          if (Math.hypot(wx - 3.5, wy - 22.4) < 1.8) continue;
-          if (Math.hypot(wx - 23.1, wy - 3.1) < 1.6) continue;
+          if (Math.hypot(wx - SPAWN_X, wy - SPAWN_Y) < 1.8) continue;
+          if (Math.hypot(wx - GATE_X, wy - GATE_Y) < 1.6) continue;
           addProp({
             kind: roll > 0.72 ? 'deadpine' : 'twisted',
             wx, wy,
@@ -171,9 +177,9 @@
 
   function spawnEncounters() {
     enemies = [
-      makeEnemy('wolf', 6.4, 16.6, 1.5),
-      makeEnemy('stalker', 12.6, 11.2, 1.6),
-      makeEnemy('wolf', 18.8, 6.2, 1.4)
+      makeEnemy('wolf', 18.4, 16.6, 1.5),
+      makeEnemy('stalker', 12.2, 13.4, 1.6),
+      makeEnemy('wolf', 6.4, 9.6, 1.4)
     ];
   }
 
@@ -226,11 +232,11 @@
       idx,
       kind: data.kind,
       name: data.name,
-      wx: 3.45,
-      wy: 22.35,
-      facingX: 1,
-      facingY: -1,
-      facing: 1,
+      wx: SPAWN_X,
+      wy: SPAWN_Y,
+      facingX: -1,
+      facingY: 1,
+      facing: -1,
       walkT: 0,
       moving: false,
       attacking: false,
@@ -506,12 +512,12 @@
 
   function updateBanner() {
     inspect = null;
-    if (Math.hypot(player.wx - 4.15, player.wy - 21.35) < 1.05) {
-      inspect = 'Signpost: DURST MANOR →  The house waits beyond the iron.';
+    if (Math.hypot(player.wx - SIGN_X, player.wy - SIGN_Y) < 1.05) {
+      inspect = 'Signpost: ← DURST MANOR  The house waits beyond the iron.';
       if (interactQueued) signRead = true;
     }
-    const gateDist = Math.hypot(player.wx - 23.05, player.wy - 3.15);
-    if (gateDist < 1.55) {
+    const gateDist = Math.hypot(player.wx - GATE_X, player.wy - GATE_Y);
+    if (gateDist < 1.9) {
       gatesReached = true;
       banner = { text: 'Death House Gates — Interior coming in the next update!', life: 180 };
     } else if (signRead && inspect) {
@@ -520,17 +526,17 @@
     interactQueued = false;
     if (banner) {
       banner.life--;
-      if (banner.life <= 0 && gateDist >= 1.55) banner = null;
+      if (banner.life <= 0 && gateDist >= 1.9) banner = null;
     }
   }
 
   function readMove() {
-    let dx = 0, dy = 0;
-    if (keys['arrowleft'] || keys['a']) dx -= 1;
-    if (keys['arrowright'] || keys['d']) dx += 1;
-    if (keys['arrowup'] || keys['w']) dy -= 1;
-    if (keys['arrowdown'] || keys['s']) dy += 1;
-    return { dx, dy };
+    let mx = 0, my = 0;
+    if (keys['arrowleft'] || keys['a']) mx -= 1;
+    if (keys['arrowright'] || keys['d']) mx += 1;
+    if (keys['arrowup'] || keys['w']) my -= 1;
+    if (keys['arrowdown'] || keys['s']) my += 1;
+    return { dx: mx + my, dy: -mx + my };
   }
 
   function update() {
@@ -551,8 +557,11 @@
       if (player.downT <= 0) {
         player.downed = false;
         player.hp = player.maxHp;
-        player.wx = 3.45;
-        player.wy = 22.35;
+        player.wx = SPAWN_X;
+        player.wy = SPAWN_Y;
+        player.facingX = -1;
+        player.facingY = 1;
+        player.facing = -1;
         player.invulnT = 40;
       }
     } else {
@@ -815,8 +824,8 @@
     ctx.strokeRect(x - 24, y - 40, 48, 16);
     ctx.fillStyle = '#f0e0b0';
     ctx.font = '8px monospace';
-    ctx.fillText('DURST', x - 16, y - 32);
-    ctx.fillText('MANOR →', x - 20, y - 24);
+    ctx.fillText('← DURST', x - 20, y - 32);
+    ctx.fillText('MANOR', x - 14, y - 24);
   }
 
   function drawGate(p) {
