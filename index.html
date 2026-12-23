@@ -92,7 +92,8 @@
     color: #ffe9a0;
     background: rgba(42, 36, 20, 0.9);
   }
-  body[data-mode="chapter1"] #chaptersBtn { right: 10px; }
+  body[data-mode="chapter1"] #chaptersBtn,
+  body[data-mode="arena"] #chaptersBtn { right: 10px; }
   #zoneSelect {
     position: absolute;
     top: 10px;
@@ -308,8 +309,12 @@
     user-select: none;
     -webkit-user-select: none;
   }
-  body[data-mode="chapter1"] #sandboxControls { display: none; }
-  body[data-mode="chapter1"] #chapterControls { display: flex; }
+  body[data-mode="chapter1"] #sandboxControls,
+  body[data-mode="arena"] #sandboxControls { display: none; }
+  body[data-mode="chapter1"] #chapterControls,
+  body[data-mode="arena"] #chapterControls { display: flex; }
+  body.arenaSpectator #chapterControls { display: none !important; }
+  #chapterControls.spectatorLocked { display: none !important; }
   #dpad {
     display: grid;
     grid-template-columns: repeat(3, 54px);
@@ -985,6 +990,105 @@
     border-color: #6a4050;
     color: #c8a0b0;
   }
+  #arenaScore, #arenaKoFeed, #arenaSpectatorHud, #arenaLobby, #arenaWinner {
+    position: absolute;
+    z-index: 6;
+    font-family: monospace;
+  }
+  #arenaScore[hidden], #arenaKoFeed[hidden], #arenaSpectatorHud[hidden], #arenaLobby[hidden], #arenaWinner[hidden] { display: none !important; }
+  #arenaScore {
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 5px 10px;
+    background: rgba(8, 6, 12, 0.88);
+    border: 2px solid #c9a227;
+    color: #ffe9a0;
+    font-size: 12px;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  #arenaKoFeed {
+    top: 42px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100% - 24px);
+    padding: 4px 8px;
+    background: rgba(20, 8, 12, 0.86);
+    border: 1px solid #a04050;
+    color: #ffd0d0;
+    font-size: 11px;
+    pointer-events: none;
+    text-align: center;
+  }
+  #arenaSpectatorHud {
+    left: 50%;
+    bottom: 10px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background: rgba(8, 8, 14, 0.9);
+    border: 2px solid #8ab4ff;
+    color: #d8e8ff;
+    font-size: 12px;
+  }
+  #arenaSpectatorHud button { margin: 0; min-height: 28px; font-size: 11px; }
+  #arenaLobby {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    max-height: 46%;
+    overflow: auto;
+    padding: 8px;
+    background: rgba(10, 8, 16, 0.92);
+    border: 2px solid #c9a227;
+    color: #e6dcc8;
+    font-size: 11px;
+  }
+  #arenaLobby h3 { margin: 0 0 6px; color: #ffe9a0; font-size: 12px; }
+  #arenaLobby .arenaRow { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; align-items: center; }
+  #arenaLobby button, #arenaWinner button {
+    margin: 0;
+    min-height: 26px;
+    padding: 3px 7px;
+    font-size: 11px;
+  }
+  #arenaLobby input {
+    min-width: 90px;
+    padding: 4px 6px;
+    background: #0c0c14;
+    color: #d8c8ff;
+    border: 1px solid #3a3050;
+    font-family: monospace;
+    font-size: 11px;
+  }
+  #arenaTeamPicks button[data-team="crimson"].active { border-color: #e04050; color: #ffd0d4; background: #3a1418; }
+  #arenaTeamPicks button[data-team="cobalt"].active { border-color: #4090ff; color: #d0e4ff; background: #142038; }
+  #arenaTeamPicks button[data-team="ffa"].active { border-color: #e0c040; color: #fff0b0; background: #2a2414; }
+  #arenaWinner {
+    left: 50%;
+    top: 46%;
+    transform: translate(-50%, -50%);
+    width: min(420px, calc(100% - 24px));
+    padding: 12px;
+    background: rgba(10, 8, 16, 0.94);
+    border: 3px solid #c9a227;
+    color: #ffe9a0;
+    text-align: center;
+  }
+  #arenaWinnerTitle { font-size: 16px; margin: 0 0 8px; }
+  #arenaWinnerBoard { text-align: left; font-size: 12px; color: #e6dcc8; margin: 0 0 8px; }
+  .arenaScoreRow { margin: 0 0 4px; }
+  #arenaStatus { color: #c9a227; margin: 0 0 6px; }
+  #arenaRoster { color: #d8d0c0; margin: 0 0 6px; }
+  @media (max-width: 640px) {
+    #arenaScore { font-size: 10px; top: 6px; }
+    #arenaKoFeed { top: 34px; font-size: 10px; }
+    #arenaLobby { max-height: 52%; font-size: 10px; }
+    #arenaWinnerTitle { font-size: 13px; }
+  }
   @media (min-width: 1080px) {
     body { padding: 6px 8px; }
     #playShell:not([hidden]) {
@@ -1099,7 +1203,8 @@
     }
     #aggroBtn { top: 8px; right: 8px; min-height: 32px; font-size: 10px; min-width: 84px; }
     #chaptersBtn { top: 8px; right: 98px; min-height: 32px; font-size: 10px; min-width: 76px; }
-    body[data-mode="chapter1"] #chaptersBtn { right: 8px; }
+    body[data-mode="chapter1"] #chaptersBtn,
+    body[data-mode="arena"] #chaptersBtn { right: 8px; }
     #zoneSelect {
       top: 8px;
       right: 90px;
@@ -1224,6 +1329,53 @@
   <button id="chaptersBtn" type="button" hidden>Chapters</button>
   <select id="zoneSelect" hidden aria-label="Chapter zone"></select>
   <button id="aggroBtn" type="button" hidden aria-pressed="false">Aggro: OFF</button>
+  <div id="arenaScore" hidden>Crimson vs Cobalt · 0:00</div>
+  <div id="arenaKoFeed" hidden></div>
+  <div id="arenaSpectatorHud" hidden>
+    <span>SPECTATING · Live Match</span>
+    <button id="arenaJoinFighterBtn" type="button">Join as Fighter</button>
+  </div>
+  <div id="arenaLobby" hidden>
+    <h3>Blood Moon Arena Lobby</h3>
+    <p id="arenaStatus">Offline practice vs a sparring dummy. Host an arena to fight live.</p>
+    <div class="arenaRow">
+      <input id="arenaName" maxlength="18" placeholder="Hunter" autocomplete="nickname">
+      <input id="arenaServer" spellcheck="false" placeholder="ws://localhost:8787">
+      <input id="arenaRoomInput" maxlength="16" placeholder="RAVEN-4F9A" autocomplete="off">
+      <button id="arenaHostBtn" type="button">Host Arena</button>
+      <button id="arenaJoinBtn" type="button">Join Arena</button>
+      <button id="arenaLeaveBtn" type="button">Leave</button>
+    </div>
+    <div class="arenaRow">
+      <span>Room <strong id="arenaRoomCode">OFFLINE</strong></span>
+      <button id="arenaCopyBtn" type="button">Copy Arena Invite Link</button>
+    </div>
+    <div class="arenaRow" id="arenaTeamPicks">
+      <button type="button" data-team="crimson">Team Crimson</button>
+      <button type="button" data-team="cobalt">Team Cobalt</button>
+      <button type="button" data-team="ffa">FFA</button>
+      <button type="button" data-team="spectator">Spectator</button>
+    </div>
+    <div class="arenaRow" id="arenaHeroPicks"></div>
+    <div class="arenaRow arenaHostOnly">
+      <button class="arenaFormatBtn" type="button" data-format="1v1">1v1</button>
+      <button class="arenaFormatBtn" type="button" data-format="2v2">2v2</button>
+      <button class="arenaFormatBtn" type="button" data-format="3v3">3v3</button>
+      <button class="arenaFormatBtn" type="button" data-format="ffa">FFA</button>
+      <button class="arenaLevelBtn" type="button" data-level="1">Lv 1</button>
+      <button class="arenaLevelBtn" type="button" data-level="2">Lv 2</button>
+      <button class="arenaLevelBtn active" type="button" data-level="3">Lv 3</button>
+      <button id="arenaMirrorBtn" type="button">Mirrors: OFF</button>
+      <button id="arenaStartBtn" type="button">Start Match</button>
+    </div>
+    <div id="arenaRoster"></div>
+  </div>
+  <div id="arenaWinner" hidden>
+    <div id="arenaWinnerTitle">Team Crimson wins the round!</div>
+    <div id="arenaWinnerBoard"></div>
+    <button id="arenaRematchBtn" type="button">Rematch</button>
+    <button id="arenaLobbyBtn" type="button">Back to Lobby</button>
+  </div>
 </div>
 <aside id="charRail" aria-label="Party">
   <div id="charBtns"></div>
@@ -1377,7 +1529,8 @@
 <script src="./js/zones.js"></script>
 <script src="./js/save.js"></script>
 <script src="./js/chapter1.js"></script>
-<script src="./js/app.js"></script>
+<script src="./js/arena.js"></script>
 <script src="./js/coop.js"></script>
+<script src="./js/app.js"></script>
 </body>
 </html>
