@@ -90,7 +90,9 @@
     inspectedRitualAltar: false,
     lorghothAwakened: false,
     lorghothDefeated: false,
-    deathHouseCleared: false
+    deathHouseCleared: false,
+    deathwishGifted: false,
+    ch1Cleared: false
   };
 
   let saveModalOpen = false;

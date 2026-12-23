@@ -906,6 +906,197 @@
   .chapterTitle { font-size: 14px; color: #ffe9a0; margin-bottom: 4px; }
   .chapterCard.locked .chapterTitle { color: #b0a090; }
   .chapterSub { font-size: 11px; color: #9a93a0; line-height: 1.35; }
+  .chapterCard.cleared {
+    border-color: #7dcea0;
+    background: #142018;
+  }
+  .chapterCard.cleared .chapterStatus { color: #9dffc0; }
+  .clearedBadge {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 0 5px;
+    border: 1px solid #7dcea0;
+    color: #9dffc0;
+    font-size: 10px;
+    letter-spacing: 0.4px;
+  }
+  .cutsceneLaunch {
+    display: block;
+    width: 100%;
+    margin-top: 8px;
+    min-height: 36px;
+    padding: 6px 8px;
+    border: 2px solid #c9a227;
+    background: #2a2414;
+    color: #ffe9a0;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .cutsceneLaunch:hover { background: #3a3020; }
+  #ch1EscapePrompt {
+    position: absolute;
+    left: 50%;
+    bottom: 48px;
+    transform: translateX(-50%);
+    z-index: 6;
+    width: min(420px, calc(100% - 20px));
+    padding: 10px 12px;
+    background: rgba(10, 8, 16, 0.94);
+    border: 2px solid #c9a227;
+    color: #ffe9a0;
+    text-align: center;
+    box-sizing: border-box;
+  }
+  #ch1EscapePrompt[hidden] { display: none !important; }
+  #ch1EscapePrompt p {
+    margin: 0 0 8px;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  #ch1EscapeActions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+  #ch1EscapeActions button {
+    margin: 0;
+    min-height: 44px;
+    min-width: 132px;
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+  #ch1EscapeBtn {
+    border-color: #c9a227;
+    background: #3a2a10;
+    color: #ffe9a0;
+  }
+  #cutsceneOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px;
+    background: #07060c;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+  #cutsceneOverlay[hidden] { display: none !important; }
+  #cutsceneStage {
+    position: relative;
+    width: min(960px, 100%);
+    max-height: calc(100dvh - 118px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  #cutsceneCanvas {
+    width: min(960px, calc(100vw - 20px), calc((100dvh - 176px) * 16 / 9));
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: contain;
+    border: 4px solid #3a3020;
+    background: #0a0a12;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  #cutsceneCaption {
+    width: min(960px, 100%);
+    min-height: 52px;
+    margin-top: 8px;
+    padding: 8px 12px;
+    background: rgba(10, 8, 16, 0.92);
+    border: 2px solid #c9a227;
+    color: #ffe9a0;
+    font-size: 13px;
+    line-height: 1.35;
+    text-align: center;
+    box-sizing: border-box;
+  }
+  #cutsceneCaption[hidden] { display: none !important; }
+  #cutscenePips {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .cutscenePip {
+    width: 10px;
+    height: 10px;
+    border: 1px solid #c9a227;
+    background: #1a1622;
+  }
+  .cutscenePip.on { background: #ffe9a0; }
+  .cutscenePip.done { background: #7a3cff; }
+  #cutsceneControls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    width: min(960px, 100%);
+  }
+  #cutsceneControls[hidden] { display: none !important; }
+  #cutsceneControls button,
+  #cutsceneEndCard button {
+    margin: 0;
+    min-height: 44px;
+    min-width: 120px;
+    padding: 8px 14px;
+    font-size: 14px;
+  }
+  #cutsceneEndCard {
+    width: min(520px, 100%);
+    padding: 14px 16px;
+    background: rgba(10, 8, 16, 0.94);
+    border: 3px solid #c9a227;
+    text-align: center;
+    box-sizing: border-box;
+  }
+  #cutsceneEndCard[hidden] { display: none !important; }
+  #cutsceneEndKicker {
+    color: #c9a227;
+    font-size: 12px;
+    letter-spacing: 1.4px;
+    margin-bottom: 6px;
+  }
+  #cutsceneEndTitle {
+    color: #ffe9a0;
+    font-size: 22px;
+    margin-bottom: 6px;
+  }
+  #cutsceneEndSub {
+    color: #c8bdd0;
+    font-size: 12px;
+    margin-bottom: 12px;
+  }
+  #cutsceneEndActions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+  @media (max-width: 520px) {
+    #cutsceneOverlay { padding: 8px; justify-content: flex-start; }
+    #cutsceneCaption { font-size: 12px; min-height: 64px; }
+    #cutsceneEndTitle { font-size: 18px; }
+    #cutsceneCanvas {
+      width: min(100%, calc(100vw - 16px));
+      aspect-ratio: 6 / 7;
+    }
+    #cutsceneControls button,
+    #cutsceneEndCard button { min-width: 140px; min-height: 48px; }
+  }
+  @media (max-height: 680px) {
+    #cutsceneOverlay { padding: 6px; gap: 6px; }
+    #cutsceneCaption { min-height: 44px; font-size: 12px; margin-top: 6px; }
+    #cutsceneCanvas {
+      width: min(960px, calc(100vw - 16px), calc((100dvh - 156px) * 16 / 9));
+    }
+  }
   .selectFooter {
     display: flex;
     justify-content: flex-end;
@@ -1683,6 +1874,13 @@
     </div>
   </div>
   <div id="ch1Banner" hidden></div>
+  <div id="ch1EscapePrompt" hidden>
+    <p id="ch1EscapeText">Death House is turning on the living. Escape the manor.</p>
+    <div id="ch1EscapeActions">
+      <button id="ch1EscapeBtn" type="button">Escape Death House (Cutscene)</button>
+      <button id="ch1EscapeStayBtn" type="button">Stay</button>
+    </div>
+  </div>
   <div id="stairOverlay" hidden>
     <div id="stairModal" role="dialog" aria-modal="true" aria-labelledby="stairModalTitle">
       <div id="stairModalHeader">
@@ -1918,6 +2116,28 @@
   </div>
 </div>
 
+<div id="cutsceneOverlay" hidden>
+  <div id="cutsceneStage">
+    <canvas id="cutsceneCanvas" width="640" height="360" aria-label="Chapter 1 to Chapter 2 cutscene"></canvas>
+    <div id="cutsceneCaption"><span id="cutsceneCaptionText"></span></div>
+    <div id="cutscenePips" aria-hidden="true"></div>
+  </div>
+  <div id="cutsceneControls">
+    <button id="cutsceneNextBtn" type="button">Next</button>
+    <button id="cutsceneSkipBtn" type="button">Skip</button>
+    <button id="cutsceneReplayBtn" type="button">Replay</button>
+  </div>
+  <div id="cutsceneEndCard" hidden>
+    <div id="cutsceneEndKicker">CHAPTER 1 COMPLETE</div>
+    <div id="cutsceneEndTitle">CHAPTER 2</div>
+    <div id="cutsceneEndSub">Chapter 2: Village of Barovia</div>
+    <div id="cutsceneEndActions">
+      <button id="cutsceneContinueBtn" type="button">Continue to Chapter Select</button>
+      <button id="cutsceneReplayEndBtn" type="button">Replay Cutscene</button>
+    </div>
+  </div>
+</div>
+
 <div id="patchNotesOverlay" hidden>
   <div id="patchNotesModal" role="dialog" aria-modal="true" aria-labelledby="patchNotesHeading">
     <div id="patchNotesHeader">
@@ -1944,6 +2164,7 @@
 <script src="./js/zones.js"></script>
 <script src="./js/save.js"></script>
 <script src="./js/chapter1.js"></script>
+<script src="./js/cutscene.js"></script>
 <script src="./js/inventory.js"></script>
 <script src="./js/qr.js"></script>
 <script src="./js/arena.js"></script>
