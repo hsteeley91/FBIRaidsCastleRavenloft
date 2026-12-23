@@ -81,7 +81,7 @@
     color: #ffe9a0;
     pointer-events: none;
   }
-  #ch1Hud[hidden], #ch1Banner[hidden] { display: none !important; }
+  #ch1Hud[hidden], #ch1Banner[hidden], #ch1Dialogue[hidden], #ch1ZoneTitle[hidden] { display: none !important; }
   #ch1Portrait {
     width: 42px;
     height: 42px;
@@ -118,6 +118,61 @@
     font-size: 12px;
     text-align: center;
     pointer-events: none;
+  }
+  #ch1Dialogue {
+    position: absolute;
+    left: 50%;
+    bottom: 10px;
+    transform: translateX(-50%);
+    z-index: 5;
+    width: min(520px, calc(100% - 20px));
+    padding: 8px 12px 10px;
+    background: rgba(10, 8, 16, 0.94);
+    border: 2px solid #c9a227;
+    box-shadow: 0 0 0 2px #2a2414, 0 8px 24px rgba(0,0,0,0.45);
+    color: #f0e6d0;
+    text-align: left;
+    pointer-events: none;
+  }
+  #ch1Speaker {
+    color: #c9a227;
+    font-size: 11px;
+    letter-spacing: 0.6px;
+    margin-bottom: 4px;
+  }
+  #ch1Line {
+    color: #ffe9a0;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  #ch1TalkHint {
+    margin-top: 6px;
+    color: #8a8070;
+    font-size: 10px;
+  }
+  #ch1ZoneTitle {
+    position: absolute;
+    left: 50%;
+    top: 42%;
+    transform: translate(-50%, -50%);
+    z-index: 6;
+    min-width: min(320px, calc(100% - 32px));
+    padding: 10px 16px;
+    background: rgba(8, 6, 12, 0.82);
+    border: 2px solid #c9a227;
+    color: #ffe9a0;
+    text-align: center;
+    pointer-events: none;
+  }
+  #ch1ZoneTitle .zoneKicker {
+    color: #c9a227;
+    font-size: 10px;
+    letter-spacing: 1.4px;
+    margin-bottom: 4px;
+  }
+  #ch1ZoneTitle .zoneName {
+    font-size: 16px;
+    letter-spacing: 0.8px;
   }
   #aggroBtn[hidden], #chaptersBtn[hidden] { display: none; }
   #aggroBtn.on {
@@ -519,6 +574,11 @@
     #ch1Status, #ch1Attack, #ch1Zone, .ch1Meta { font-size: 8px; }
     .ch1Bar { width: 72px; height: 5px; }
     #ch1Banner { font-size: 10px; bottom: 8px; }
+    #ch1Dialogue { bottom: 8px; padding: 6px 8px 8px; }
+    #ch1Speaker { font-size: 10px; }
+    #ch1Line { font-size: 11px; }
+    #ch1TalkHint { font-size: 9px; }
+    #ch1ZoneTitle .zoneName { font-size: 13px; }
     .chapterCard { min-height: 72px; padding: 8px 10px; }
     .selectHead { margin-bottom: 6px; }
     body[data-mode="chapter1"] #charBtns { display: none; }
@@ -584,6 +644,15 @@
     </div>
   </div>
   <div id="ch1Banner" hidden></div>
+  <div id="ch1Dialogue" hidden>
+    <div id="ch1Speaker">Rose</div>
+    <div id="ch1Line"></div>
+    <div id="ch1TalkHint">Inspect / E to continue</div>
+  </div>
+  <div id="ch1ZoneTitle" hidden>
+    <div class="zoneKicker">CHAPTER 1</div>
+    <div class="zoneName">Village of Barovia</div>
+  </div>
   <button id="chaptersBtn" type="button" hidden>Chapters</button>
   <button id="aggroBtn" type="button" hidden aria-pressed="false">Aggro: OFF</button>
 </div>
