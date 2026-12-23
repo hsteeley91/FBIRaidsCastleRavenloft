@@ -47,9 +47,12 @@
   const els = {
     title: document.getElementById('title'),
     select: document.getElementById('chapterSelect'),
+    shell: document.getElementById('playShell'),
     stage: document.getElementById('stage'),
     ui: document.getElementById('playUi'),
     chaptersBtn: document.getElementById('chaptersBtn'),
+    zoneSelect: document.getElementById('zoneSelect'),
+    ch1Hud: document.getElementById('ch1Hud'),
     aggroBtn: document.getElementById('aggroBtn'),
     canvas: document.getElementById('game'),
     preview: document.getElementById('spritePreview'),
@@ -75,9 +78,12 @@
     document.body.dataset.mode = next;
     els.title.style.display = next === 'title' ? 'flex' : 'none';
     els.select.hidden = next !== 'select';
+    if (els.shell) els.shell.hidden = next === 'title' || next === 'select';
     els.stage.hidden = next === 'title' || next === 'select';
     els.ui.hidden = next === 'title' || next === 'select';
     els.chaptersBtn.hidden = next !== 'sandbox' && next !== 'chapter1';
+    if (els.zoneSelect) els.zoneSelect.hidden = next !== 'chapter1';
+    if (els.ch1Hud) els.ch1Hud.hidden = next !== 'chapter1';
     els.aggroBtn.hidden = next !== 'sandbox';
     if (els.jumpBtn) els.jumpBtn.hidden = next !== 'sandbox';
     if (els.hint) {
@@ -96,7 +102,7 @@
   }
 
   function renderSelect() {
-    const i = window.Ravenloft.active;
+    const i = window.Ravenloft.active || 0;
     const data = charData[i];
     const spec = ATTACKS[data.kind];
     const portrait = characters[i];
@@ -115,19 +121,41 @@
     });
     els.cards.innerHTML = '';
     CHAPTERS.forEach((ch, idx) => {
-      const card = document.createElement('button');
-      card.type = 'button';
+      const card = document.createElement('div');
       card.className = 'chapterCard' + (ch.playable ? ' playable' : ' locked') + (idx === 0 ? ' default' : '');
-      card.disabled = !ch.playable;
-      card.innerHTML =
+      const launch = document.createElement('button');
+      launch.type = 'button';
+      launch.className = 'chapterLaunch';
+      launch.disabled = !ch.playable;
+      launch.innerHTML =
         '<div class="chapterStatus">' + ch.status + '</div>' +
         '<div class="chapterTitle">' + ch.title + '</div>' +
         '<div class="chapterSub">' + ch.subtitle + '</div>';
+      card.appendChild(launch);
+      const zoneChapter = ch.action === 'chapter1' && window.RavenloftZones
+        ? window.RavenloftZones.chapter('1')
+        : null;
       if (ch.playable) {
-        card.addEventListener('click', () => {
+        launch.addEventListener('click', () => {
           if (ch.action === 'sandbox') enterSandbox();
           if (ch.action === 'chapter1') enterChapter1();
         });
+      }
+      if (zoneChapter && zoneChapter.zones && zoneChapter.zones.length) {
+        const pills = document.createElement('div');
+        pills.className = 'zonePills';
+        zoneChapter.zones.forEach(z => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = z.label;
+          b.addEventListener('click', e => {
+            e.preventDefault();
+            e.stopPropagation();
+            enterChapter1(z.id);
+          });
+          pills.appendChild(b);
+        });
+        card.appendChild(pills);
       }
       els.cards.appendChild(card);
     });
@@ -141,7 +169,7 @@
     const ctx = els.preview.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, els.preview.width, els.preview.height);
-    const i = window.Ravenloft.active;
+    const i = window.Ravenloft.active || 0;
     const data = charData[i];
     const sheet = sheets[data.kind];
     if (sheet && sheet.complete && sheet.naturalWidth) {
@@ -173,12 +201,57 @@
     previewRaf = 0;
   }
 
+  function currentCharKey() {
+    const data = charData[window.Ravenloft.active || 0];
+    return data ? data.kind : 'ismark';
+  }
+
+  function writePlayUrl(chapterParam, zoneId) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('chapter', chapterParam);
+    if (zoneId) url.searchParams.set('zone', zoneId);
+    else url.searchParams.delete('zone');
+    url.searchParams.set('char', currentCharKey());
+    history.replaceState({}, '', url.pathname + url.search + url.hash);
+  }
+
+  function clearPlayUrl() {
+    const url = new URL(window.location.href);
+    if (!url.search) return;
+    history.replaceState({}, '', url.pathname + url.hash);
+  }
+
+  function fillZoneSelect() {
+    if (!els.zoneSelect || !window.RavenloftZones) return;
+    const ch = window.RavenloftZones.chapter('1');
+    els.zoneSelect.innerHTML = '';
+    (ch && ch.zones ? ch.zones : []).forEach(z => {
+      const opt = document.createElement('option');
+      opt.value = z.id;
+      opt.textContent = z.label;
+      els.zoneSelect.appendChild(opt);
+    });
+    if (window.Chapter1 && Chapter1.zoneId) els.zoneSelect.value = Chapter1.zoneId;
+  }
+
+  let lastSyncedZoneId = null;
+  function syncZoneUi() {
+    if (mode !== 'chapter1' || !window.Chapter1) return;
+    const zoneId = Chapter1.zoneId || 'woods';
+    if (els.zoneSelect && els.zoneSelect.value !== zoneId) els.zoneSelect.value = zoneId;
+    if (lastSyncedZoneId !== zoneId) {
+      lastSyncedZoneId = zoneId;
+      writePlayUrl('1', zoneId);
+    }
+  }
+
   function enterSelect() {
     if (window.Sandbox) Sandbox.pause();
     Chapter1.stop();
     els.canvas.width = 800;
     els.canvas.height = 400;
     setMode('select');
+    clearPlayUrl();
     if (!window.Ravenloft.loopStarted) {
       window.Ravenloft.loopStarted = true;
       requestAnimationFrame(loop);
@@ -191,17 +264,24 @@
     els.canvas.height = 400;
     setMode('sandbox');
     Sandbox.enter();
+    writePlayUrl('sandbox');
     if (!window.Ravenloft.loopStarted) {
       window.Ravenloft.loopStarted = true;
       requestAnimationFrame(loop);
     }
   }
 
-  function enterChapter1() {
+  function enterChapter1(zoneId) {
     if (window.Sandbox) Sandbox.pause();
     setMode('chapter1');
     if (window.Sandbox && Sandbox.ensureCharButtons) Sandbox.ensureCharButtons();
-    Chapter1.start();
+    const resolved = window.RavenloftZones
+      ? window.RavenloftZones.zone('1', zoneId)
+      : null;
+    Chapter1.start({ zone: resolved ? resolved.id : 'woods' });
+    fillZoneSelect();
+    lastSyncedZoneId = Chapter1.zoneId || 'woods';
+    writePlayUrl('1', lastSyncedZoneId);
     if (!window.Ravenloft.loopStarted) {
       window.Ravenloft.loopStarted = true;
       requestAnimationFrame(loop);
@@ -215,6 +295,7 @@
     } else if (mode === 'chapter1') {
       Chapter1.update();
       Chapter1.draw();
+      syncZoneUi();
     }
     requestAnimationFrame(loop);
   }
@@ -226,9 +307,20 @@
   window.Ravenloft = window.Ravenloft || {};
   window.Ravenloft.mode = mode;
   window.Ravenloft.loopStarted = false;
+  if (window.Ravenloft.active == null) window.Ravenloft.active = 0;
   window.Ravenloft.enterSelect = enterSelect;
   window.Ravenloft.enterSandbox = enterSandbox;
   window.Ravenloft.enterChapter1 = enterChapter1;
+  window.Ravenloft.warpToZone = function (zoneId) {
+    if (mode !== 'chapter1' || !window.Chapter1) return false;
+    const ok = Chapter1.warpToZone(zoneId);
+    if (ok) {
+      fillZoneSelect();
+      lastSyncedZoneId = Chapter1.zoneId || 'woods';
+      writePlayUrl('1', lastSyncedZoneId);
+    }
+    return ok;
+  };
   window.Ravenloft.refreshSelect = function () {
     if (mode === 'select') renderSelect();
   };
@@ -244,7 +336,54 @@
     origSwitch(i);
     window.Ravenloft.active = i;
     if (mode === 'select') renderSelect();
+    if (mode === 'sandbox') writePlayUrl('sandbox');
+    if (mode === 'chapter1' && window.Chapter1) writePlayUrl('1', Chapter1.zoneId || 'woods');
   };
+
+  if (els.zoneSelect) {
+    els.zoneSelect.addEventListener('change', () => {
+      if (mode === 'chapter1') window.Ravenloft.warpToZone(els.zoneSelect.value);
+    });
+    els.zoneSelect.addEventListener('pointerdown', e => e.stopPropagation());
+  }
+
+  function assetsReady() {
+    const btn = document.getElementById('startBtn');
+    return btn && !btn.disabled;
+  }
+
+  function applyLaunchChar(index) {
+    if (index >= 0) switchChar(index);
+  }
+
+  function tryAutoSpawn() {
+    if (!window.RavenloftZones) return false;
+    const launch = window.RavenloftZones.parseLaunchParams(window.location.search, charData);
+    if (!launch.chapter || !launch.valid) return false;
+    applyLaunchChar(launch.charIndex);
+    if (launch.chapter.action === 'sandbox') {
+      enterSandbox();
+      return true;
+    }
+    if (launch.chapter.action === 'chapter1') {
+      enterChapter1(launch.zone ? launch.zone.id : 'woods');
+      return true;
+    }
+    return false;
+  }
+
+  function bootFromUrl() {
+    if (assetsReady()) {
+      tryAutoSpawn();
+      return;
+    }
+    const timer = setInterval(() => {
+      if (!assetsReady()) return;
+      clearInterval(timer);
+      tryAutoSpawn();
+    }, 40);
+  }
+  bootFromUrl();
 
   window.addEventListener('keydown', e => {
     if (mode === 'chapter1' && (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
