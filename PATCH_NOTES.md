@@ -1,6 +1,8 @@
 # Patch Notes
 
 ## December 23, 2026
+- **Co-op / Arena room sync:** Switching into Chapter 1 or Castle Courtyard now leaves an Arena room, and entering Blood Moon Arena leaves a Chapter 1 Co-op party. Joining a room whose mode does not match the current screen opens the matching lobby or Chapter 1. Guests who join a Chapter 1 party warp into the host's current zone so both hunters appear on screen immediately.
+- **Easier hosting on PC and phones:** The co-op server picks up a Cloudflare Quick Tunnel URL automatically, Copy Invite Link prefers that public `wss://` address when the host is on localhost, and live Co-op / Arena panels show a scannable QR code. Pasting a full invite link into Room Code fills the server URL and room, the last working `wss://` address is remembered, and phones that try `localhost` get a clear hint to use the host invite or tunnel URL.
 - **Attack & skill tooltips:** Hover or focus Attack (`J`), Level 2 (`K`), and Level 3 (`L`) to read a gothic tooltip with the active hunter's live attack, ATK, cooldown, and ability effect. Locked `K` / `L` buttons still explain what unlocks next in Chapter 1, the Blood Moon Arena, and the Castle Courtyard.
 - **Death House zone boot:** Exploring Death House 1F keeps the party inside the manor. Reloading `?chapter=1` restores the saved zone, the portico exit returns you to Barovia Outskirts when you step through the front doors, and downed hunters revive on the Death House 1F spawn.
 - **Hidden servant staircase:** The Death House servant spiral is a secret door. Rose-carved paneling conceals the stair alcove until Inspect finds the hairline seam; the discovery persists in the save, then the staircase and `UP` marker appear.
