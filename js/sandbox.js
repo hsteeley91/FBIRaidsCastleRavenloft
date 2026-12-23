@@ -202,7 +202,7 @@ window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   keys[k] = true;
   const n = parseInt(e.key);
-  if (n >= 1 && n <= 7) switchChar(n - 1);
+  if (n >= 1 && n <= 7 && !(window.Ravenloft && window.Ravenloft.stairModalOpen)) switchChar(n - 1);
   const inSandbox = !window.Ravenloft || window.Ravenloft.mode === 'sandbox';
   if (inSandbox && (e.key === ' ' || e.key === 'ArrowUp' || k === 'w')) {
     jumpQueued = true;
