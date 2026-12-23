@@ -5,6 +5,8 @@
   const CODE_PREFIX = 'RAVEN1:';
   const DEFAULT_XP_TO_NEXT = 100;
   const DEFAULT_HP = 12;
+  const DEFAULT_ATK = 2;
+  const PARTY_IDS = ['ismark', 'hrdina', 'justinia', 'topsy', 'cliagh', 'vito', 'ireena'];
 
   const DEFAULT_FLAGS = {
     metRoseAndThorn: false,
@@ -93,18 +95,37 @@
     return DEFAULT_HP + (lv - 1) * 2;
   }
 
-  function defaultProgression(characterId) {
-    const stats = {
+  function atkForLevel(level) {
+    const lv = Math.max(1, Number(level) || 1);
+    return DEFAULT_ATK + (lv - 1);
+  }
+
+  function defaultStats() {
+    return {
       level: 1,
       xp: 0,
       xpToNext: DEFAULT_XP_TO_NEXT,
       hp: DEFAULT_HP,
-      maxHp: DEFAULT_HP
+      maxHp: DEFAULT_HP,
+      atk: DEFAULT_ATK
     };
-    const characters = {};
-    roster().forEach(c => {
-      characters[c.kind] = clone(stats);
+  }
+
+  function defaultPartyProgression() {
+    const party = {};
+    const ids = roster().length ? roster().map(c => c.kind) : PARTY_IDS;
+    ids.forEach(id => {
+      party[id] = defaultStats();
     });
+    PARTY_IDS.forEach(id => {
+      if (!party[id]) party[id] = defaultStats();
+    });
+    return party;
+  }
+
+  function defaultProgression(characterId) {
+    const stats = defaultStats();
+    const characters = defaultPartyProgression();
     if (characterId && !characters[characterId]) characters[characterId] = clone(stats);
     return {
       level: stats.level,
@@ -112,18 +133,21 @@
       xpToNext: stats.xpToNext,
       hp: stats.hp,
       maxHp: stats.maxHp,
-      characters
+      atk: stats.atk,
+      characters,
+      partyProgression: clone(characters)
     };
   }
 
   function normalizeStats(raw, fallback) {
     const src = raw && typeof raw === 'object' ? raw : {};
-    const base = fallback || defaultProgression().characters.ismark;
+    const base = fallback || defaultStats();
     let level = Math.max(1, Math.floor(Number(src.level != null ? src.level : base.level) || 1));
     let xpToNext = Math.max(1, Math.floor(Number(src.xpToNext != null ? src.xpToNext : xpToNextForLevel(level)) || DEFAULT_XP_TO_NEXT));
     let xp = Math.max(0, Math.floor(Number(src.xp != null ? src.xp : base.xp) || 0));
     let maxHp = Math.max(1, Math.floor(Number(src.maxHp != null ? src.maxHp : maxHpForLevel(level)) || DEFAULT_HP));
     let hp = Math.floor(Number(src.hp != null ? src.hp : maxHp));
+    let atk = Math.max(1, Math.floor(Number(src.atk != null ? src.atk : (base.atk != null ? base.atk : atkForLevel(level))) || atkForLevel(level)));
     if (!Number.isFinite(hp)) hp = maxHp;
     hp = Math.max(0, Math.min(maxHp, hp));
     while (xp >= xpToNext) {
@@ -131,9 +155,36 @@
       level += 1;
       maxHp = Math.max(maxHp + 2, maxHpForLevel(level));
       hp = maxHp;
+      atk = Math.max(atk + 1, atkForLevel(level));
       xpToNext = xpToNextForLevel(level);
     }
-    return { level, xp, xpToNext, hp, maxHp };
+    atk = Math.max(atk, atkForLevel(level));
+    maxHp = Math.max(maxHp, maxHpForLevel(level));
+    hp = Math.max(0, Math.min(maxHp, hp));
+    return { level, xp, xpToNext, hp, maxHp, atk };
+  }
+
+  function partySourceFromSave(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    if (raw.partyProgression && typeof raw.partyProgression === 'object') return raw.partyProgression;
+    if (raw.progression && raw.progression.partyProgression && typeof raw.progression.partyProgression === 'object') {
+      return raw.progression.partyProgression;
+    }
+    return null;
+  }
+
+  function normalizePartyProgression(raw, character, activeStats) {
+    const party = defaultPartyProgression();
+    const src = partySourceFromSave(raw);
+    if (src) {
+      Object.keys(party).forEach(id => {
+        if (src[id]) party[id] = normalizeStats(src[id], defaultStats());
+      });
+      if (character) party[character] = clone(activeStats);
+      return party;
+    }
+    if (character) party[character] = clone(activeStats);
+    return party;
   }
 
   function normalizeFlags(raw) {
@@ -218,11 +269,13 @@
       zone,
       character,
       progression,
+      partyProgression: clone(progression.partyProgression || progression.characters),
       level: progression.level,
       xp: progression.xp,
       xpToNext: progression.xpToNext,
       hp: progression.hp,
       maxHp: progression.maxHp,
+      atk: progression.atk,
       unlockedZones: chapter === 1 ? ['woods'] : [],
       unlockedChapters: chapter === 1 ? [1] : [],
       storyFlags: clone(DEFAULT_FLAGS),
@@ -241,21 +294,24 @@
     const character = characterIdFromIndex(characterIdx);
     const zone = zoneIdFor(chapter, raw.zone);
     const progressionSrc = raw.progression && typeof raw.progression === 'object' ? raw.progression : raw;
+    const partySrc = partySourceFromSave(raw);
+    const activeFromParty = partySrc && partySrc[character] ? partySrc[character] : null;
     const activeStats = normalizeStats({
-      level: progressionSrc.level != null ? progressionSrc.level : raw.level,
-      xp: progressionSrc.xp != null ? progressionSrc.xp : raw.xp,
-      xpToNext: progressionSrc.xpToNext != null ? progressionSrc.xpToNext : raw.xpToNext,
-      hp: progressionSrc.hp != null ? progressionSrc.hp : raw.hp,
-      maxHp: progressionSrc.maxHp != null ? progressionSrc.maxHp : raw.maxHp
+      level: activeFromParty && activeFromParty.level != null ? activeFromParty.level
+        : (progressionSrc.level != null ? progressionSrc.level : raw.level),
+      xp: activeFromParty && activeFromParty.xp != null ? activeFromParty.xp
+        : (progressionSrc.xp != null ? progressionSrc.xp : raw.xp),
+      xpToNext: activeFromParty && activeFromParty.xpToNext != null ? activeFromParty.xpToNext
+        : (progressionSrc.xpToNext != null ? progressionSrc.xpToNext : raw.xpToNext),
+      hp: activeFromParty && activeFromParty.hp != null ? activeFromParty.hp
+        : (progressionSrc.hp != null ? progressionSrc.hp : raw.hp),
+      maxHp: activeFromParty && activeFromParty.maxHp != null ? activeFromParty.maxHp
+        : (progressionSrc.maxHp != null ? progressionSrc.maxHp : raw.maxHp),
+      atk: activeFromParty && activeFromParty.atk != null ? activeFromParty.atk
+        : (progressionSrc.atk != null ? progressionSrc.atk : raw.atk)
     });
-    const characters = {};
-    const savedChars = progressionSrc.characters && typeof progressionSrc.characters === 'object'
-      ? progressionSrc.characters
-      : {};
-    roster().forEach(c => {
-      characters[c.kind] = normalizeStats(savedChars[c.kind], activeStats);
-    });
-    characters[character] = clone(activeStats);
+    const partyProgression = normalizePartyProgression(raw, character, activeStats);
+    const characters = clone(partyProgression);
     const unlockedZones = normalizeZoneList(raw.unlockedZones, zone ? [zone] : []);
     const unlockedChapters = normalizeChapterList(raw.unlockedChapters, chapter ? [chapter] : []);
     return {
@@ -264,19 +320,23 @@
       chapter,
       zone,
       character,
+      partyProgression,
       progression: {
         level: activeStats.level,
         xp: activeStats.xp,
         xpToNext: activeStats.xpToNext,
         hp: activeStats.hp,
         maxHp: activeStats.maxHp,
-        characters
+        atk: activeStats.atk,
+        characters,
+        partyProgression: clone(partyProgression)
       },
       level: activeStats.level,
       xp: activeStats.xp,
       xpToNext: activeStats.xpToNext,
       hp: activeStats.hp,
       maxHp: activeStats.maxHp,
+      atk: activeStats.atk,
       unlockedZones,
       unlockedChapters,
       storyFlags: normalizeFlags(raw.storyFlags),
@@ -382,8 +442,10 @@
       xp: existing.xp,
       xpToNext: existing.xpToNext,
       hp: existing.hp,
-      maxHp: existing.maxHp
+      maxHp: existing.maxHp,
+      atk: existing.atk
     };
+    let partyProgression = clone(existing.partyProgression || (existing.progression && existing.progression.partyProgression) || defaultPartyProgression());
 
     if (mode === 'sandbox') {
       chapter = 0;
@@ -398,8 +460,10 @@
           xp: snap.xp,
           xpToNext: snap.xpToNext,
           hp: snap.hp,
-          maxHp: snap.maxHp
+          maxHp: snap.maxHp,
+          atk: snap.atk
         };
+        if (snap.partyProgression) partyProgression = clone(snap.partyProgression);
         flags = normalizeFlags(snap.storyFlags);
         inventory = normalizeInventory(snap.inventory);
         unlockedZones = normalizeZoneList(snap.unlockedZones, unlockedZones.concat([zone]));
@@ -407,11 +471,11 @@
       }
     }
 
-    const characters = clone((existing.progression && existing.progression.characters) || {});
-    roster().forEach(c => {
-      if (!characters[c.kind]) characters[c.kind] = clone(stats);
+    const characters = defaultPartyProgression();
+    Object.keys(characters).forEach(id => {
+      if (partyProgression[id]) characters[id] = normalizeStats(partyProgression[id], defaultStats());
     });
-    characters[character] = clone(stats);
+    characters[character] = normalizeStats(stats, characters[character]);
 
     return normalizeSave({
       version: SAVE_VERSION,
@@ -419,13 +483,16 @@
       chapter,
       zone,
       character,
+      partyProgression: characters,
       progression: {
         level: stats.level,
         xp: stats.xp,
         xpToNext: stats.xpToNext,
         hp: stats.hp,
         maxHp: stats.maxHp,
-        characters
+        atk: stats.atk,
+        characters,
+        partyProgression: clone(characters)
       },
       unlockedZones,
       unlockedChapters,
@@ -471,6 +538,13 @@
     }
     if (global.Ravenloft && global.Ravenloft.enterChapter1) {
       global.Ravenloft.enterChapter1(data.zone || 'woods', { save: data });
+      const live = global.Chapter1 && Chapter1.player;
+      if (live && data.partyProgression && data.partyProgression[data.character]) {
+        const saved = data.partyProgression[data.character];
+        if (live.xp !== saved.xp || live.level !== saved.level || live.hp !== saved.hp || live.atk !== saved.atk) {
+          if (Chapter1.applySaveState) Chapter1.applySaveState(data);
+        }
+      }
       return true;
     }
     return false;
@@ -525,8 +599,12 @@
     });
     const levelTag = document.querySelector('.levelTag');
     if (levelTag) {
-      const live = global.Chapter1 && Chapter1.player ? Chapter1.player.level : null;
-      const level = live || (save && save.level) || 1;
+      const activeId = currentCharacterId();
+      const liveParty = global.Chapter1 && Chapter1.partyProgression ? Chapter1.partyProgression : null;
+      const savedParty = save && (save.partyProgression || (save.progression && save.progression.partyProgression));
+      const live = liveParty && liveParty[activeId] ? liveParty[activeId].level : null;
+      const saved = savedParty && savedParty[activeId] ? savedParty[activeId].level : null;
+      const level = live || saved || (save && save.character === activeId ? save.level : null) || 1;
       levelTag.textContent = 'Level ' + level;
     }
     if (save && global.Ravenloft && (global.Ravenloft.mode === 'select' || global.Ravenloft.mode === 'title')) {
@@ -712,6 +790,9 @@
     closeSaveModal,
     xpToNextForLevel,
     maxHpForLevel,
+    atkForLevel,
+    defaultStats,
+    defaultPartyProgression,
     get lastSave() { return lastSave ? clone(lastSave) : load(); },
     get modalOpen() { return saveModalOpen; }
   };

@@ -178,6 +178,7 @@
   #ch1XpFill { height: 100%; background: #6a4cff; width: 0%; }
   .ch1Meta { font-size: 10px; color: #d8d0c0; margin-top: 2px; }
   #ch1Attack { font-size: 10px; color: #c9a227; margin-top: 2px; }
+  #ch1Atk { font-size: 10px; color: #ffe9a0; margin-top: 2px; }
   #ch1Zone { font-size: 10px; color: #8a8070; }
   #ch1Banner {
     position: absolute;
@@ -344,21 +345,52 @@
     pointer-events: none;
   }
   #chapterActions {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+    display: grid;
+    grid-template-columns: minmax(92px, 1fr) minmax(118px, 1.2fr);
+    gap: 6px;
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
   }
   #chapterActions button {
     margin: 0;
-    min-width: 108px;
+    min-width: 92px;
     min-height: 48px;
-    font-size: 15px;
+    font-size: 13px;
+    padding: 4px 6px;
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
+  }
+  .skillBtn {
+    position: relative;
+    overflow: hidden;
+    min-width: 118px !important;
+    font-size: 11px !important;
+    line-height: 1.15;
+    border-color: #6a5a28;
+    background: #241e14;
+    color: #ffe9a0;
+  }
+  .skillBtn.locked {
+    border-color: #3a3a46;
+    background: #16161e;
+    color: #8a8490;
+  }
+  .skillBtn.cooling { color: #c8c0b0; }
+  .skillBtn .skillLabel {
+    position: relative;
+    z-index: 1;
+    display: block;
+  }
+  .skillBtn .cdFill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: var(--cd, 0%);
+    background: rgba(201, 162, 39, 0.32);
+    pointer-events: none;
   }
   #sandboxControls button {
     min-width: 64px;
@@ -872,7 +904,7 @@
       font-size: 14px;
       padding: 5px 10px;
     }
-    #chapterControls { width: min(360px, 100%); gap: 12px; }
+    #chapterControls { width: min(420px, 100%); gap: 10px; }
     #dpad {
       grid-template-columns: repeat(3, 34px);
       grid-template-rows: repeat(3, 34px);
@@ -880,12 +912,13 @@
     }
     #dpad button, #dpadHub { width: 34px; height: 34px; font-size: 13px; }
     #dpadHub { box-shadow: inset 0 0 0 6px #101018; }
-    #chapterActions { gap: 6px; }
+    #chapterActions { gap: 4px; grid-template-columns: minmax(78px, 1fr) minmax(112px, 1.25fr); }
     #chapterActions button {
-      min-width: 92px;
+      min-width: 78px;
       min-height: 34px;
-      font-size: 13px;
+      font-size: 12px;
     }
+    .skillBtn { min-width: 112px !important; font-size: 10px !important; min-height: 34px; }
     .footerLine { margin-top: 2px; }
     .hint { font-size: 10px; }
   }
@@ -902,7 +935,8 @@
       gap: 2px;
     }
     #dpad button, #dpadHub { width: 30px; height: 30px; font-size: 12px; }
-    #chapterActions button { min-height: 30px; min-width: 86px; font-size: 12px; }
+    #chapterActions button { min-height: 28px; min-width: 74px; font-size: 11px; }
+    .skillBtn { min-height: 28px; min-width: 108px !important; font-size: 9px !important; }
     #sandboxControls button { min-height: 30px; padding: 4px 10px; }
   }
   @media (max-width: 720px) {
@@ -942,7 +976,7 @@
     }
     #ch1Portrait { width: 28px; height: 28px; }
     #ch1Name { font-size: 10px; }
-    #ch1Status, #ch1Attack, #ch1Zone, .ch1Meta { font-size: 8px; }
+    #ch1Status, #ch1Attack, #ch1Atk, #ch1Zone, .ch1Meta { font-size: 8px; }
     .ch1Bar { width: 72px; height: 5px; }
     #ch1Banner { font-size: 10px; bottom: 8px; }
     #ch1Dialogue { bottom: 8px; padding: 6px 8px 8px; }
@@ -959,13 +993,15 @@
     .continueTitle { font-size: 14px; }
     .continueSub { font-size: 10px; }
     #sandboxControls button { min-width: 52px; padding: 8px 10px; }
-    #chapterControls { width: 100%; padding: 0 4px; gap: 10px; }
+    #chapterControls { width: 100%; padding: 0 4px; gap: 8px; }
     #dpad {
-      grid-template-columns: repeat(3, 48px);
-      grid-template-rows: repeat(3, 48px);
+      grid-template-columns: repeat(3, 46px);
+      grid-template-rows: repeat(3, 46px);
     }
-    #dpad button, #dpadHub { width: 48px; height: 48px; }
-    #chapterActions button { min-width: 96px; min-height: 44px; font-size: 14px; }
+    #dpad button, #dpadHub { width: 46px; height: 46px; }
+    #chapterActions { grid-template-columns: minmax(72px, 0.9fr) minmax(108px, 1.2fr); gap: 5px; }
+    #chapterActions button { min-width: 72px; min-height: 40px; font-size: 12px; }
+    .skillBtn { min-width: 108px !important; min-height: 40px; font-size: 10px !important; }
   }
 </style>
 </head>
@@ -1023,6 +1059,7 @@
       <div class="ch1Meta" id="ch1HpText">12/12</div>
       <div class="ch1Bar"><div id="ch1XpFill"></div></div>
       <div class="ch1Meta" id="ch1XpText">0 / 100 XP</div>
+      <div id="ch1Atk">ATK 2</div>
       <div id="ch1Attack">Broadsword Cleave</div>
       <div id="ch1Zone">Ch. 1 · Svalich Woods</div>
     </div>
@@ -1066,12 +1103,20 @@
       </div>
       <div id="chapterActions">
         <button id="interactBtn" type="button">Inspect</button>
+        <button id="skillKBtn" class="skillBtn locked" type="button">
+          <span class="cdFill"></span>
+          <span class="skillLabel">Lv 2: Second Wind</span>
+        </button>
         <button id="chAttackBtn" type="button">Attack</button>
+        <button id="skillLBtn" class="skillBtn locked" type="button">
+          <span class="cdFill"></span>
+          <span class="skillLabel">Lv 3: Action Surge</span>
+        </button>
       </div>
     </div>
   </div>
   <div class="footerLine">
-    <div class="hint" id="playHint">Arrows/WASD move • Space jump • J attack • G aggro • 1-7 switch</div>
+    <div class="hint" id="playHint">Arrows/WASD move • Space jump • J attack • K/L skills • G aggro • 1-7 switch</div>
     <div class="footerLinks">
       <span id="saveFlash" hidden>Saved</span>
       <button id="playSaveBtn" class="notesLink" type="button">save / load</button>
