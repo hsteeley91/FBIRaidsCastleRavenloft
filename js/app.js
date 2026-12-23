@@ -527,6 +527,7 @@
   if (skillKBtn) {
     skillKBtn.addEventListener('pointerdown', e => {
       e.preventDefault();
+      if (skillKBtn.getAttribute('aria-disabled') === 'true') return;
       if (mode === 'arena' && window.Arena) Arena.queueSkill('k');
       else if (mode === 'chapter1' && window.Chapter1) Chapter1.queueSkill('k');
     });
@@ -534,6 +535,7 @@
   if (skillLBtn) {
     skillLBtn.addEventListener('pointerdown', e => {
       e.preventDefault();
+      if (skillLBtn.getAttribute('aria-disabled') === 'true') return;
       if (mode === 'arena' && window.Arena) Arena.queueSkill('l');
       else if (mode === 'chapter1' && window.Chapter1) Chapter1.queueSkill('l');
     });
