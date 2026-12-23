@@ -65,6 +65,45 @@
           spawn: { wx: 10.45, wy: 4.55, facingX: 0, facingY: 1 }
         }
       ]
+    },
+    '2': {
+      id: '2',
+      chapterParam: '2',
+      action: 'chapter2',
+      title: 'Chapter 2: Village of Barovia',
+      defaultZone: 'village_square',
+      zones: [
+        {
+          id: 'village_square',
+          label: 'Village Square',
+          zoneNum: 1,
+          spawn: { wx: 12.35, wy: 16.45, facingX: 0, facingY: -1 }
+        },
+        {
+          id: 'blood_of_the_vine',
+          label: 'Blood of the Vine',
+          zoneNum: 2,
+          spawn: { wx: 9.45, wy: 12.15, facingX: 0, facingY: -1 }
+        },
+        {
+          id: 'burgomaster_mansion',
+          label: "Burgomaster's Mansion",
+          zoneNum: 3,
+          spawn: { wx: 11.45, wy: 16.55, facingX: 0, facingY: -1 }
+        },
+        {
+          id: 'barovia_church',
+          label: 'Church of Barovia',
+          zoneNum: 4,
+          spawn: { wx: 10.45, wy: 16.35, facingX: 0, facingY: -1 }
+        },
+        {
+          id: 'barovia_undercroft',
+          label: 'Church Undercroft',
+          zoneNum: 5,
+          spawn: { wx: 8.45, wy: 12.35, facingX: 1, facingY: 0 }
+        }
+      ]
     }
   };
 
@@ -75,7 +114,12 @@
     '1': '1',
     ch1: '1',
     chapter1: '1',
-    deathhouse: '1'
+    deathhouse: '1',
+    '2': '2',
+    ch2: '2',
+    chapter2: '2',
+    barovia: '2',
+    village: '2'
   };
 
   const ZONE_ALIASES = {
@@ -85,7 +129,6 @@
     outskirts: 'outskirts',
     barovia: 'outskirts',
     village: 'outskirts',
-    '2': 'outskirts',
     death_house_1f: 'death_house_1f',
     deathhouse1f: 'death_house_1f',
     death_house: 'death_house_1f',
@@ -120,7 +163,22 @@
     ritualchamber: 'death_house_dungeon_2',
     dungeon2: 'death_house_dungeon_2',
     dhd2: 'death_house_dungeon_2',
-    '8': 'death_house_dungeon_2'
+    '8': 'death_house_dungeon_2',
+    village_square: 'village_square',
+    villagesquare: 'village_square',
+    square: 'village_square',
+    blood_of_the_vine: 'blood_of_the_vine',
+    bloodofthevine: 'blood_of_the_vine',
+    tavern: 'blood_of_the_vine',
+    burgomaster_mansion: 'burgomaster_mansion',
+    burgomastermansion: 'burgomaster_mansion',
+    mansion: 'burgomaster_mansion',
+    barovia_church: 'barovia_church',
+    baroviachurch: 'barovia_church',
+    church: 'barovia_church',
+    barovia_undercroft: 'barovia_undercroft',
+    baroviaundercroft: 'barovia_undercroft',
+    undercroft: 'barovia_undercroft'
   };
 
   function chapter(raw) {

@@ -103,6 +103,7 @@
   }
 
   function currentCharKind() {
+    if (global.Ravenloft && Ravenloft.mode === 'chapter2' && global.Chapter2 && Chapter2.player && Chapter2.player.kind) return Chapter2.player.kind;
     if (global.Chapter1 && Chapter1.player && Chapter1.player.kind) return Chapter1.player.kind;
     const idx = global.Ravenloft && global.Ravenloft.active != null ? global.Ravenloft.active : 0;
     const data = roster()[idx];
@@ -375,6 +376,7 @@
     myRole = 'fighter';
     myTeam = 'crimson';
     if (global.Chapter1 && Chapter1.syncPartyScale) Chapter1.syncPartyScale();
+    if (global.Chapter2 && Chapter2.syncPartyScale) Chapter2.syncPartyScale();
     if (ws) {
       try { ws.close(); } catch (err) {}
     }
@@ -430,6 +432,7 @@
       showConnectedUi();
       if (roomMode === 'arena' && global.Arena && Arena.handleNet) Arena.handleNet(msg);
       if (global.Chapter1 && Chapter1.syncPartyScale) Chapter1.syncPartyScale();
+      if (global.Chapter2 && Chapter2.syncPartyScale) Chapter2.syncPartyScale();
       if (roomMode !== 'arena' && !isHost()) {
         const host = hostPlayerFrom(players, hostId);
         if (host && host.zone) syncGuestToHostZone(host.zone);
@@ -479,6 +482,7 @@
     }
     if (msg.type === 'attack' || msg.type === 'skill') {
       if (roomMode === 'arena' && global.Arena && Arena.handleNet) Arena.handleNet(msg);
+      else if (global.Ravenloft && Ravenloft.mode === 'chapter2' && global.Chapter2 && Chapter2.applyCoopAction) Chapter2.applyCoopAction(msg);
       else if (global.Chapter1 && Chapter1.applyCoopAction) Chapter1.applyCoopAction(msg);
       return;
     }
@@ -497,11 +501,13 @@
       return;
     }
     if (msg.type === 'enemy_hit') {
-      if (isHost() && global.Chapter1 && Chapter1.applyCoopEnemyHit) Chapter1.applyCoopEnemyHit(msg);
+      if (isHost() && global.Ravenloft && Ravenloft.mode === 'chapter2' && global.Chapter2 && Chapter2.applyCoopEnemyHit) Chapter2.applyCoopEnemyHit(msg);
+      else if (isHost() && global.Chapter1 && Chapter1.applyCoopEnemyHit) Chapter1.applyCoopEnemyHit(msg);
       return;
     }
     if (msg.type === 'enemies_sync') {
-      if (!isHost() && global.Chapter1 && Chapter1.applyCoopEnemies) Chapter1.applyCoopEnemies(msg.enemies || []);
+      if (!isHost() && global.Ravenloft && Ravenloft.mode === 'chapter2' && global.Chapter2 && Chapter2.applyCoopEnemies) Chapter2.applyCoopEnemies(msg.enemies || []);
+      else if (!isHost() && global.Chapter1 && Chapter1.applyCoopEnemies) Chapter1.applyCoopEnemies(msg.enemies || []);
       return;
     }
     if (msg.type === 'party_heal') {
@@ -510,8 +516,12 @@
     }
     if (msg.type === 'zone_change') {
       if (!msg.zone) return;
-      if (!isHost() && global.Chapter1 && Chapter1.applyCoopZone) {
+      if (!isHost() && global.Ravenloft && Ravenloft.mode === 'chapter2' && global.Chapter2 && Chapter2.applyCoopZone) {
+        Chapter2.applyCoopZone(msg.zone);
+      } else if (!isHost() && global.Chapter1 && Chapter1.applyCoopZone) {
         Chapter1.applyCoopZone(msg.zone);
+      } else if (isHost() && msg.playerId && msg.playerId !== playerId && global.Ravenloft && Ravenloft.mode === 'chapter2' && global.Chapter2 && Chapter2.zoneId !== msg.zone) {
+        if (Chapter2.warpToZone) Chapter2.warpToZone(msg.zone);
       } else if (isHost() && msg.playerId && msg.playerId !== playerId && global.Chapter1 && Chapter1.zoneId !== msg.zone) {
         if (Chapter1.warpToZone) Chapter1.warpToZone(msg.zone);
       }
@@ -573,7 +583,7 @@
         type: 'host',
         name: playerName(),
         char: currentCharKind(),
-        zone: (global.Chapter1 && Chapter1.zoneId) || 'woods'
+        zone: (global.Ravenloft && Ravenloft.mode === 'chapter2' && global.Chapter2 && Chapter2.zoneId) || (global.Chapter1 && Chapter1.zoneId) || 'woods'
       });
     });
   }
@@ -633,7 +643,7 @@
         room: room,
         name: playerName(),
         char: currentCharKind(),
-        zone: (global.Chapter1 && Chapter1.zoneId) || 'woods'
+        zone: (global.Ravenloft && Ravenloft.mode === 'chapter2' && global.Chapter2 && Chapter2.zoneId) || (global.Chapter1 && Chapter1.zoneId) || 'woods'
       });
     });
   }
@@ -662,6 +672,8 @@
   function chapterZoneId(raw) {
     if (!raw || raw === 'arena') return null;
     if (global.RavenloftZones && RavenloftZones.zone) {
+      const ch2 = RavenloftZones.zone('2', raw);
+      if (ch2 && ch2.id) return ch2.id;
       const def = RavenloftZones.zone('1', raw);
       return def && def.id ? def.id : null;
     }
@@ -678,6 +690,11 @@
     if (!connected || roomMode !== 'coop' || isHost()) return;
     const target = chapterZoneId(zone);
     if (!target) return;
+    if (global.Ravenloft && Ravenloft.mode === 'chapter2' && global.Chapter2 && Chapter2.running) {
+      if (Chapter2.zoneId === target) return;
+      if (Chapter2.applyCoopZone) Chapter2.applyCoopZone(target);
+      return;
+    }
     if (!global.Chapter1 || !Chapter1.running) return;
     if (Chapter1.zoneId === target) return;
     if (Chapter1.applyCoopZone) Chapter1.applyCoopZone(target);
@@ -697,6 +714,16 @@
     const hostZone = hostZoneFrom(msg);
     const startZone = (!isHost() && hostZone) ? hostZone : (urlZone || undefined);
     if (global.Chapter1 && Chapter1.syncPartyScale) Chapter1.syncPartyScale();
+    if (global.Chapter2 && Chapter2.syncPartyScale) Chapter2.syncPartyScale();
+    const ch2Zone = startZone && global.RavenloftZones && RavenloftZones.zone('2', startZone);
+    if (ch2Zone || (global.Ravenloft && Ravenloft.mode === 'chapter2')) {
+      if (global.Ravenloft && global.Ravenloft.mode !== 'chapter2' && global.Ravenloft.enterChapter2) {
+        global.Ravenloft.enterChapter2(ch2Zone ? ch2Zone.id : startZone);
+      } else if (!isHost()) {
+        syncGuestToHostZone(hostZone);
+      }
+      return;
+    }
     if (global.Ravenloft && global.Ravenloft.mode !== 'chapter1' && global.Ravenloft.enterChapter1) {
       global.Ravenloft.enterChapter1(startZone);
     } else if (!isHost()) {
@@ -734,11 +761,13 @@
   }
 
   function maybeSendState() {
-    if (!connected || roomMode === 'arena' || !global.Chapter1 || !Chapter1.running || !Chapter1.player) return;
+    const live = (global.Ravenloft && Ravenloft.mode === 'chapter2' && global.Chapter2 && Chapter2.running) ? Chapter2
+      : ((global.Chapter1 && Chapter1.running) ? Chapter1 : null);
+    if (!connected || roomMode === 'arena' || !live || !live.player) return;
     const now = Date.now();
     if (now - lastStateSent < STATE_HZ_MS) return;
     lastStateSent = now;
-    const p = Chapter1.player;
+    const p = live.player;
     send({
       type: 'state',
       wx: p.wx, wy: p.wy,
@@ -746,7 +775,7 @@
       moving: !!p.moving, walkT: p.walkT || 0,
       attacking: !!p.attacking, attackT: p.attackFrameT || 0, attackFrame: p.attackFrame || 0,
       hp: p.hp, maxHp: p.maxHp, level: p.level,
-      downed: !!p.downed, zone: Chapter1.zoneId || 'woods'
+      downed: !!p.downed, zone: live.zoneId || (live === Chapter2 ? 'village_square' : 'woods')
     });
   }
 

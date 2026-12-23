@@ -72,8 +72,8 @@
   function combatState() {
     const current = mode();
     const attacks = typeof ATTACKS !== 'undefined' ? ATTACKS : {};
-    if (current === 'chapter1' && global.Chapter1 && Chapter1.player) {
-      const p = Chapter1.player;
+    if ((current === 'chapter1' && global.Chapter1 && Chapter1.player) || (current === 'chapter2' && global.Chapter2 && Chapter2.player)) {
+      const p = current === 'chapter2' ? Chapter2.player : Chapter1.player;
       return {
         mode: current,
         kind: p.kind,
@@ -327,7 +327,7 @@
   function showTip(btn) {
     if (!btn || modalOpen()) return;
     const current = mode();
-    if (current !== 'sandbox' && current !== 'chapter1' && current !== 'arena') return;
+    if (current !== 'sandbox' && current !== 'chapter1' && current !== 'chapter2' && current !== 'arena') return;
     if (btn.hidden || btn.offsetParent === null) return;
     activeBtn = btn;
     render(btn);

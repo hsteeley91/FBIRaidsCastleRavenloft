@@ -29,8 +29,9 @@
       id: 'ch2',
       title: 'Chapter 2: Village of Barovia',
       subtitle: 'Mad Mary, Bildrath, and the Blood of the Vine',
-      status: 'Locked',
-      playable: false
+      status: 'Playable',
+      playable: true,
+      action: 'chapter2'
     },
     {
       id: 'ch3',
@@ -89,24 +90,25 @@
     if (els.shell) els.shell.hidden = next === 'title' || next === 'select' || next === 'cutscene';
     els.stage.hidden = next === 'title' || next === 'select' || next === 'cutscene';
     els.ui.hidden = next === 'title' || next === 'select' || next === 'cutscene';
-    els.chaptersBtn.hidden = next !== 'sandbox' && next !== 'chapter1' && next !== 'arena';
-    if (els.zoneSelect) els.zoneSelect.hidden = next !== 'chapter1';
-    if (els.ch1Hud) els.ch1Hud.hidden = next !== 'chapter1';
+    els.chaptersBtn.hidden = next !== 'sandbox' && next !== 'chapter1' && next !== 'chapter2' && next !== 'arena';
+    if (els.zoneSelect) els.zoneSelect.hidden = next !== 'chapter1' && next !== 'chapter2';
+    if (els.ch1Hud) els.ch1Hud.hidden = next !== 'chapter1' && next !== 'chapter2';
     const inventoryBtn = document.getElementById('inventoryBtn');
-    if (inventoryBtn) inventoryBtn.hidden = next !== 'chapter1';
-    if (next !== 'chapter1' && window.RavenloftInventory && RavenloftInventory.close) RavenloftInventory.close();
+    if (inventoryBtn) inventoryBtn.hidden = next !== 'chapter1' && next !== 'chapter2';
+    if (next !== 'chapter1' && next !== 'chapter2' && window.RavenloftInventory && RavenloftInventory.close) RavenloftInventory.close();
     if (window.RavenloftInventory && RavenloftInventory.sync) RavenloftInventory.sync();
     els.aggroBtn.hidden = next !== 'sandbox';
     if (els.jumpBtn) els.jumpBtn.hidden = next !== 'sandbox';
     if (els.hint) {
       els.hint.textContent = next === 'arena'
         ? 'WASD/Arrows move • J attack • K/L skills • pick team in lobby • 1-7 switch'
-        : next === 'chapter1'
+        : (next === 'chapter1' || next === 'chapter2')
         ? 'WASD/Arrows move (north is up) • J attack • K/L skills • E inspect • I inventory • 1-7 switch'
         : 'Arrows/WASD move • Space jump • J attack • K/L skills • G aggro • 1-7 switch';
     }
     if (next === 'select') {
       Chapter1.stop();
+      if (window.Chapter2) Chapter2.stop();
       if (window.Arena) Arena.stop();
       if (window.Sandbox) Sandbox.pause();
       if (window.RavenloftCutscene) RavenloftCutscene.stop();
@@ -128,7 +130,9 @@
     els.portrait.alt = data.name + ' portrait';
     els.name.textContent = data.name;
     els.attack.textContent = spec.label;
-    const liveParty = window.Chapter1 && Chapter1.partyProgression ? Chapter1.partyProgression : null;
+    const liveParty = (window.Chapter2 && Chapter2.running && Chapter2.partyProgression)
+      ? Chapter2.partyProgression
+      : (window.Chapter1 && Chapter1.partyProgression ? Chapter1.partyProgression : null);
     const save = window.RavenloftSave ? RavenloftSave.load() : null;
     const savedParty = save && (save.partyProgression || (save.progression && save.progression.partyProgression));
     const party = liveParty || savedParty || {};
@@ -160,13 +164,14 @@
         '<div class="chapterTitle">' + ch.title + '</div>' +
         '<div class="chapterSub">' + ch.subtitle + '</div>';
       card.appendChild(launch);
-      const zoneChapter = ch.action === 'chapter1' && window.RavenloftZones
-        ? window.RavenloftZones.chapter('1')
+      const zoneChapter = (ch.action === 'chapter1' || ch.action === 'chapter2') && window.RavenloftZones
+        ? window.RavenloftZones.chapter(ch.action === 'chapter2' ? '2' : '1')
         : null;
       if (ch.playable) {
         launch.addEventListener('click', () => {
           if (ch.action === 'sandbox') enterSandbox();
           if (ch.action === 'chapter1') enterChapter1();
+          if (ch.action === 'chapter2') enterChapter2();
           if (ch.action === 'arena') enterArena();
         });
       }
@@ -180,7 +185,8 @@
           b.addEventListener('click', e => {
             e.preventDefault();
             e.stopPropagation();
-            enterChapter1(z.id);
+            if (ch.action === 'chapter2') enterChapter2(z.id);
+            else enterChapter1(z.id);
           });
           pills.appendChild(b);
         });
@@ -272,7 +278,8 @@
 
   function fillZoneSelect() {
     if (!els.zoneSelect || !window.RavenloftZones) return;
-    const ch = window.RavenloftZones.chapter('1');
+    const chapterKey = mode === 'chapter2' ? '2' : '1';
+    const ch = window.RavenloftZones.chapter(chapterKey);
     els.zoneSelect.innerHTML = '';
     (ch && ch.zones ? ch.zones : []).forEach(z => {
       const opt = document.createElement('option');
@@ -280,11 +287,21 @@
       opt.textContent = z.label;
       els.zoneSelect.appendChild(opt);
     });
-    if (window.Chapter1 && Chapter1.zoneId) els.zoneSelect.value = Chapter1.zoneId;
+    if (mode === 'chapter2' && window.Chapter2 && Chapter2.zoneId) els.zoneSelect.value = Chapter2.zoneId;
+    else if (window.Chapter1 && Chapter1.zoneId) els.zoneSelect.value = Chapter1.zoneId;
   }
 
   let lastSyncedZoneId = null;
   function syncZoneUi() {
+    if (mode === 'chapter2' && window.Chapter2) {
+      const zoneId = Chapter2.zoneId || 'village_square';
+      if (els.zoneSelect && els.zoneSelect.value !== zoneId) els.zoneSelect.value = zoneId;
+      if (lastSyncedZoneId !== zoneId) {
+        lastSyncedZoneId = zoneId;
+        writePlayUrl('2', zoneId);
+      }
+      return;
+    }
     if (mode !== 'chapter1' || !window.Chapter1) return;
     const zoneId = Chapter1.zoneId || 'woods';
     if (els.zoneSelect && els.zoneSelect.value !== zoneId) els.zoneSelect.value = zoneId;
@@ -297,6 +314,7 @@
   function enterSelect() {
     if (window.Sandbox) Sandbox.pause();
     Chapter1.stop();
+    if (window.Chapter2) Chapter2.stop();
     if (window.Arena) Arena.stop();
     if (window.RavenloftCutscene) RavenloftCutscene.stop();
     els.canvas.width = 800;
@@ -312,6 +330,7 @@
   function enterSandbox() {
     if (window.Coop && Coop.leaveIfMismatched) Coop.leaveIfMismatched('coop');
     Chapter1.stop();
+    if (window.Chapter2) Chapter2.stop();
     if (window.Arena) Arena.stop();
     els.canvas.width = 800;
     els.canvas.height = 400;
@@ -345,6 +364,7 @@
     if (window.Coop && Coop.leaveIfMismatched) Coop.leaveIfMismatched('arena');
     if (window.Sandbox) Sandbox.pause();
     Chapter1.stop();
+    if (window.Chapter2) Chapter2.stop();
     setMode('arena');
     if (window.Sandbox && Sandbox.ensureCharButtons) Sandbox.ensureCharButtons();
     if (window.Arena) Arena.start(opts || {});
@@ -362,6 +382,10 @@
       if (window.RavenloftSave) RavenloftSave.autosave('cutscene');
       Chapter1.stop();
     }
+    if (window.Chapter2 && Chapter2.running) {
+      if (window.RavenloftSave) RavenloftSave.autosave('cutscene');
+      Chapter2.stop();
+    }
     setMode('cutscene');
     const url = new URL(window.location.href);
     url.searchParams.set('cutscene', 'ch1_to_ch2');
@@ -370,10 +394,46 @@
     if (window.RavenloftCutscene) RavenloftCutscene.start(opts || {});
   }
 
+  function chapter2SaveToResume(opts) {
+    if (opts && opts.save) return opts.save;
+    if (opts && opts.fresh) return null;
+    if (!window.RavenloftSave) return null;
+    const existing = RavenloftSave.load();
+    if (existing && (Number(existing.chapter) === 2 || Number(existing.chapter) === 1)) return existing;
+    return null;
+  }
+
+  function enterChapter2(zoneId, opts) {
+    if (window.Coop && Coop.leaveIfMismatched) Coop.leaveIfMismatched('coop');
+    if (window.Sandbox) Sandbox.pause();
+    if (window.Arena) Arena.stop();
+    Chapter1.stop();
+    const save = chapter2SaveToResume(opts);
+    if (save) applySavedCharacter(save);
+    setMode('chapter2');
+    if (window.Sandbox && Sandbox.ensureCharButtons) Sandbox.ensureCharButtons();
+    const resolved = window.RavenloftZones
+      ? window.RavenloftZones.zone('2', zoneId || (save && Number(save.chapter) === 2 ? save.zone : null))
+      : null;
+    Chapter2.start({
+      zone: resolved ? resolved.id : (zoneId || 'village_square'),
+      save: save,
+      skipAutosave: !!(opts && opts.skipAutosave)
+    });
+    fillZoneSelect();
+    lastSyncedZoneId = Chapter2.zoneId || 'village_square';
+    writePlayUrl('2', lastSyncedZoneId);
+    if (!window.Ravenloft.loopStarted) {
+      window.Ravenloft.loopStarted = true;
+      requestAnimationFrame(loop);
+    }
+  }
+
   function enterChapter1(zoneId, opts) {
     if (window.Coop && Coop.leaveIfMismatched) Coop.leaveIfMismatched('coop');
     if (window.Sandbox) Sandbox.pause();
     if (window.Arena) Arena.stop();
+    if (window.Chapter2) Chapter2.stop();
     const save = chapter1SaveToResume(opts);
     if (save) applySavedCharacter(save);
     setMode('chapter1');
@@ -403,6 +463,10 @@
       Chapter1.update();
       Chapter1.draw();
       syncZoneUi();
+    } else if (mode === 'chapter2' && window.Chapter2) {
+      Chapter2.update();
+      Chapter2.draw();
+      syncZoneUi();
     } else if (mode === 'arena' && window.Arena) {
       Arena.update();
       Arena.draw();
@@ -421,9 +485,19 @@
   window.Ravenloft.enterSelect = enterSelect;
   window.Ravenloft.enterSandbox = enterSandbox;
   window.Ravenloft.enterChapter1 = enterChapter1;
+  window.Ravenloft.enterChapter2 = enterChapter2;
   window.Ravenloft.enterCutscene = enterCutscene;
   window.Ravenloft.enterArena = enterArena;
   window.Ravenloft.warpToZone = function (zoneId) {
+    if (mode === 'chapter2' && window.Chapter2) {
+      const ok = Chapter2.warpToZone(zoneId);
+      if (ok) {
+        fillZoneSelect();
+        lastSyncedZoneId = Chapter2.zoneId || 'village_square';
+        writePlayUrl('2', lastSyncedZoneId);
+      }
+      return ok;
+    }
     if (mode !== 'chapter1' || !window.Chapter1) return false;
     const ok = Chapter1.warpToZone(zoneId);
     if (ok) {
@@ -450,6 +524,7 @@
     if (mode === 'select') renderSelect();
     if (mode === 'sandbox') writePlayUrl('sandbox');
     if (mode === 'chapter1' && window.Chapter1) writePlayUrl('1', Chapter1.zoneId || 'woods');
+    if (mode === 'chapter2' && window.Chapter2) writePlayUrl('2', Chapter2.zoneId || 'village_square');
     if (mode === 'arena') {
       writePlayUrl('arena');
       if (window.Arena && Arena.pickHero) {
@@ -458,14 +533,14 @@
         else if (data && !Arena.player) Arena.pickHero(data.kind);
       }
     }
-    if (window.RavenloftSave && (mode === 'sandbox' || mode === 'chapter1' || mode === 'select')) {
+    if (window.RavenloftSave && (mode === 'sandbox' || mode === 'chapter1' || mode === 'chapter2' || mode === 'select')) {
       RavenloftSave.autosave('character');
     }
   };
 
   if (els.zoneSelect) {
     els.zoneSelect.addEventListener('change', () => {
-      if (mode === 'chapter1') window.Ravenloft.warpToZone(els.zoneSelect.value);
+      if (mode === 'chapter1' || mode === 'chapter2') window.Ravenloft.warpToZone(els.zoneSelect.value);
     });
     els.zoneSelect.addEventListener('pointerdown', e => e.stopPropagation());
   }
@@ -533,6 +608,18 @@
       enterChapter1(urlZoneId || 'woods', { skipAutosave: true, fresh: true });
       return true;
     }
+    if (launch.chapter.action === 'chapter2') {
+      if (mode === 'chapter2' && window.Chapter2 && Chapter2.running) return true;
+      const save = window.RavenloftSave ? RavenloftSave.load() : null;
+      const urlZoneId = launch.zoneRaw && launch.zone ? launch.zone.id : null;
+      if (save) {
+        enterChapter2(urlZoneId || (Number(save.chapter) === 2 ? save.zone : 'village_square'), { save: save });
+        if (launch.charIndex >= 0) switchChar(launch.charIndex);
+        return true;
+      }
+      enterChapter2(urlZoneId || 'village_square', { skipAutosave: true, fresh: true });
+      return true;
+    }
     return false;
   }
 
@@ -555,30 +642,36 @@
 
   window.addEventListener('keydown', e => {
     if (mode === 'cutscene' && window.RavenloftCutscene && RavenloftCutscene.handleKey(e)) return;
-    if ((mode === 'chapter1' || mode === 'arena') && (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    if ((mode === 'chapter1' || mode === 'chapter2' || mode === 'arena') && (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
     }
     if (window.Ravenloft && (window.Ravenloft.saveModalOpen || window.Ravenloft.coopModalOpen || window.Ravenloft.inventoryModalOpen)) return;
     if (window.Ravenloft && window.Ravenloft.stairModalOpen) {
-      if (window.Chapter1 && Chapter1.handleStairKey) Chapter1.handleStairKey(e);
+      if (mode === 'chapter2' && window.Chapter2 && Chapter2.handleStairKey) Chapter2.handleStairKey(e);
+      else if (window.Chapter1 && Chapter1.handleStairKey) Chapter1.handleStairKey(e);
       return;
     }
     if (mode === 'chapter1' && e.key.toLowerCase() === 'e') {
       Chapter1.queueInteract();
     }
-    if ((mode === 'chapter1' || mode === 'arena') && (e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 'l')) {
+    if (mode === 'chapter2' && window.Chapter2 && e.key.toLowerCase() === 'e') {
+      Chapter2.queueInteract();
+    }
+    if ((mode === 'chapter1' || mode === 'chapter2' || mode === 'arena') && (e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 'l')) {
       e.preventDefault();
       if (!e.repeat) {
         if (mode === 'arena' && window.Arena) Arena.queueSkill(e.key.toLowerCase());
+        else if (mode === 'chapter2' && window.Chapter2) Chapter2.queueSkill(e.key.toLowerCase());
         else Chapter1.queueSkill(e.key.toLowerCase());
       }
     }
   });
 
   els.canvas.addEventListener('pointerdown', e => {
-    if ((mode === 'chapter1' || mode === 'arena') && !window.Ravenloft.patchNotesOpen && !window.Ravenloft.saveModalOpen && !window.Ravenloft.coopModalOpen && !window.Ravenloft.inventoryModalOpen && !window.Ravenloft.stairModalOpen) {
+    if ((mode === 'chapter1' || mode === 'chapter2' || mode === 'arena') && !window.Ravenloft.patchNotesOpen && !window.Ravenloft.saveModalOpen && !window.Ravenloft.coopModalOpen && !window.Ravenloft.inventoryModalOpen && !window.Ravenloft.stairModalOpen) {
       e.preventDefault();
       if (mode === 'arena' && window.Arena) Arena.queueAttack();
+      else if (mode === 'chapter2' && window.Chapter2) Chapter2.queueAttack();
       else Chapter1.queueAttack();
     }
   });
@@ -587,6 +680,7 @@
     els.interactBtn.addEventListener('pointerdown', e => {
       e.preventDefault();
       if (mode === 'chapter1' && !(window.Ravenloft && window.Ravenloft.stairModalOpen)) Chapter1.queueInteract();
+      if (mode === 'chapter2' && window.Chapter2 && !(window.Ravenloft && window.Ravenloft.stairModalOpen)) Chapter2.queueInteract();
     });
   }
   const skillKBtn = document.getElementById('skillKBtn');
@@ -596,6 +690,7 @@
       e.preventDefault();
       if (skillKBtn.getAttribute('aria-disabled') === 'true') return;
       if (mode === 'arena' && window.Arena) Arena.queueSkill('k');
+      else if (mode === 'chapter2' && window.Chapter2) Chapter2.queueSkill('k');
       else if (mode === 'chapter1' && window.Chapter1) Chapter1.queueSkill('k');
     });
   }
@@ -604,6 +699,7 @@
       e.preventDefault();
       if (skillLBtn.getAttribute('aria-disabled') === 'true') return;
       if (mode === 'arena' && window.Arena) Arena.queueSkill('l');
+      else if (mode === 'chapter2' && window.Chapter2) Chapter2.queueSkill('l');
       else if (mode === 'chapter1' && window.Chapter1) Chapter1.queueSkill('l');
     });
   }
@@ -634,6 +730,7 @@
   bindHold(els.chRightBtn, () => { keys['arrowright'] = true; }, () => { keys['arrowright'] = false; });
   bindHold(els.chAttackBtn, () => {
     if (mode === 'arena' && window.Arena) Arena.queueAttack();
+    else if (mode === 'chapter2' && window.Chapter2) Chapter2.queueAttack();
     else if (mode === 'chapter1') Chapter1.queueAttack();
   });
   if (els.chAttackBtn) {

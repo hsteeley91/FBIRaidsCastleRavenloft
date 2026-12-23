@@ -1,7 +1,8 @@
 /* Chapter 1 → Chapter 2 gothic 16-bit cutscene */
 (function (global) {
   const CUTSCENE_ID = 'ch1_to_ch2';
-  const BEAT_MS = 7000;
+  const INTRO_MS = 3200;
+  const LOOP_MS = 4200;
   const SCENE_COUNT = 4;
   const PARTY = [
     { kind: 'ismark', name: 'Ismark' },
@@ -370,20 +371,29 @@
     }
   }
 
+  function sceneIntro() {
+    return Math.max(0, Math.min(1, (performance.now() - sceneStarted) / INTRO_MS));
+  }
+
+  function sceneLoop() {
+    return ((performance.now() - sceneStarted) % LOOP_MS) / LOOP_MS;
+  }
+
   function sceneProgress() {
-    return Math.max(0, Math.min(1, (performance.now() - sceneStarted) / BEAT_MS));
+    return sceneIntro();
   }
 
   function drawEscape() {
     const w = canvas.width;
     const h = canvas.height;
-    const p = sceneProgress();
-    const shake = Math.round(Math.sin(tick / 3) * (2 + p * 3));
+    const p = sceneIntro();
+    const loop = sceneLoop();
+    const shake = Math.round(Math.sin(tick / 3) * (2 + (0.45 + loop * 0.4) * 3));
     const shutter = Math.round(Math.sin(tick / 2.2) * 3);
     drawSky(false);
     drawDeathHouse(shake, shutter, true);
     drawStreet();
-    ctx.fillStyle = 'rgba(120, 16, 28, ' + (0.12 + p * 0.16) + ')';
+    ctx.fillStyle = 'rgba(120, 16, 28, ' + (0.14 + Math.sin(tick / 10) * 0.06) + ')';
     ctx.fillRect(0, 0, w, h);
     drawFogBank(1.1);
     drawParticles('escape');
@@ -394,10 +404,11 @@
       const delay = i * 0.07;
       const t = Math.max(0, Math.min(1, (burst - delay) / 0.55));
       const endX = w * 0.14 + i * (w * 0.105);
-      const x = doorX + (endX - doorX) * t;
+      const idle = t >= 1 ? Math.sin((tick + i * 8) / 18) * 1.4 : 0;
+      const x = doorX + (endX - doorX) * t + idle;
       const y = ground + (i % 2) * 5;
       drawSprite(member.kind, x, y, {
-        moving: t < 1,
+        moving: t < 1 || Math.floor(tick / 20) % 2 === 0,
         walkT: tick + i * 3,
         facing: 1,
         scale: canvas.width < 400 ? 0.68 : 0.88
@@ -479,7 +490,7 @@
   function drawDeathwish() {
     const w = canvas.width;
     const h = canvas.height;
-    const p = sceneProgress();
+    const p = sceneIntro();
     drawSky(true);
     drawStreet();
     drawFogBank(1);
@@ -509,8 +520,8 @@
     });
     const bladeY = p < 0.45
       ? Math.round(h * 0.10 + (p / 0.45) * (ground - 86 - h * 0.10))
-      : ground - 86;
-    drawDeathwishBlade(dinaX + 22, bladeY, p);
+      : ground - 86 + Math.round(Math.sin(tick / 12) * 2);
+    drawDeathwishBlade(dinaX + 22, bladeY, 0.55 + Math.sin(tick / 8) * 0.35);
     if (p > 0.55 && !gifted) persistMilestone();
     if (p > 0.55) {
       ctx.font = (canvas.width < 400 ? '11px' : '13px') + ' monospace';
@@ -527,16 +538,16 @@
   function drawFinale() {
     const w = canvas.width;
     const h = canvas.height;
-    const p = sceneProgress();
+    const p = sceneIntro();
     drawSky(true);
-    drawCastle(Math.min(1, 0.35 + p));
+    drawCastle(Math.min(1, 0.45 + p * 0.55));
     drawRoad();
-    drawFogBank(1.2 - p * 0.5);
+    drawFogBank(1.05 - Math.sin(tick / 28) * 0.12);
     drawParticles('mist');
     const ground = Math.round(h * 0.86);
     PARTY.forEach((member, i) => {
       drawSprite(member.kind, w * 0.28 + i * (w * 0.06), ground, {
-        moving: p < 0.7,
+        moving: true,
         walkT: tick + i * 2,
         facing: 1,
         scale: canvas.width < 400 ? 0.5 : 0.62
@@ -548,21 +559,24 @@
     return CAPTIONS[scene] || CAPTIONS[0];
   }
 
-  function updateCaption() {
+  function currentCaptionLine() {
     const lines = currentCaptions();
-    const line = lines[Math.min(captionIndex, lines.length - 1)] || '';
-    if (captionChars < line.length) {
-      captionChars += 1;
-      captionHold = 0;
-    } else {
-      captionHold++;
-      if (captionHold > 42 && captionIndex < lines.length - 1) {
-        captionIndex++;
-        captionChars = 0;
-        captionHold = 0;
-      }
-    }
+    return lines[Math.min(captionIndex, lines.length - 1)] || '';
+  }
+
+  function captionFullyShown() {
+    return captionChars >= currentCaptionLine().length;
+  }
+
+  function updateCaption() {
+    const line = currentCaptionLine();
+    if (captionChars < line.length) captionChars += 1;
     if (els.captionText) els.captionText.textContent = line.slice(0, captionChars);
+  }
+
+  function revealCaption() {
+    captionChars = currentCaptionLine().length;
+    if (els.captionText) els.captionText.textContent = currentCaptionLine();
   }
 
   function renderPips() {
@@ -579,6 +593,7 @@
     if (els.end) els.end.hidden = !show;
     if (els.controls) els.controls.hidden = !!show;
     if (els.caption) els.caption.hidden = !!show;
+    if (els.overlay) els.overlay.dataset.end = show ? '1' : '0';
   }
 
   function setScene(next) {
@@ -597,6 +612,17 @@
   function nextScene() {
     if (!running) return;
     if (scene >= SCENE_COUNT - 1) return;
+    if (!captionFullyShown()) {
+      revealCaption();
+      return;
+    }
+    const lines = currentCaptions();
+    if (captionIndex < lines.length - 1) {
+      captionIndex++;
+      captionChars = 0;
+      captionHold = 0;
+      return;
+    }
     if (scene === 2 && !gifted) persistMilestone();
     setScene(scene + 1);
   }
@@ -630,7 +656,6 @@
     tick++;
     tickParticles();
     updateCaption();
-    if (scene < SCENE_COUNT - 1 && performance.now() - sceneStarted >= BEAT_MS) nextScene();
     draw();
     raf = requestAnimationFrame(loop);
     return dt;
@@ -689,12 +714,23 @@
     if (els.skip) els.skip.addEventListener('click', e => { e.preventDefault(); skipToEnd(); });
     if (els.replay) els.replay.addEventListener('click', e => { e.preventDefault(); replay(); });
     if (els.replayEnd) els.replayEnd.addEventListener('click', e => { e.preventDefault(); replay(); });
+    if (els.caption) {
+      els.caption.addEventListener('click', e => {
+        e.preventDefault();
+        if (scene < SCENE_COUNT - 1) nextScene();
+      });
+      els.caption.addEventListener('pointerdown', e => e.stopPropagation());
+    }
     if (els.continueBtn) {
       els.continueBtn.addEventListener('click', e => {
         e.preventDefault();
         persistMilestone();
         stop();
-        if (global.Ravenloft && Ravenloft.enterSelect) Ravenloft.enterSelect();
+        if (global.Ravenloft && Ravenloft.enterChapter2) {
+          Ravenloft.enterChapter2('village_square');
+        } else if (global.Ravenloft && Ravenloft.enterSelect) {
+          Ravenloft.enterSelect();
+        }
       });
     }
     window.addEventListener('resize', () => {

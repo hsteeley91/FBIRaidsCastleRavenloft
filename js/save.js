@@ -53,6 +53,7 @@
     inspectedStorageRoom: false,
     inspectedBroomCloset: false,
     inspectedNursemaidSuite: false,
+    inspectedNursemaidMirror: false,
     inspectedNursery: false,
     lootedSwaddledBundle: false,
     inspectedThirdBalcony: false,
@@ -92,7 +93,31 @@
     lorghothDefeated: false,
     deathHouseCleared: false,
     deathwishGifted: false,
-    ch1Cleared: false
+    ch1Cleared: false,
+    inspectedTavernDoor: false,
+    inspectedBildrath: false,
+    lootedBildrathCrate: false,
+    inspectedMadMary: false,
+    lootedBlinskyDoll: false,
+    inspectedMorgantha: false,
+    refusedDreamPastry: false,
+    inspectedWestSign: false,
+    metIsmarkTavern: false,
+    metArik: false,
+    drankGrapemash: false,
+    metVistani: false,
+    lootedSealedLetter: false,
+    inspectedIreena: false,
+    inspectedKolyanCoffin: false,
+    mansionCleared: false,
+    lootedFuneralSigil: false,
+    metDonavich: false,
+    burialRiteDone: false,
+    inspectedChurchStair: false,
+    inspectedUndercroftStair: false,
+    heardDoruCry: false,
+    doruDefeated: false,
+    chapter2Cleared: false
   };
 
   let saveModalOpen = false;
@@ -309,17 +334,19 @@
       const ch = global.RavenloftZones.chapter(raw);
       if (ch && ch.id === 'sandbox') return 0;
       if (ch && ch.id === '1') return 1;
+      if (ch && ch.id === '2') return 2;
     }
     return 1;
   }
 
   function zoneIdFor(chapter, raw) {
     if (chapter === 0) return null;
-    if (raw == null || raw === '') return 'woods';
+    if (raw == null || raw === '') return chapter === 2 ? 'village_square' : 'woods';
     if (global.RavenloftZones) {
       const zn = global.RavenloftZones.zone(String(chapter), raw);
       if (zn) return zn.id;
     }
+    if (chapter === 2) return 'village_square';
     const key = String(raw || '').toLowerCase();
     if (key === 'death_house_dungeon_2' || key === '8' || key === 'ritual' || key === 'ritualchamber' || key === 'dungeon2' || key === 'dhd2' || key === 'deathhousedungeon2') {
       return 'death_house_dungeon_2';
@@ -377,8 +404,8 @@
       hp: progression.hp,
       maxHp: progression.maxHp,
       atk: progression.atk,
-      unlockedZones: chapter === 1 ? ['woods'] : [],
-      unlockedChapters: chapter === 1 ? [1] : [],
+      unlockedZones: chapter === 2 ? ['village_square'] : (chapter === 1 ? ['woods'] : []),
+      unlockedChapters: chapter === 2 ? [1, 2] : (chapter === 1 ? [1] : []),
       storyFlags: clone(DEFAULT_FLAGS),
       inventory: []
     });
@@ -389,7 +416,7 @@
     const version = Number(raw.version);
     if (version !== SAVE_VERSION) return null;
     const chapter = chapterNumber(raw.chapter);
-    if (chapter !== 0 && chapter !== 1) return null;
+    if (chapter !== 0 && chapter !== 1 && chapter !== 2) return null;
     const characterIdx = characterIndexFromId(raw.character);
     if (characterIdx < 0) return null;
     const character = characterIdFromIndex(characterIdx);
@@ -570,6 +597,25 @@
         unlockedZones = normalizeZoneList(snap.unlockedZones, unlockedZones.concat([zone]));
         unlockedChapters = normalizeChapterList(snap.unlockedChapters, [1]);
       }
+    } else if (mode === 'chapter2' && global.Chapter2 && Chapter2.running) {
+      const snap = Chapter2.exportState ? Chapter2.exportState() : null;
+      chapter = 2;
+      zone = (snap && snap.zone) || Chapter2.zoneId || 'village_square';
+      if (snap) {
+        stats = {
+          level: snap.level,
+          xp: snap.xp,
+          xpToNext: snap.xpToNext,
+          hp: snap.hp,
+          maxHp: snap.maxHp,
+          atk: snap.atk
+        };
+        if (snap.partyProgression) partyProgression = clone(snap.partyProgression);
+        flags = normalizeFlags(Object.assign({}, existing.storyFlags || {}, snap.storyFlags || {}));
+        inventory = normalizeInventory(snap.inventory);
+        unlockedZones = normalizeZoneList(snap.unlockedZones, unlockedZones.concat([zone]));
+        unlockedChapters = normalizeChapterList(snap.unlockedChapters, [1, 2]);
+      }
     }
 
     const characters = defaultPartyProgression();
@@ -604,7 +650,7 @@
 
   function autosave(reason) {
     const mode = global.Ravenloft && global.Ravenloft.mode;
-    if (mode !== 'chapter1' && mode !== 'sandbox') {
+    if (mode !== 'chapter1' && mode !== 'chapter2' && mode !== 'sandbox') {
       const existing = load();
       if (!existing) return null;
       existing.character = currentCharacterId();
@@ -635,6 +681,17 @@
     applyCharacter(data);
     if (data.chapter === 0) {
       if (global.Ravenloft && global.Ravenloft.enterSandbox) global.Ravenloft.enterSandbox();
+      return true;
+    }
+    if (data.chapter === 2 && global.Ravenloft && global.Ravenloft.enterChapter2) {
+      global.Ravenloft.enterChapter2(data.zone || 'village_square', { save: data });
+      const live = global.Chapter2 && Chapter2.player;
+      if (live && data.partyProgression && data.partyProgression[data.character]) {
+        const saved = data.partyProgression[data.character];
+        if (live.xp !== saved.xp || live.level !== saved.level || live.hp !== saved.hp || live.atk !== saved.atk) {
+          if (Chapter2.applySaveState) Chapter2.applySaveState(data);
+        }
+      }
       return true;
     }
     if (global.Ravenloft && global.Ravenloft.enterChapter1) {
@@ -701,7 +758,9 @@
     const levelTag = document.querySelector('.levelTag');
     if (levelTag) {
       const activeId = currentCharacterId();
-      const liveParty = global.Chapter1 && Chapter1.partyProgression ? Chapter1.partyProgression : null;
+      const liveParty = (global.Ravenloft && Ravenloft.mode === 'chapter2' && global.Chapter2 && Chapter2.partyProgression)
+        ? Chapter2.partyProgression
+        : (global.Chapter1 && Chapter1.partyProgression ? Chapter1.partyProgression : null);
       const savedParty = save && (save.partyProgression || (save.progression && save.progression.partyProgression));
       const live = liveParty && liveParty[activeId] ? liveParty[activeId].level : null;
       const saved = savedParty && savedParty[activeId] ? savedParty[activeId].level : null;
@@ -743,7 +802,7 @@
   }
 
   function copySaveCode() {
-    const liveMode = global.Ravenloft && (global.Ravenloft.mode === 'chapter1' || global.Ravenloft.mode === 'sandbox');
+    const liveMode = global.Ravenloft && (global.Ravenloft.mode === 'chapter1' || global.Ravenloft.mode === 'chapter2' || global.Ravenloft.mode === 'sandbox');
     const save = liveMode ? (autosave('copy') || load()) : load();
     const status = document.getElementById('saveCopyStatus');
     if (!save) {
