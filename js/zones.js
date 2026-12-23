@@ -33,6 +33,12 @@
           label: 'Death House · 1F',
           zoneNum: 3,
           spawn: { wx: 4.5, wy: 20.35, facingX: 0, facingY: -1 }
+        },
+        {
+          id: 'death_house_2f',
+          label: 'Death House · 2F',
+          zoneNum: 4,
+          spawn: { wx: 12.15, wy: 12.35, facingX: -1, facingY: 0 }
         }
       ]
     }
@@ -62,7 +68,12 @@
     deathhouse: 'death_house_1f',
     '1f': 'death_house_1f',
     dh1: 'death_house_1f',
-    '3': 'death_house_1f'
+    '3': 'death_house_1f',
+    death_house_2f: 'death_house_2f',
+    deathhouse2f: 'death_house_2f',
+    '2f': 'death_house_2f',
+    dh2: 'death_house_2f',
+    '4': 'death_house_2f'
   };
 
   function chapter(raw) {
