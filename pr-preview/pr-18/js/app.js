@@ -10,20 +10,20 @@
       action: 'sandbox'
     },
     {
-      id: 'ch1',
-      title: 'Chapter 1: Death House',
-      subtitle: 'The Svalich Woods → Durst Manor',
-      status: 'Playable',
-      playable: true,
-      action: 'chapter1'
-    },
-    {
       id: 'arena',
       title: 'Deathmatch Arena',
       subtitle: 'Blood Moon PvP · teams, FFA, spectators',
       status: 'Playable',
       playable: true,
       action: 'arena'
+    },
+    {
+      id: 'ch1',
+      title: 'Chapter 1: Death House',
+      subtitle: 'The Svalich Woods → Durst Manor',
+      status: 'Playable',
+      playable: true,
+      action: 'chapter1'
     },
     {
       id: 'ch2',
