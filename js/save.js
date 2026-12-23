@@ -30,7 +30,20 @@
     inspectedDumbwaiter: false,
     inspectedDiningRoom: false,
     inspectedKitchen: false,
-    inspectedPantry: false
+    inspectedPantry: false,
+    inspectedUpperHall: false,
+    inspectedDurstFamilyPortrait: false,
+    inspectedUpperArmor: false,
+    inspectedServantsRoom: false,
+    inspectedServantsDumbwaiter: false,
+    inspectedLibrary: false,
+    librarySecretDiscovered: false,
+    inspectedSecretRoom: false,
+    lootedSecretChest: false,
+    inspectedConservatory: false,
+    inspectedHarpsichord: false,
+    inspectedBalcony: false,
+    inspectedThirdFloorStair: false
   };
 
   let saveModalOpen = false;
@@ -259,6 +272,9 @@
       if (zn) return zn.id;
     }
     const key = String(raw || '').toLowerCase();
+    if (key === 'death_house_2f' || key === '4' || key === '2f' || key === 'deathhouse2f' || key === 'dh2') {
+      return 'death_house_2f';
+    }
     if (key === 'death_house_1f' || key === '3' || key === '1f' || key === 'deathhouse1f' || key === 'death_house') {
       return 'death_house_1f';
     }
@@ -272,6 +288,7 @@
       const zn = global.RavenloftZones.zone(String(chapter || 1), zone);
       if (zn) return zn.label;
     }
+    if (zone === 'death_house_2f') return 'Death House · 2F';
     if (zone === 'death_house_1f') return 'Death House · 1F';
     return zone === 'outskirts' ? 'Barovia Outskirts' : 'Svalich Woods';
   }

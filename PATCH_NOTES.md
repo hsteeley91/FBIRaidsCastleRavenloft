@@ -1,6 +1,7 @@
 # Patch Notes
 
 ## December 23, 2026
+- **Death House Second Floor:** The grand marble staircase and the hidden servant spiral now climb into Map B.1's second floor. Explore the Upper Hall, Servants' Room, Library, Conservatory, and Balcony, find the concealed library door into the Secret Room, and face Animated Armor with the rest of the haunted household. The Third Floor stair notes that the next landing is still ahead.
 - **Attack & skill tooltips:** Hover or focus Attack (`J`), Level 2 (`K`), and Level 3 (`L`) to read a gothic tooltip with the active hunter's live attack, ATK, cooldown, and ability effect. Locked `K` / `L` buttons still explain what unlocks next in Chapter 1, the Blood Moon Arena, and the Castle Courtyard.
 - **Death House zone boot:** Exploring Death House 1F keeps the party inside the manor. Reloading `?chapter=1` restores the saved zone, the portico exit returns you to Barovia Outskirts when you step through the front doors, and downed hunters revive on the Death House 1F spawn.
 - **Hidden servant staircase:** The Death House servant spiral is a secret door. Rose-carved paneling conceals the stair alcove until Inspect finds the hairline seam; the discovery persists in the save, then the staircase and `UP` marker appear.
