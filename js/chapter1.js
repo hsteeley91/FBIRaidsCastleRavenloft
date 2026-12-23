@@ -236,14 +236,14 @@
   const Z6_THORN_Y = 3.95;
   const Z6_TRUNK_X = 5.45;
   const Z6_TRUNK_Y = 10.35;
-  const Z6_DUNGEON_LANDING_X = 2.55;
+  const Z6_DUNGEON_LANDING_X = 3.15;
   const Z6_DUNGEON_LANDING_Y = 8.55;
   const Z7_SPAWN_X = 5.35;
   const Z7_SPAWN_Y = 4.35;
   const Z7_ATTIC_STAIR_X = 4.45;
   const Z7_ATTIC_STAIR_Y = 3.35;
-  const Z7_ATTIC_LANDING_X = 5.35;
-  const Z7_ATTIC_LANDING_Y = 4.35;
+  const Z7_ATTIC_LANDING_X = 5.05;
+  const Z7_ATTIC_LANDING_Y = 4.05;
   const Z7_RITUAL_STAIR_X = 3.15;
   const Z7_RITUAL_STAIR_Y = 17.25;
   const Z7_RITUAL_LANDING_X = 3.35;
@@ -330,6 +330,9 @@
   let lastScaledPartyCount = 1;
   let stairPrompt = null;
   let stairPromptIndex = 0;
+  let stairLockT = 0;
+  const STAIR_LOCK_FRAMES = 36;
+  const VALID_ZONE_NUMS = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1 };
 
   function hash(x, y) {
     let n = (x * 374761393 + y * 668265263) | 0;
@@ -2009,13 +2012,59 @@
     if (zoneNum === 4) return 'death_house_2f';
     if (zoneNum === 3) return 'death_house_1f';
     if (zoneNum === 2) return 'outskirts';
-    return 'woods';
+    if (zoneNum === 1) return 'woods';
+    return null;
+  }
+
+  function isValidZoneNum(zoneNum) {
+    return !!VALID_ZONE_NUMS[zoneNum];
+  }
+
+  function armStairLock(frames) {
+    stairLockT = Math.max(stairLockT, frames == null ? STAIR_LOCK_FRAMES : frames);
+    interactQueued = false;
+    attackQueued = false;
+    skillQueued = null;
+    if (global.Ravenloft) global.Ravenloft.stairInputLocked = stairLockT > 0;
+  }
+
+  function stairTravelBlocked() {
+    return !!(transition || stairLockT > 0);
+  }
+
+  function clearQueuedInput() {
+    interactQueued = false;
+    attackQueued = false;
+    skillQueued = null;
+  }
+
+  function resolveSafeSpawn(spawn) {
+    if (!spawn) return spawn;
+    const next = { wx: spawn.wx, wy: spawn.wy, facingX: spawn.facingX, facingY: spawn.facingY };
+    if (!blocked(next.wx, next.wy, PLAYER_R)) return next;
+    const offsets = [
+      [0.55, 0], [-0.55, 0], [0, 0.55], [0, -0.55],
+      [0.7, 0.35], [-0.7, 0.35], [0.7, -0.35], [-0.7, -0.35],
+      [1.05, 0], [-1.05, 0], [0, 1.05], [0, -1.05]
+    ];
+    for (let i = 0; i < offsets.length; i++) {
+      const wx = spawn.wx + offsets[i][0];
+      const wy = spawn.wy + offsets[i][1];
+      if (!blocked(wx, wy, PLAYER_R)) {
+        next.wx = wx;
+        next.wy = wy;
+        return next;
+      }
+    }
+    return next;
   }
 
   function beginTransition(toZone, opts) {
     if (transition) return;
+    if (!isValidZoneNum(toZone)) return;
     if (coopGuest()) {
-      global.Coop.send({ type: 'zone_change', zone: zoneIdFromNum(toZone) });
+      const zoneId = zoneIdFromNum(toZone);
+      if (zoneId) global.Coop.send({ type: 'zone_change', zone: zoneId });
       return;
     }
     dialogue = null;
@@ -2119,53 +2168,57 @@
   }
 
   function applyZone(nextZone, carry) {
+    if (!isValidZoneNum(nextZone)) return;
     const fromZone = transition && transition.fromZone ? transition.fromZone : zone;
     const spawnOverride = transition && transition.spawn ? transition.spawn : null;
     zone = nextZone;
     syncZoneId();
     resetZoneRuntime(true);
+    if (nextZone === 6 && fromZone === 7 && !dungeonSecretOpen()) {
+      setFlag('dungeonSecretDiscovered', true);
+      setFlag('inspectedDungeonStair', true);
+      syncDungeonSecretGeometry();
+    }
+    if (nextZone === 5 && fromZone === 6 && !atticSecretOpen()) {
+      setFlag('atticSecretDiscovered', true);
+      setFlag('inspectedAtticStair', true);
+      syncAtticSecretGeometry();
+    }
     if (spawnOverride) {
-      placeAtSpawn(spawnOverride, carry);
+      placeAtSpawn(resolveSafeSpawn(spawnOverride), carry);
     } else if (nextZone === 8) {
-      placeAtSpawn({ wx: Z8_STAIR_LANDING_X, wy: Z8_STAIR_LANDING_Y, facingX: 0, facingY: 1 }, carry);
+      placeAtSpawn(resolveSafeSpawn({ wx: Z8_STAIR_LANDING_X, wy: Z8_STAIR_LANDING_Y, facingX: 0, facingY: 1 }), carry);
     } else if (nextZone === 7 && fromZone === 8) {
-      placeAtSpawn({ wx: Z7_RITUAL_LANDING_X, wy: Z7_RITUAL_LANDING_Y, facingX: 0, facingY: -1 }, carry);
+      placeAtSpawn(resolveSafeSpawn({ wx: Z7_RITUAL_LANDING_X, wy: Z7_RITUAL_LANDING_Y, facingX: 0, facingY: -1 }), carry);
     } else if (nextZone === 7) {
-      placeAtSpawn({ wx: Z7_ATTIC_LANDING_X, wy: Z7_ATTIC_LANDING_Y, facingX: 1, facingY: 0 }, carry);
+      placeAtSpawn(resolveSafeSpawn({ wx: Z7_ATTIC_LANDING_X, wy: Z7_ATTIC_LANDING_Y, facingX: 1, facingY: 0 }), carry);
     } else if (nextZone === 6 && fromZone === 7) {
-      if (!dungeonSecretOpen()) {
-        setFlag('dungeonSecretDiscovered', true);
-        setFlag('inspectedDungeonStair', true);
-        syncDungeonSecretGeometry();
-      }
-      placeAtSpawn({ wx: Z6_DUNGEON_LANDING_X, wy: Z6_DUNGEON_LANDING_Y, facingX: 1, facingY: 0 }, carry);
+      placeAtSpawn(resolveSafeSpawn({ wx: Z6_DUNGEON_LANDING_X, wy: Z6_DUNGEON_LANDING_Y, facingX: 1, facingY: 0 }), carry);
     } else if (nextZone === 6) {
-      placeAtSpawn({ wx: Z6_ATTIC_LANDING_X, wy: Z6_ATTIC_LANDING_Y, facingX: 1, facingY: 0 }, carry);
+      placeAtSpawn(resolveSafeSpawn({ wx: Z6_ATTIC_LANDING_X, wy: Z6_ATTIC_LANDING_Y, facingX: 1, facingY: 0 }), carry);
     } else if (nextZone === 5 && fromZone === 6) {
-      if (!atticSecretOpen()) {
-        setFlag('atticSecretDiscovered', true);
-        setFlag('inspectedAtticStair', true);
-        syncAtticSecretGeometry();
-      }
-      placeAtSpawn({ wx: Z5_ATTIC_LANDING_X, wy: Z5_ATTIC_LANDING_Y, facingX: 1, facingY: 1 }, carry);
+      placeAtSpawn(resolveSafeSpawn({ wx: Z5_ATTIC_LANDING_X, wy: Z5_ATTIC_LANDING_Y, facingX: 1, facingY: 1 }), carry);
     } else if (nextZone === 5) {
-      placeAtSpawn({ wx: Z5_GRAND_LANDING_X, wy: Z5_GRAND_LANDING_Y, facingX: -1, facingY: 0 }, carry);
+      placeAtSpawn(resolveSafeSpawn({ wx: Z5_GRAND_LANDING_X, wy: Z5_GRAND_LANDING_Y, facingX: -1, facingY: 0 }), carry);
     } else if (nextZone === 4 && fromZone === 5) {
-      placeAtSpawn({ wx: Z4_GRAND_LANDING_X, wy: Z4_GRAND_LANDING_Y, facingX: -1, facingY: 0 }, carry);
+      placeAtSpawn(resolveSafeSpawn({ wx: Z4_GRAND_LANDING_X, wy: Z4_GRAND_LANDING_Y, facingX: -1, facingY: 0 }), carry);
     } else if (nextZone === 4) {
-      placeAtSpawn({ wx: Z4_SPAWN_X, wy: Z4_SPAWN_Y, facingX: -1, facingY: 0 }, carry);
+      placeAtSpawn(resolveSafeSpawn({ wx: Z4_SPAWN_X, wy: Z4_SPAWN_Y, facingX: -1, facingY: 0 }), carry);
     } else if (nextZone === 3 && fromZone === 4) {
-      placeAtSpawn({ wx: Z3_GRAND_RETURN_X, wy: Z3_GRAND_RETURN_Y, facingX: -1, facingY: 1 }, carry);
+      placeAtSpawn(resolveSafeSpawn({ wx: Z3_GRAND_RETURN_X, wy: Z3_GRAND_RETURN_Y, facingX: -1, facingY: 1 }), carry);
     } else if (nextZone === 3) {
-      placeAtSpawn({ wx: Z3_SPAWN_X, wy: Z3_SPAWN_Y, facingX: 0, facingY: -1 }, carry);
+      placeAtSpawn(resolveSafeSpawn({ wx: Z3_SPAWN_X, wy: Z3_SPAWN_Y, facingX: 0, facingY: -1 }), carry);
     } else if (nextZone === 2 && fromZone === 3) {
-      placeAtSpawn({ wx: Z2_HOUSE_RETURN_X, wy: Z2_HOUSE_RETURN_Y, facingX: 1, facingY: 1 }, carry);
+      placeAtSpawn(resolveSafeSpawn({ wx: Z2_HOUSE_RETURN_X, wy: Z2_HOUSE_RETURN_Y, facingX: 1, facingY: 1 }), carry);
     } else if (nextZone === 2) {
-      placeAtSpawn({ wx: Z2_SPAWN_X, wy: Z2_SPAWN_Y, facingX: -1, facingY: -1 }, carry);
+      placeAtSpawn(resolveSafeSpawn({ wx: Z2_SPAWN_X, wy: Z2_SPAWN_Y, facingX: -1, facingY: -1 }), carry);
+    } else if (nextZone === 1) {
+      placeAtSpawn(resolveSafeSpawn({ wx: WOODS_RETURN_X, wy: WOODS_RETURN_Y, facingX: 1, facingY: 1 }), carry);
     } else {
-      placeAtSpawn({ wx: WOODS_RETURN_X, wy: WOODS_RETURN_Y, facingX: 1, facingY: 1 }, carry);
+      return;
     }
     transitionGrace = 50;
+    armStairLock(STAIR_LOCK_FRAMES);
     closeStairPrompt();
     zoneTitle = {
       kicker: 'CHAPTER 1',
@@ -2261,9 +2314,7 @@
       transition.swapped = true;
     }
     if (transition.t >= transition.dur) transition = null;
-    interactQueued = false;
-    attackQueued = false;
-    skillQueued = null;
+    clearQueuedInput();
     return true;
   }
 
@@ -2275,6 +2326,11 @@
   function updateBanner() {
     inspect = null;
     if (transitionGrace > 0) transitionGrace--;
+    if (stairLockT > 0) {
+      stairLockT--;
+      interactQueued = false;
+      if (global.Ravenloft) global.Ravenloft.stairInputLocked = stairLockT > 0;
+    }
     if (zoneTitle) {
       zoneTitle.life--;
       if (zoneTitle.life <= 0) zoneTitle = null;
@@ -3948,6 +4004,8 @@
     doorsOpen = false;
     transition = null;
     transitionGrace = 0;
+    stairLockT = 0;
+    if (global.Ravenloft) global.Ravenloft.stairInputLocked = false;
     dialogue = null;
     zoneTitle = null;
     gatesReached = false;
@@ -4028,6 +4086,8 @@
     running = false;
     dialogue = null;
     transition = null;
+    stairLockT = 0;
+    if (global.Ravenloft) global.Ravenloft.stairInputLocked = false;
     zoneTitle = null;
     closeStairPrompt();
     const hud = document.getElementById('ch1Hud');
@@ -4045,7 +4105,10 @@
   }
 
   function queueAttack() { attackQueued = true; }
-  function queueInteract() { interactQueued = true; }
+  function queueInteract() {
+    if (stairTravelBlocked() || (global.Ravenloft && global.Ravenloft.stairModalOpen)) return;
+    interactQueued = true;
+  }
   function queueSkill(slot) { skillQueued = slot === 'l' ? 'l' : 'k'; }
 
   function coopRemotesInZone() {
@@ -4506,7 +4569,10 @@
 
   function takeStairs(toZone, spawn) {
     closeStairPrompt();
-    if (transitionGrace <= 0) beginTransition(toZone, { spawn: spawn });
+    if (!isValidZoneNum(toZone) || toZone === zone) return;
+    if (transition) return;
+    armStairLock(STAIR_LOCK_FRAMES);
+    beginTransition(toZone, { spawn: spawn });
   }
 
   function stairPromptSpec(kind) {
@@ -4661,6 +4727,10 @@
       btn.addEventListener('pointerdown', function (ev) {
         ev.preventDefault();
         ev.stopPropagation();
+      });
+      btn.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
         chooseStairOption(i);
       });
       actions.appendChild(btn);
@@ -4668,6 +4738,7 @@
   }
 
   function openStairPrompt(kind) {
+    if (stairTravelBlocked()) return;
     const spec = stairPromptSpec(kind);
     if (!spec) return;
     stairPrompt = spec;
@@ -4686,8 +4757,13 @@
 
   function chooseStairOption(index) {
     if (!stairPrompt || !stairPrompt.options[index]) return;
+    if (stairLockT > 0 || transition) {
+      closeStairPrompt();
+      return;
+    }
     const opt = stairPrompt.options[index];
     closeStairPrompt();
+    armStairLock(STAIR_LOCK_FRAMES);
     if (opt.run) opt.run();
   }
 
@@ -7122,7 +7198,10 @@
     let bestDist = 99;
     spots.forEach(spot => {
       const dist = Math.hypot(player.wx - spot.wx, player.wy - spot.wy);
-      if (dist < spot.near && dist < bestDist) {
+      if (dist >= spot.near) return;
+      const stairSpot = spot.id === 'atticstair' || spot.id === 'ritualstair';
+      const bestIsStair = best && (best.id === 'atticstair' || best.id === 'ritualstair');
+      if (!best || (stairSpot && !bestIsStair) || (stairSpot === bestIsStair && dist < bestDist)) {
         best = spot;
         bestDist = dist;
       }
@@ -7408,7 +7487,10 @@
     let bestDist = 99;
     spots.forEach(spot => {
       const dist = Math.hypot(player.wx - spot.wx, player.wy - spot.wy);
-      if (dist < spot.near && dist < bestDist) {
+      if (dist >= spot.near) return;
+      const stairSpot = spot.id === 'atticstair' || spot.id === 'dungeonstair';
+      const bestIsStair = best && (best.id === 'atticstair' || best.id === 'dungeonstair');
+      if (!best || (stairSpot && !bestIsStair) || (stairSpot === bestIsStair && dist < bestDist)) {
         best = spot;
         bestDist = dist;
       }
