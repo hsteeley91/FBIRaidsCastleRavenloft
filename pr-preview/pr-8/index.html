@@ -48,6 +48,13 @@
   #charRail {
     width: 100%;
     order: 2;
+    margin-top: 6px;
+  }
+  #charBtns {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px;
   }
   #stage {
     position: relative;
@@ -661,9 +668,11 @@
       width: 100%;
       margin-top: 6px;
     }
+    #charRail { margin-top: 0; }
     #charBtns {
       display: flex;
       flex-direction: column;
+      flex-wrap: nowrap;
       gap: 4px;
     }
     #charBtns button {
@@ -722,7 +731,13 @@
     body { justify-content: flex-start; padding-top: 6px; }
     #chapterSelect, #playShell { margin-top: 0; margin-bottom: 0; }
     .ui { margin-top: 6px; }
-    #charBtns button { padding: 6px 8px; font-size: 12px; }
+    #charRail { margin-top: 4px; }
+    #charBtns button {
+      margin: 2px;
+      padding: 5px 7px;
+      font-size: 11px;
+      min-height: 28px;
+    }
     #aggroBtn { top: 8px; right: 8px; min-height: 32px; font-size: 10px; min-width: 84px; }
     #chaptersBtn { top: 8px; right: 98px; min-height: 32px; font-size: 10px; min-width: 76px; }
     body[data-mode="chapter1"] #chaptersBtn { right: 8px; }
@@ -754,8 +769,6 @@
     #ch1ZoneTitle .zoneName { font-size: 13px; }
     .chapterCard { min-height: 72px; padding: 8px 10px; }
     .selectHead { margin-bottom: 6px; }
-    body[data-mode="chapter1"] #charBtns,
-    body[data-mode="chapter1"] #charRail { display: none; }
     .footerLine { margin-top: 2px; }
     #patchNotesModal { max-height: min(82vh, 640px); }
     #patchNotesBody li { font-size: 12px; }
