@@ -6336,7 +6336,7 @@
   }
 
   function dungeonSecretOpen() {
-    return !!(storyFlags.metAtticRoseAndThorn || storyFlags.dungeonSecretDiscovered);
+    return !!(storyFlags.inspectedDollhouse || storyFlags.dungeonSecretDiscovered);
   }
 
   function isChildrenDoorTile(c, r) {
@@ -6439,7 +6439,7 @@
     syncDungeonSecretGeometry();
     grantXp(30);
     banner = {
-      text: 'Rose and Thorn point to the attic wall—the secret spiral stair down to the Dungeon is revealed! +30 XP.',
+      text: 'The dollhouse shows a hidden stair behind the attic wall—the secret spiral down to the Dungeon is revealed! +30 XP.',
       life: 210
     };
   }
@@ -6447,21 +6447,21 @@
   function inspectDollhouse() {
     setFlag('inspectedChildrenRoom', true);
     if (storyFlags.inspectedDollhouse) {
-      banner = {
-        text: dungeonSecretOpen()
-          ? 'The dollhouse still shows the secret door behind the attic storage wall.'
-          : 'The dollhouse is an exact miniature of Death House.',
-        life: 150
-      };
+      if (!storyFlags.dungeonSecretDiscovered) discoverDungeonSecret();
+      else {
+        banner = {
+          text: 'The dollhouse still shows the secret door behind the attic storage wall.',
+          life: 150
+        };
+      }
       return;
     }
     setFlag('inspectedDollhouse', true);
     addItem('Dollhouse Blueprint Clue');
     grantXp(25);
+    discoverDungeonSecret();
     banner = {
-      text: dungeonSecretOpen()
-        ? 'The dollhouse matches the manor exactly. The hidden stair is already marked in your notes. +25 XP.'
-        : 'The dollhouse matches the manor exactly. A penciled mark hints at a stair behind the attic wall, but the children have not yet shown the way. +25 XP.',
+      text: 'The dollhouse matches the manor exactly. A hidden stair is marked behind the attic wall—the secret spiral down to the Dungeon is revealed! +55 XP.',
       life: 220
     };
   }
@@ -6475,10 +6475,9 @@
     setFlag('metAtticRoseAndThorn', true);
     addItem('Rose & Thorn\'s Locket');
     grantXp(30);
-    discoverDungeonSecret();
     banner = {
-      text: 'Rose and Thorn\'s ghosts: "Please don\'t leave us here, the monster is in the basement!" The secret spiral stair down to the Dungeon is revealed. +60 XP.',
-      life: 240
+      text: 'Rose and Thorn\'s ghosts: "Please don\'t leave us here, the monster is in the basement!" You keep their locket. +30 XP.',
+      life: 220
     };
   }
 
