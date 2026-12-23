@@ -1,5 +1,8 @@
 # Patch Notes
 
+## December 23, 2026
+- **PR #13 — PvP Deathmatch Arena:** Castle Ravenloft opens a Blood Moon Arena for live PvP. Host or join an Arena room, pick Team Crimson, Team Cobalt, FFA, or Spectator, and fight with every hero's Level 3 kit. Spectators watch the full match without taking a fighter slot, KOs feed a live scoreboard, and the host can Rematch or return to the lobby. Offline Practice still lets a solo hunter spar a dummy with the same arena layout.
+
 ## December 22, 2026
 - **PR #12 — Home-PC Party Co-op:** Host a Chapter 1 party from a Windows PC with the lightweight `server/` WebSocket relay, share a room code or invite link, and play GitHub Pages together over LAN or a Cloudflare Quick Tunnel. Teammates claim unique heroes, see each other's 16-bit sprites live, share enemy HP, and travel between Svalich Woods, Barovia Outskirts, and Death House 1F with the host. Co-op enemy HP scales with party size (`1 + 0.6` per extra hunter), and parties of 3+ spawn extra zone enemies on the next host zone enter. Solo HP and enemy counts stay unchanged.
 - **PR #11 — Death House First Floor:** The heavy oak doors of Durst Manor now open into a playable Map B.1 first floor. Explore the portico, entry hall, Main Hall, Den of Wolves, Dining Room, Kitchen, and Pantry, loot the Silvered Bolt Case, and walk back out to Barovia Outskirts. Defeated Chapter 1 enemies stay cleared until the party leaves and re-enters that zone.

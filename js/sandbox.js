@@ -211,6 +211,7 @@ window.addEventListener('keydown', e => {
   if (ATTACK_KEYS[k]) {
     if (inSandbox) attackQueued = true;
     else if (window.Ravenloft && window.Ravenloft.mode === 'chapter1' && window.Chapter1) Chapter1.queueAttack();
+    else if (window.Ravenloft && window.Ravenloft.mode === 'arena' && window.Arena) Arena.queueAttack();
     e.preventDefault();
   }
   if (k === 'g' && gameStarted && inSandbox) {
