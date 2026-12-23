@@ -300,6 +300,9 @@
     border-color: #c9a227;
     background: #1a1622;
   }
+  .chapterCard.default {
+    box-shadow: 0 0 0 2px #1a1622, 0 0 12px rgba(201, 162, 39, 0.35);
+  }
   .chapterCard.playable:hover { background: #241e2c; }
   .chapterCard.locked { opacity: 0.72; }
   .chapterStatus {
@@ -430,9 +433,18 @@
     #aggroBtn { top: 8px; right: 8px; min-height: 32px; font-size: 10px; min-width: 84px; }
     #chaptersBtn { top: 8px; right: 98px; min-height: 32px; font-size: 10px; min-width: 76px; }
     body[data-mode="chapter1"] #chaptersBtn { right: 8px; }
-    #ch1Hud { top: 8px; left: 8px; min-width: 0; padding: 4px 6px; }
-    #ch1Portrait { width: 34px; height: 34px; }
-    .ch1Bar { width: 86px; }
+    #ch1Hud {
+      top: 6px;
+      left: 6px;
+      min-width: 0;
+      max-width: 46%;
+      padding: 3px 5px;
+      gap: 5px;
+    }
+    #ch1Portrait { width: 28px; height: 28px; }
+    #ch1Name { font-size: 10px; }
+    #ch1Status, #ch1Attack, #ch1Zone, .ch1Meta { font-size: 8px; }
+    .ch1Bar { width: 72px; height: 5px; }
     #ch1Banner { font-size: 10px; bottom: 8px; }
     .chapterCard { min-height: 72px; padding: 8px 10px; }
     .selectHead { margin-bottom: 6px; }
