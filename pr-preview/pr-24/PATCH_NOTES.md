@@ -1,6 +1,7 @@
 # Patch Notes
 
 ## December 23, 2026
+- **Rose and Thorn's room:** Area 20 in the Death House attic now shows two small skeletons hugging on the floor, and the room text makes clear that Rose and Thorn are ghosts.
 - **Death House stairs:** The secret servant spiral on Death House 1F, 2F, and 3F is closed; travel between those floors uses the main grand stairs. The Attic Area 21 spiral stays hidden until the party speaks with Rose and Thorn in Room 20, then it opens down to the Dungeon and back up again. That discovery persists in auto-save and `RAVEN1:` codes.
 - **Death House 3F attic stair:** The secret door and stepped staircase to the Attic stay hidden on `death_house_3f` until the standing mirror in the Nursemaid's Suite is inspected. Inspect [E] on the mirror reveals the stair with a discovery banner and XP, and the discovery persists in auto-save and `RAVEN1:` codes.
 - **Chapter 2: Village of Barovia:** The foggy village is playable from Chapter Select, `?chapter=2&zone=village_square`, and the other Chapter 2 zone links. Explore the square, Blood of the Vine, Burgomaster's Mansion, Church of Barovia, and the undercroft. Inspect Mad Mary, Bildrath, Morgantha, Ismark, Ireena, and Father Donavich, hold the mansion, and face Doru below the church. The church stair uses Inspect [E] Up / Down / Stay, and finishing the Chapter 1 → 2 cutscene now continues into `village_square`.

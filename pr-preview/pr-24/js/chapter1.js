@@ -3838,7 +3838,9 @@
       ctx.fillRect(x + 10, y - 23 + bob, 6, 4);
     }
     ctx.font = '10px monospace';
-    const label = n.kind === 'rose' ? 'Rose' : 'Thorn';
+    const label = n.ghost
+      ? (n.kind === 'rose' ? 'Rose (Ghost)' : 'Thorn (Ghost)')
+      : (n.kind === 'rose' ? 'Rose' : 'Thorn');
     const tw = ctx.measureText(label).width;
     ctx.fillStyle = 'rgba(10,10,18,0.7)';
     ctx.fillRect(x - tw / 2 - 3, y - 56, tw + 6, 12);
@@ -6231,6 +6233,34 @@
       ctx.fillRect(x - 2, y - 12, 4, 3);
       return;
     }
+    if (p.kind === 'dh_hugskeletons') {
+      ctx.fillStyle = 'rgba(0,0,0,0.38)';
+      ctx.beginPath();
+      ctx.ellipse(x, y + 1, 20, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#efe6d4';
+      ctx.fillRect(x - 18, y - 14, 14, 9);
+      ctx.fillRect(x + 4, y - 14, 14, 9);
+      ctx.fillStyle = '#f7f1e4';
+      ctx.fillRect(x - 20, y - 22, 10, 9);
+      ctx.fillRect(x + 10, y - 22, 10, 9);
+      ctx.fillStyle = '#1a1410';
+      ctx.fillRect(x - 18, y - 19, 2, 2);
+      ctx.fillRect(x - 14, y - 19, 2, 2);
+      ctx.fillRect(x + 12, y - 19, 2, 2);
+      ctx.fillRect(x + 16, y - 19, 2, 2);
+      ctx.fillStyle = '#d8d0c0';
+      ctx.fillRect(x - 10, y - 12, 8, 3);
+      ctx.fillRect(x + 2, y - 12, 8, 3);
+      ctx.fillRect(x - 7, y - 8, 14, 3);
+      ctx.fillStyle = '#c8c0b0';
+      ctx.fillRect(x - 16, y - 5, 5, 4);
+      ctx.fillRect(x + 11, y - 5, 5, 4);
+      ctx.fillStyle = '#e8e0d0';
+      ctx.font = '8px monospace';
+      ctx.fillText('SKELETONS', x - 24, y - 26);
+      return;
+    }
     if (p.kind === 'dh_dollhouse') {
       ctx.fillStyle = 'rgba(0,0,0,0.28)';
       ctx.beginPath();
@@ -6439,7 +6469,7 @@
   function talkAtticChildren() {
     setFlag('inspectedChildrenRoom', true);
     if (storyFlags.metAtticRoseAndThorn) {
-      banner = { text: 'Rose and Thorn: "Please don\'t leave us here, the monster is in the basement!"', life: 180 };
+      banner = { text: 'Rose and Thorn\'s ghosts: "Please don\'t leave us here, the monster is in the basement!"', life: 180 };
       return;
     }
     setFlag('metAtticRoseAndThorn', true);
@@ -6447,7 +6477,7 @@
     grantXp(30);
     discoverDungeonSecret();
     banner = {
-      text: 'Rose and Thorn: "Please don\'t leave us here, the monster is in the basement!" The secret spiral stair down to the Dungeon is revealed. +60 XP.',
+      text: 'Rose and Thorn\'s ghosts: "Please don\'t leave us here, the monster is in the basement!" The secret spiral stair down to the Dungeon is revealed. +60 XP.',
       life: 240
     };
   }
@@ -6531,6 +6561,7 @@
     addProp({ kind: 'dh_bed', wx: 10.15, wy: 2.55, r: 0.28, solid: true, sort: 10.15 + 2.55 });
     addProp({ kind: 'dh_bed', wx: 13.15, wy: 2.55, r: 0.28, solid: true, sort: 13.15 + 2.55 });
     addProp({ kind: 'dh_toychest', wx: 9.55, wy: 4.55, r: 0.24, solid: true, sort: 9.55 + 4.55 });
+    addProp({ kind: 'dh_hugskeletons', wx: 11.65, wy: 4.85, r: 0.28, solid: false, sort: 11.65 + 4.85 });
     addProp({ kind: 'dh_dollhouse', wx: Z6_DOLLHOUSE_X, wy: Z6_DOLLHOUSE_Y, r: 0.32, solid: true, sort: Z6_DOLLHOUSE_X + Z6_DOLLHOUSE_Y });
     addProp({ kind: 'dh_padlockdoor', wx: Z6_CHILDREN_DOOR_X, wy: Z6_CHILDREN_DOOR_Y, r: 0.12, solid: false, sort: Z6_CHILDREN_DOOR_X + Z6_CHILDREN_DOOR_Y });
 
@@ -7340,12 +7371,13 @@
     ];
     if (roomOpen) {
       spots.push(
-        { id: 'children', wx: 11.55, wy: 3.55, near: 1.35, flag: 'inspectedChildrenRoom', text: 'Rose and Thorn\'s room: two small dusty beds, a toy chest, and a dollhouse of the manor.' },
+        { id: 'children', wx: 11.55, wy: 3.55, near: 1.35, flag: 'inspectedChildrenRoom', text: 'Rose and Thorn\'s room: two small dusty beds, a toy chest, and a dollhouse of the manor. Two small skeletons lie on the floor, hugging each other. Rose and Thorn are ghosts.' },
+        { id: 'skeletons', wx: 11.65, wy: 4.85, near: 1.15, text: 'Two small skeletons lie curled together on the floor, still hugging. Rose and Thorn are ghosts.' },
         { id: 'dollhouse', wx: Z6_DOLLHOUSE_X, wy: Z6_DOLLHOUSE_Y, near: 1.25, text: storyFlags.inspectedDollhouse
           ? 'The Death House dollhouse. Its tiny attic still shows the hidden stair.'
           : 'The Death House Dollhouse — an exact miniature of the manor. Inspect [E] to study it.' },
-        { id: 'rose', wx: Z6_ROSE_X, wy: Z6_ROSE_Y, near: 1.2, text: 'Rose Durst — Press Inspect [E] to speak' },
-        { id: 'thorn', wx: Z6_THORN_X, wy: Z6_THORN_Y, near: 1.2, text: 'Thorn Durst — Press Inspect [E] to speak' }
+        { id: 'rose', wx: Z6_ROSE_X, wy: Z6_ROSE_Y, near: 1.2, text: 'Rose Durst\'s ghost — Press Inspect [E] to speak' },
+        { id: 'thorn', wx: Z6_THORN_X, wy: Z6_THORN_Y, near: 1.2, text: 'Thorn Durst\'s ghost — Press Inspect [E] to speak' }
       );
     }
 
