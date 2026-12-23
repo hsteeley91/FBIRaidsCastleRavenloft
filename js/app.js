@@ -92,13 +92,17 @@
     els.chaptersBtn.hidden = next !== 'sandbox' && next !== 'chapter1' && next !== 'arena';
     if (els.zoneSelect) els.zoneSelect.hidden = next !== 'chapter1';
     if (els.ch1Hud) els.ch1Hud.hidden = next !== 'chapter1';
+    const inventoryBtn = document.getElementById('inventoryBtn');
+    if (inventoryBtn) inventoryBtn.hidden = next !== 'chapter1';
+    if (next !== 'chapter1' && window.RavenloftInventory && RavenloftInventory.close) RavenloftInventory.close();
+    if (window.RavenloftInventory && RavenloftInventory.sync) RavenloftInventory.sync();
     els.aggroBtn.hidden = next !== 'sandbox';
     if (els.jumpBtn) els.jumpBtn.hidden = next !== 'sandbox';
     if (els.hint) {
       els.hint.textContent = next === 'arena'
         ? 'WASD/Arrows move • J attack • K/L skills • pick team in lobby • 1-7 switch'
         : next === 'chapter1'
-        ? 'WASD/Arrows move (north is up) • J attack • K/L skills • E inspect • 1-7 switch'
+        ? 'WASD/Arrows move (north is up) • J attack • K/L skills • E inspect • I inventory • 1-7 switch'
         : 'Arrows/WASD move • Space jump • J attack • K/L skills • G aggro • 1-7 switch';
     }
     if (next === 'select') {
@@ -498,7 +502,7 @@
     if ((mode === 'chapter1' || mode === 'arena') && (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
     }
-    if (window.Ravenloft && (window.Ravenloft.saveModalOpen || window.Ravenloft.coopModalOpen)) return;
+    if (window.Ravenloft && (window.Ravenloft.saveModalOpen || window.Ravenloft.coopModalOpen || window.Ravenloft.inventoryModalOpen)) return;
     if (mode === 'chapter1' && e.key.toLowerCase() === 'e') {
       Chapter1.queueInteract();
     }
@@ -512,7 +516,7 @@
   });
 
   els.canvas.addEventListener('pointerdown', e => {
-    if ((mode === 'chapter1' || mode === 'arena') && !window.Ravenloft.patchNotesOpen && !window.Ravenloft.saveModalOpen && !window.Ravenloft.coopModalOpen) {
+    if ((mode === 'chapter1' || mode === 'arena') && !window.Ravenloft.patchNotesOpen && !window.Ravenloft.saveModalOpen && !window.Ravenloft.coopModalOpen && !window.Ravenloft.inventoryModalOpen) {
       e.preventDefault();
       if (mode === 'arena' && window.Arena) Arena.queueAttack();
       else Chapter1.queueAttack();
