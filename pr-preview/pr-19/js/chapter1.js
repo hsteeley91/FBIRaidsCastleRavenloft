@@ -486,8 +486,8 @@
     return t === 1 || t === 2 || t === 3;
   }
 
-  const HOUSE_WALL_CUTAWAY_H = 11;
-  const HOUSE_WALL_BACKDROP_H = 22;
+  const HOUSE_WALL_CUTAWAY_H = 12;
+  const HOUSE_WALL_BACKDROP_H = 24;
 
   function houseTileAt(c, r) {
     if (c < 0 || r < 0 || c >= MAP_W || r >= MAP_H || !tiles[r]) return 0;
@@ -498,19 +498,12 @@
     return houseTileAt(c, r) === 4;
   }
 
-  function wallTouchesPlayable(c, r) {
-    for (let dr = -1; dr <= 1; dr++) {
-      for (let dc = -1; dc <= 1; dc++) {
-        if (!dc && !dr) continue;
-        if (isHouseFloor(c + dc, r + dr)) return true;
-      }
-    }
-    return false;
-  }
-
   function isHouseBackdropWall(c, r) {
-    if (!isHouseWallTile(c, r) || wallTouchesPlayable(c, r)) return false;
-    return r <= 2 && (c <= 2 || c >= MAP_W - 3);
+    if (!isHouseWallTile(c, r)) return false;
+    const north = r <= 2;
+    const west = c <= 2;
+    const east = c >= MAP_W - 3;
+    return north && (west || east);
   }
 
   function houseWallHeightFor(c, r) {
@@ -2892,13 +2885,9 @@
     }
 
     drawTiles();
-    if (isHouseZone()) drawHouseArchitecture();
 
     const drawables = [];
-    props.forEach(p => {
-      if (isHouseZone() && p.kind === 'iwall') return;
-      drawables.push({ sort: p.sort, type: 'prop', ref: p });
-    });
+    props.forEach(p => drawables.push({ sort: p.sort, type: 'prop', ref: p }));
     enemies.forEach(e => {
       if (e.dead && e.dissolveT > 28) return;
       drawables.push({ sort: e.wx + e.wy, type: 'enemy', ref: e });
@@ -2923,6 +2912,8 @@
       else if (d.type === 'remote') drawRemote(d.ref);
       else drawPlayer();
     });
+
+    if (isHouseZone()) drawHouseDoorFrames();
 
     drawBolts();
     dust.forEach(d => {
@@ -4406,7 +4397,7 @@
   function drawInteriorWall(p) {
     const c = Math.floor(p.wx);
     const r = Math.floor(p.wy);
-    const s = isoToScreen(p.wx, p.wy);
+    const s = isoToScreen(c, r);
     const x = Math.round(s.x - camX);
     const y = Math.round(s.y - camY);
     const h = houseWallHeightFor(c, r);
@@ -4431,9 +4422,17 @@
     ];
     ctx.save();
     ctx.globalAlpha = alpha;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+    ctx.beginPath();
+    ctx.moveTo(x - TILE_W / 2, y + TILE_H / 2 + 1);
+    ctx.lineTo(x, y + TILE_H + 2);
+    ctx.lineTo(x + TILE_W / 2, y + TILE_H / 2 + 1);
+    ctx.lineTo(x, y + TILE_H / 2);
+    ctx.closePath();
+    ctx.fill();
     fillIsoFace(left, '#2c313a');
     fillIsoFace(right, '#3c4350');
-    const band = Math.max(3, Math.round(h * 0.38));
+    const band = Math.max(4, Math.round(h * 0.36));
     fillIsoFace([
       [x - TILE_W / 2, y + TILE_H / 2],
       [x, y + TILE_H],
@@ -4446,8 +4445,8 @@
       [x, y + TILE_H - band],
       [x + TILE_W / 2, y + TILE_H / 2 - band]
     ], '#4a342c');
-    fillIsoFace(top, '#6a7382');
-    ctx.strokeStyle = '#c5ced8';
+    fillIsoFace(top, '#7a8494');
+    ctx.strokeStyle = '#d5dde6';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(x - TILE_W / 2 + 2, y + TILE_H / 2 - h);
@@ -4457,19 +4456,15 @@
     strokeIsoPoly(left, '#101218', 1);
     strokeIsoPoly(right, '#101218', 1);
     strokeIsoPoly(top, '#161920', 1.25);
-    ctx.strokeStyle = '#0c0e12';
+    ctx.strokeStyle = 'rgba(8, 8, 10, 0.85)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    if (!isHouseWallTile(c, r + 1) && !isHouseWallTile(c - 1, r)) {
-      ctx.moveTo(x - TILE_W / 2, y + TILE_H / 2);
-      ctx.lineTo(x, y + TILE_H);
-    }
-    if (!isHouseWallTile(c, r + 1) && !isHouseWallTile(c + 1, r)) {
-      ctx.moveTo(x, y + TILE_H);
-      ctx.lineTo(x + TILE_W / 2, y + TILE_H / 2);
-    }
+    ctx.moveTo(x - TILE_W / 2, y + TILE_H / 2);
+    ctx.lineTo(x, y + TILE_H);
+    ctx.lineTo(x + TILE_W / 2, y + TILE_H / 2);
     ctx.stroke();
     ctx.strokeStyle = 'rgba(18, 16, 14, 0.7)';
+    ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(x - TILE_W / 2, y + TILE_H / 2 - band);
     ctx.lineTo(x, y + TILE_H - band);
@@ -4477,73 +4472,26 @@
     ctx.stroke();
     if (p.rose) {
       ctx.fillStyle = '#6a2430';
-      ctx.fillRect(x - 3, y + 6 - h, 3, 3);
+      ctx.fillRect(x - 3, y + 10 - h, 3, 3);
       ctx.fillStyle = '#8a3040';
-      ctx.fillRect(x + 4, y + 10 - h, 2, 2);
-    }
-    ctx.restore();
-  }
-
-  function redrawHousePlayableFloors() {
-    for (let r = 0; r < MAP_H; r++) {
-      for (let c = 0; c < MAP_W; c++) {
-        if (!isHouseFloor(c, r)) continue;
-        const p = isoToScreen(c, r);
-        const x = p.x - camX;
-        const y = p.y - camY;
-        if (x < -TILE_W || x > canvas.width + TILE_W || y < -TILE_H || y > canvas.height + 80) continue;
-        drawDiamond(c, r, tileColor(c, r), 'rgba(0,0,0,0.18)');
-        paintHouseFloorDetails(c, r, x, y);
-      }
-    }
-  }
-
-  function drawHouseRoomOutlines() {
-    ctx.save();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#d8c8a0';
-    for (let r = 0; r < MAP_H; r++) {
-      for (let c = 0; c < MAP_W; c++) {
-        if (!isHouseFloor(c, r)) continue;
-        const p = isoToScreen(c, r);
-        const x = p.x - camX;
-        const y = p.y - camY;
-        if (x < -TILE_W || x > canvas.width + TILE_W || y < -TILE_H || y > canvas.height + 80) continue;
-        const top = [x, y];
-        const right = [x + TILE_W / 2, y + TILE_H / 2];
-        const bot = [x, y + TILE_H];
-        const left = [x - TILE_W / 2, y + TILE_H / 2];
-        const edges = [
-          [isHouseWallTile(c, r - 1), top, right],
-          [isHouseWallTile(c + 1, r), right, bot],
-          [isHouseWallTile(c, r + 1), bot, left],
-          [isHouseWallTile(c - 1, r), left, top]
-        ];
-        edges.forEach(edge => {
-          if (!edge[0]) return;
-          ctx.beginPath();
-          ctx.moveTo(edge[1][0], edge[1][1]);
-          ctx.lineTo(edge[2][0], edge[2][1]);
-          ctx.stroke();
-        });
-      }
+      ctx.fillRect(x + 4, y + 14 - h, 2, 2);
     }
     ctx.restore();
   }
 
   function drawHouseDoorJamb(c, r) {
     if (!isHouseWallTile(c, r)) return;
-    const s = isoToScreen(c + 0.5, r + 0.5);
+    const s = isoToScreen(c, r);
     const x = Math.round(s.x - camX);
-    const y = Math.round(s.y - camY);
+    const y = Math.round(s.y - camY + TILE_H / 2);
     const h = houseWallHeightFor(c, r) + 8;
     ctx.fillStyle = '#9a8c74';
-    ctx.fillRect(x - 5, y + 6 - h, 10, h + 8);
+    ctx.fillRect(x - 5, y - h, 10, h + 4);
     ctx.fillStyle = '#e0d2b0';
-    ctx.fillRect(x - 6, y + 4 - h, 12, 4);
+    ctx.fillRect(x - 6, y - h - 2, 12, 4);
     ctx.strokeStyle = '#14161c';
     ctx.lineWidth = 1;
-    ctx.strokeRect(x - 5, y + 6 - h, 10, h + 8);
+    ctx.strokeRect(x - 5, y - h, 10, h + 4);
   }
 
   function drawHouseOpenDoor(c, r, axis) {
@@ -4613,16 +4561,6 @@
         drawHouseOpenDoor(first[0], first[1], axis);
       }
     }
-  }
-
-  function drawHouseArchitecture() {
-    props
-      .filter(p => p.kind === 'iwall')
-      .sort((a, b) => a.sort - b.sort)
-      .forEach(drawInteriorWall);
-    redrawHousePlayableFloors();
-    drawHouseRoomOutlines();
-    drawHouseDoorFrames();
   }
 
   function dhAnchor(p) {
