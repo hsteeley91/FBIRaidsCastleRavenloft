@@ -21,6 +21,9 @@
   let autoJoinTried = false;
   let statusText = '';
   let lastError = '';
+  let roomMode = 'coop';
+  let myRole = 'fighter';
+  let myTeam = 'crimson';
 
   function $(id) { return document.getElementById(id); }
 
@@ -148,7 +151,7 @@
       return;
     }
     badge.hidden = false;
-    badge.textContent = 'Co-op · ' + roomCode + ' · ' + players.length + '/7';
+    badge.textContent = (roomMode === 'arena' ? 'Arena · ' : 'Co-op · ') + roomCode + ' · ' + players.length + (roomMode === 'arena' ? '/16' : '/7');
   }
 
   function renderRoster() {
@@ -192,10 +195,20 @@
     return PAGES_INVITE + '?coop=' + server + '&room=' + encodeURIComponent(roomCode);
   }
 
+  function arenaInviteLink() {
+    const server = encodeURIComponent(serverUrl());
+    const origin = (global.location && global.location.origin && global.location.origin !== 'null')
+      ? (global.location.origin + global.location.pathname)
+      : PAGES_INVITE;
+    return origin + '?mode=arena&coop=' + server + '&room=' + encodeURIComponent(roomCode);
+  }
+
   function applyAssignedChar(kind) {
     myChar = kind;
     const idx = charIndex(kind);
-    if (idx >= 0 && global.switchChar) global.switchChar(idx);
+    if (idx < 0 || !global.switchChar) return;
+    if (global.Ravenloft && global.Ravenloft.active === idx) return;
+    global.switchChar(idx);
   }
 
   function send(msg) {
@@ -211,6 +224,9 @@
     myChar = null;
     players = [];
     remotes = {};
+    roomMode = 'coop';
+    myRole = 'fighter';
+    myTeam = 'crimson';
     if (global.Chapter1 && Chapter1.syncPartyScale) Chapter1.syncPartyScale();
     if (ws) {
       try { ws.close(); } catch (err) {}
@@ -238,10 +254,23 @@
       playerId = msg.playerId;
       hostId = msg.hostId;
       players = msg.players || [];
-      applyAssignedChar(msg.char);
+      roomMode = msg.mode === 'arena' ? 'arena' : 'coop';
+      myRole = msg.role || 'fighter';
+      myTeam = msg.team || (roomMode === 'arena' ? 'crimson' : 'ffa');
+      if (msg.char) applyAssignedChar(msg.char);
       persistFields();
-      setStatus(msg.type === 'hosted' ? 'Party hosted. Share the room code.' : 'Joined party ' + roomCode + '.');
+      setStatus(msg.type === 'hosted'
+        ? (roomMode === 'arena' ? 'Arena hosted. Share the room code.' : 'Party hosted. Share the room code.')
+        : ((roomMode === 'arena' ? 'Joined arena ' : 'Joined party ') + roomCode + '.'));
       showConnectedUi();
+      if (roomMode === 'arena') {
+        if (global.Ravenloft && global.Ravenloft.mode !== 'arena' && global.Ravenloft.enterArena) {
+          global.Ravenloft.enterArena({ online: true });
+        }
+        if (global.Arena && Arena.onJoined) Arena.onJoined(msg);
+        if (global.Arena && Arena.handleNet) Arena.handleNet(msg);
+        return;
+      }
       if (global.Chapter1 && Chapter1.syncPartyScale) Chapter1.syncPartyScale();
       if (global.Ravenloft && global.Ravenloft.mode !== 'chapter1' && global.Ravenloft.enterChapter1) {
         const zone = new URLSearchParams(global.location.search).get('zone');
@@ -252,12 +281,16 @@
     if (msg.type === 'roster') {
       hostId = msg.hostId || hostId;
       players = msg.players || [];
+      if (msg.mode) roomMode = msg.mode === 'arena' ? 'arena' : roomMode;
       const me = players.find(p => p.id === playerId);
       if (me && me.char) myChar = me.char;
+      if (me && me.role) myRole = me.role;
+      if (me && me.team) myTeam = me.team;
       Object.keys(remotes).forEach(id => {
         if (!players.some(p => p.id === id)) delete remotes[id];
       });
       showConnectedUi();
+      if (roomMode === 'arena' && global.Arena && Arena.handleNet) Arena.handleNet(msg);
       if (global.Chapter1 && Chapter1.syncPartyScale) Chapter1.syncPartyScale();
       return;
     }
@@ -298,10 +331,26 @@
         rx: prev.rx == null ? msg.wx : prev.rx,
         ry: prev.ry == null ? msg.wy : prev.ry
       });
+      if (roomMode === 'arena' && global.Arena && Arena.handleNet) Arena.handleNet(msg);
       return;
     }
     if (msg.type === 'attack' || msg.type === 'skill') {
-      if (global.Chapter1 && Chapter1.applyCoopAction) Chapter1.applyCoopAction(msg);
+      if (roomMode === 'arena' && global.Arena && Arena.handleNet) Arena.handleNet(msg);
+      else if (global.Chapter1 && Chapter1.applyCoopAction) Chapter1.applyCoopAction(msg);
+      return;
+    }
+    if (
+      msg.type === 'arena_state' ||
+      msg.type === 'arena_picked' ||
+      msg.type === 'arena_round_over' ||
+      msg.type === 'arena_fight' ||
+      msg.type === 'pvp_hit' ||
+      msg.type === 'pvp_heal' ||
+      msg.type === 'pvp_ko' ||
+      msg.type === 'ko_feed' ||
+      msg.type === 'arena_vfx'
+    ) {
+      if (global.Arena && Arena.handleNet) Arena.handleNet(msg);
       return;
     }
     if (msg.type === 'enemy_hit') {
@@ -380,6 +429,44 @@
         name: playerName(),
         char: currentCharKind(),
         zone: (global.Chapter1 && Chapter1.zoneId) || 'woods'
+      });
+    });
+  }
+
+  function hostArena(opts) {
+    const extra = opts || {};
+    connectThen(() => {
+      send({
+        type: 'host',
+        mode: 'arena',
+        name: extra.name || playerName(),
+        char: extra.char || currentCharKind(),
+        team: extra.team || 'crimson',
+        role: extra.role || 'fighter',
+        format: extra.format || '1v1',
+        levelPreset: extra.levelPreset == null ? 3 : extra.levelPreset
+      });
+    });
+  }
+
+  function joinArena(code, opts) {
+    const extra = opts || {};
+    const room = String(code || ($('coopRoomInput') && $('coopRoomInput').value) || pendingJoinRoom || '')
+      .trim().toUpperCase();
+    if (!room) {
+      setStatus('Enter a room code to join.', true);
+      return;
+    }
+    connectThen(() => {
+      send({
+        type: 'join',
+        mode: 'arena',
+        room: room,
+        name: extra.name || playerName(),
+        char: extra.char || currentCharKind(),
+        team: extra.team || null,
+        role: extra.role || 'fighter',
+        zone: 'arena'
       });
     });
   }
@@ -537,9 +624,15 @@
       pendingJoinRoom = room.trim().toUpperCase();
       if ($('coopRoomInput')) $('coopRoomInput').value = pendingJoinRoom;
     }
+    const mode = params.get('mode');
     if ((coop || room) && !autoJoinTried) {
       autoJoinTried = true;
       const go = () => {
+        if (mode === 'arena') {
+          if (global.Ravenloft && global.Ravenloft.enterArena) global.Ravenloft.enterArena({ online: true, autoJoin: !!(coop && room) });
+          if (coop && room) joinArena(pendingJoinRoom);
+          return;
+        }
         openModal();
         if (coop && room) joinParty(pendingJoinRoom);
       };
@@ -605,7 +698,15 @@
     requestSwitch,
     hostParty,
     joinParty,
-    leaveParty
+    hostArena,
+    joinArena,
+    leaveParty,
+    arenaInviteLink,
+    defaultServerUrl,
+    get mode() { return roomMode; },
+    get role() { return myRole; },
+    get team() { return myTeam; },
+    get playerName() { return playerName(); }
   };
   global.Ravenloft = global.Ravenloft || {};
   global.Ravenloft.coopModalOpen = false;
