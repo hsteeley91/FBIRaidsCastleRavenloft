@@ -503,6 +503,10 @@
       e.preventDefault();
     }
     if (window.Ravenloft && (window.Ravenloft.saveModalOpen || window.Ravenloft.coopModalOpen || window.Ravenloft.inventoryModalOpen)) return;
+    if (window.Ravenloft && window.Ravenloft.stairModalOpen) {
+      if (window.Chapter1 && Chapter1.handleStairKey) Chapter1.handleStairKey(e);
+      return;
+    }
     if (mode === 'chapter1' && e.key.toLowerCase() === 'e') {
       Chapter1.queueInteract();
     }
@@ -516,7 +520,7 @@
   });
 
   els.canvas.addEventListener('pointerdown', e => {
-    if ((mode === 'chapter1' || mode === 'arena') && !window.Ravenloft.patchNotesOpen && !window.Ravenloft.saveModalOpen && !window.Ravenloft.coopModalOpen && !window.Ravenloft.inventoryModalOpen) {
+    if ((mode === 'chapter1' || mode === 'arena') && !window.Ravenloft.patchNotesOpen && !window.Ravenloft.saveModalOpen && !window.Ravenloft.coopModalOpen && !window.Ravenloft.inventoryModalOpen && !window.Ravenloft.stairModalOpen) {
       e.preventDefault();
       if (mode === 'arena' && window.Arena) Arena.queueAttack();
       else Chapter1.queueAttack();
@@ -526,7 +530,7 @@
   if (els.interactBtn) {
     els.interactBtn.addEventListener('pointerdown', e => {
       e.preventDefault();
-      if (mode === 'chapter1') Chapter1.queueInteract();
+      if (mode === 'chapter1' && !(window.Ravenloft && window.Ravenloft.stairModalOpen)) Chapter1.queueInteract();
     });
   }
   const skillKBtn = document.getElementById('skillKBtn');

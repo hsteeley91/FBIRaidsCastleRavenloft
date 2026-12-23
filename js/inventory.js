@@ -43,6 +43,27 @@
       category: 'lore',
       desc: 'The last will of Gustav and Elisabeth Durst, sealed and never executed.',
       inspect: 'Last Will of Gustav and Elisabeth Durst\n\nWe leave the manor and the mill to our children, Rose, Thorn, and Walter, to be held until they come of age. If the house should outlive us, let no stranger claim the nursery, and let the third-floor door remain barred.\n\nWe confess we sought a longer life than Barovia allows. If we are gone, do not look for us in the churchyard. The house keeps its own dead.\n\nSigned in a shaking hand. The wax seal is cracked, as if someone opened this and could not bear to finish reading.'
+    },
+    'Holy Water Flask': {
+      category: 'consumable',
+      desc: 'A stoppered crystal flask from Elisabeth Durst\'s vanity. The water inside stays cold.',
+      use: { type: 'ward', frames: 210 },
+      useLabel: 'Use'
+    },
+    'Elisabeth\'s Jewelry Box': {
+      category: 'lore',
+      desc: 'A lacquered jewelry box from the master suite vanity, still holding a tarnished locket.',
+      inspect: 'Elisabeth Durst\'s jewelry box. Inside, a silver locket holds a miniature of baby Walter, Rose, and Thorn. A folded scrap in Gustav\'s hand reads: "The nursemaid hears him crying after midnight. I have barred the attic stair. Do not let Elisabeth climb it again." The hinge smells of old roses and lamp oil.'
+    },
+    'Durst Mourning Clothes': {
+      category: 'lore',
+      desc: 'Dusty black garments from the master closet, cut for a household that never left the house.',
+      inspect: 'Heavy Durst mourning clothes hang in cedar dust. A tailor\'s tag names Elisabeth. In the pocket, a nursery ribbon is knotted around a lock of infant hair. Someone dressed for a funeral that the village never held.'
+    },
+    'Swaddled Bundle': {
+      category: 'lore',
+      desc: 'An empty infant bundle from the third-floor crib, still tied as if Walter were only sleeping.',
+      inspect: 'The crib holds a carefully swaddled bundle with no child inside. The linen is cold. A stitched name, WALTER, has been picked out and restitched. Rose and Thorn still wait in the street for a brother the house never released. The nursery door was shut from the outside.'
     }
   };
 
@@ -66,7 +87,7 @@
 
   function otherModalOpen() {
     return !!(global.Ravenloft && (
-      Ravenloft.patchNotesOpen || Ravenloft.saveModalOpen || Ravenloft.coopModalOpen
+      Ravenloft.patchNotesOpen || Ravenloft.saveModalOpen || Ravenloft.coopModalOpen || Ravenloft.stairModalOpen
     ));
   }
 
