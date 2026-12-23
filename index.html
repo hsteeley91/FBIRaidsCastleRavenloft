@@ -273,7 +273,8 @@
     background: #3a3020;
     color: #ffe9a0;
   }
-  button:disabled { opacity: 0.55; cursor: default; }
+  button:disabled,
+  button[aria-disabled="true"] { opacity: 0.55; cursor: default; }
   .hint { color: #888; font-size: 11px; margin-top: 0; }
   #title {
     position: absolute; top: 0; left: 0; width: 100%; height: 100%;
@@ -379,10 +380,81 @@
     background: #241e14;
     color: #ffe9a0;
   }
-  .skillBtn.locked {
+  .skillBtn.locked,
+  .skillBtn[aria-disabled="true"] {
     border-color: #3a3a46;
     background: #16161e;
     color: #8a8490;
+  }
+  .skillBtn:focus-visible,
+  #attackBtn:focus-visible,
+  #chAttackBtn:focus-visible {
+    outline: 2px solid #c9a227;
+    outline-offset: 2px;
+  }
+  #gothicTooltip {
+    position: fixed;
+    z-index: 36;
+    width: min(280px, calc(100vw - 16px));
+    padding: 8px 10px 9px;
+    background: rgba(10, 8, 16, 0.96);
+    border: 2px solid #c9a227;
+    box-shadow: 0 0 0 2px #2a2414, 0 8px 22px rgba(0, 0, 0, 0.55);
+    color: #f0e6d0;
+    font-family: monospace;
+    text-align: left;
+    pointer-events: none;
+    box-sizing: border-box;
+  }
+  #gothicTooltip[hidden] { display: none !important; }
+  #gothicTooltip::after {
+    content: '';
+    position: absolute;
+    left: var(--caret-x, 50%);
+    bottom: -7px;
+    width: 10px;
+    height: 10px;
+    background: rgba(10, 8, 16, 0.96);
+    border-right: 2px solid #c9a227;
+    border-bottom: 2px solid #c9a227;
+    transform: translateX(-50%) rotate(45deg);
+  }
+  #gothicTipKicker {
+    color: #c9a227;
+    font-size: 10px;
+    letter-spacing: 0.7px;
+    margin: 0 0 3px;
+  }
+  #gothicTipTitle {
+    color: #ffe9a0;
+    font-size: 13px;
+    letter-spacing: 0.3px;
+    margin: 0 0 3px;
+  }
+  #gothicTipMeta {
+    color: #c9a227;
+    font-size: 11px;
+    margin: 0 0 4px;
+  }
+  #gothicTipEffect {
+    color: #ffe9a0;
+    font-size: 11px;
+    margin: 0 0 4px;
+  }
+  #gothicTipEffect[hidden] { display: none !important; }
+  #gothicTipBody {
+    color: #d8d0c0;
+    font-size: 11px;
+    line-height: 1.35;
+    margin: 0;
+  }
+  @media (max-width: 640px) {
+    #gothicTooltip {
+      width: min(210px, calc(100vw - 16px));
+      padding: 7px 8px 8px;
+    }
+    #gothicTipTitle { font-size: 12px; }
+    #gothicTipKicker, #gothicTipMeta, #gothicTipEffect, #gothicTipBody { font-size: 10px; }
   }
   .skillBtn.cooling { color: #c8c0b0; }
   .skillBtn .skillLabel {
@@ -1386,7 +1458,7 @@
       <button id="leftBtn" type="button" aria-label="Move left">◀</button>
       <button id="rightBtn" type="button" aria-label="Move right">▶</button>
       <button id="jumpBtn" type="button">Jump</button>
-      <button id="attackBtn" type="button">Attack</button>
+      <button id="attackBtn" type="button" aria-label="Attack">Attack</button>
     </div>
     <div id="chapterControls">
       <div id="dpad" aria-label="Directional pad">
@@ -1402,12 +1474,12 @@
       </div>
       <div id="chapterActions">
         <button id="interactBtn" type="button">Inspect</button>
-        <button id="skillKBtn" class="skillBtn locked" type="button">
+        <button id="skillKBtn" class="skillBtn locked" type="button" aria-disabled="true" aria-label="Level 2 ability">
           <span class="cdFill"></span>
           <span class="skillLabel">Lv 2: Second Wind</span>
         </button>
-        <button id="chAttackBtn" type="button">Attack</button>
-        <button id="skillLBtn" class="skillBtn locked" type="button">
+        <button id="chAttackBtn" type="button" aria-label="Attack">Attack</button>
+        <button id="skillLBtn" class="skillBtn locked" type="button" aria-disabled="true" aria-label="Level 3 ability">
           <span class="cdFill"></span>
           <span class="skillLabel">Lv 3: Action Surge</span>
         </button>
@@ -1525,6 +1597,14 @@
   </div>
 </div>
 
+<div id="gothicTooltip" role="tooltip" hidden>
+  <div id="gothicTipKicker"></div>
+  <div id="gothicTipTitle"></div>
+  <div id="gothicTipMeta"></div>
+  <div id="gothicTipEffect" hidden></div>
+  <div id="gothicTipBody"></div>
+</div>
+
 <script src="./js/sandbox.js"></script>
 <script src="./js/zones.js"></script>
 <script src="./js/save.js"></script>
@@ -1532,5 +1612,6 @@
 <script src="./js/arena.js"></script>
 <script src="./js/coop.js"></script>
 <script src="./js/app.js"></script>
+<script src="./js/tooltips.js"></script>
 </body>
 </html>
