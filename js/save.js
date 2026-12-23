@@ -43,7 +43,21 @@
     inspectedConservatory: false,
     inspectedHarpsichord: false,
     inspectedBalcony: false,
-    inspectedThirdFloorStair: false
+    inspectedThirdFloorStair: false,
+    inspectedThirdLanding: false,
+    inspectedMasterSuite: false,
+    inspectedMasterBath: false,
+    inspectedMasterCloset: false,
+    lootedJewelryBox: false,
+    lootedClosetItem: false,
+    inspectedStorageRoom: false,
+    inspectedBroomCloset: false,
+    inspectedNursemaidSuite: false,
+    inspectedNursery: false,
+    lootedSwaddledBundle: false,
+    inspectedThirdBalcony: false,
+    atticSecretDiscovered: false,
+    inspectedAtticStair: false
   };
 
   let saveModalOpen = false;
@@ -272,6 +286,9 @@
       if (zn) return zn.id;
     }
     const key = String(raw || '').toLowerCase();
+    if (key === 'death_house_3f' || key === '5' || key === '3f' || key === 'deathhouse3f' || key === 'dh3') {
+      return 'death_house_3f';
+    }
     if (key === 'death_house_2f' || key === '4' || key === '2f' || key === 'deathhouse2f' || key === 'dh2') {
       return 'death_house_2f';
     }
@@ -288,6 +305,7 @@
       const zn = global.RavenloftZones.zone(String(chapter || 1), zone);
       if (zn) return zn.label;
     }
+    if (zone === 'death_house_3f') return 'Death House · 3F';
     if (zone === 'death_house_2f') return 'Death House · 2F';
     if (zone === 'death_house_1f') return 'Death House · 1F';
     return zone === 'outskirts' ? 'Barovia Outskirts' : 'Svalich Woods';

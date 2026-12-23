@@ -1,4 +1,4 @@
-/* Chapter 1: Death House — isometric Svalich Woods, Barovia outskirts, and Death House 1F/2F */
+/* Chapter 1: Death House — isometric Svalich Woods, Barovia outskirts, and Death House 1F/2F/3F */
 (function (global) {
   let MAP_W = 26;
   let MAP_H = 26;
@@ -77,7 +77,21 @@
     inspectedConservatory: false,
     inspectedHarpsichord: false,
     inspectedBalcony: false,
-    inspectedThirdFloorStair: false
+    inspectedThirdFloorStair: false,
+    inspectedThirdLanding: false,
+    inspectedMasterSuite: false,
+    inspectedMasterBath: false,
+    inspectedMasterCloset: false,
+    lootedJewelryBox: false,
+    lootedClosetItem: false,
+    inspectedStorageRoom: false,
+    inspectedBroomCloset: false,
+    inspectedNursemaidSuite: false,
+    inspectedNursery: false,
+    lootedSwaddledBundle: false,
+    inspectedThirdBalcony: false,
+    atticSecretDiscovered: false,
+    inspectedAtticStair: false
   };
 
   const PATH = [
@@ -146,6 +160,20 @@
   const Z4_THIRD_STAIR_Y = 6.45;
   const Z4_SECRET_DOOR_X = 8.55;
   const Z4_SECRET_DOOR_Y = 3.45;
+  const Z4_THIRD_RETURN_X = 12.75;
+  const Z4_THIRD_RETURN_Y = 7.25;
+  const Z5_SPAWN_X = 10.25;
+  const Z5_SPAWN_Y = 10.45;
+  const Z5_SERVANT_SPAWN_X = 5.15;
+  const Z5_SERVANT_SPAWN_Y = 8.55;
+  const Z5_GRAND_STAIR_X = 13.55;
+  const Z5_GRAND_STAIR_Y = 10.25;
+  const Z5_SERVANT_STAIR_X = 3.35;
+  const Z5_SERVANT_STAIR_Y = 8.55;
+  const Z5_SECRET_DOOR_X = 13.55;
+  const Z5_SECRET_DOOR_Y = 12.45;
+  const Z5_ATTIC_STAIR_X = 14.15;
+  const Z5_ATTIC_STAIR_Y = 13.45;
 
   const TALK_LINES = [
     { speaker: 'Rose Durst', text: 'Please... there is a monster in our basement. Mother and Father locked us out.' },
@@ -236,10 +264,18 @@
   }
 
   function isHouseZone() {
-    return currentZoneId === 'death_house_1f' || currentZoneId === 'death_house_2f' || zone === 3 || zone === 4;
+    return currentZoneId === 'death_house_1f' || currentZoneId === 'death_house_2f' || currentZoneId === 'death_house_3f' || zone === 3 || zone === 4 || zone === 5;
+  }
+
+  function isDeathHouse3F() {
+    return currentZoneId === 'death_house_3f' || zone === 5;
   }
 
   function buildMap() {
+    if (isDeathHouse3F()) {
+      buildDeathHouse3F();
+      return;
+    }
     if (zone === 4 || currentZoneId === 'death_house_2f') {
       buildDeathHouse2F();
       return;
@@ -362,14 +398,18 @@
 
   function baseEnemyHp(kind) {
     if (kind === 'crawler' || kind === 'rat') return 3;
+    if (kind === 'broom') return 4;
     if (kind === 'armor') return 8;
+    if (kind === 'specter') return 11;
     if (kind === 'stalker' || kind === 'hound' || kind === 'servant') return 5;
     return 4;
   }
 
   function enemyXp(kind) {
     if (kind === 'crawler' || kind === 'rat') return 20;
+    if (kind === 'broom') return 40;
     if (kind === 'armor') return 50;
+    if (kind === 'specter') return 80;
     if (kind === 'stalker' || kind === 'hound') return 40;
     if (kind === 'servant') return 35;
     return 30;
@@ -410,13 +450,15 @@
     if (!coopHost()) return;
     const extra = extraEnemyCount(coopPartyCount());
     if (extra <= 0 || !enemies.length) return;
-    const templates = zone === 4
-      ? [{ kind: 'shadow', from: 1 }, { kind: 'servant', from: 2 }]
-      : (zone === 3
-        ? [{ kind: 'rat', from: 1 }, { kind: 'crawler', from: 0 }]
-        : (zone === 2
-          ? [{ kind: 'hound', from: 0 }, { kind: 'hound', from: 0 }]
-          : [{ kind: 'wolf', from: 0 }, { kind: 'stalker', from: 1 }]));
+    const templates = zone === 5
+      ? [{ kind: 'shadow', from: 1 }, { kind: 'broom', from: 0 }]
+      : (zone === 4
+        ? [{ kind: 'shadow', from: 1 }, { kind: 'servant', from: 2 }]
+        : (zone === 3
+          ? [{ kind: 'rat', from: 1 }, { kind: 'crawler', from: 0 }]
+          : (zone === 2
+            ? [{ kind: 'hound', from: 0 }, { kind: 'hound', from: 0 }]
+            : [{ kind: 'wolf', from: 0 }, { kind: 'stalker', from: 1 }])));
     for (let i = 0; i < extra; i++) {
       const spec = templates[i] || templates[0];
       const src = enemies[Math.min(spec.from, enemies.length - 1)];
@@ -427,7 +469,12 @@
   }
 
   function spawnEncounters() {
-    if (zone === 4) {
+    if (zone === 5) {
+      enemies = [
+        makeEnemy('broom', 3.15, 13.15, 0.62),
+        makeEnemy('specter', 11.25, 15.55, 0.88)
+      ];
+    } else if (zone === 4) {
       enemies = [
         makeEnemy('armor', 6.35, 11.15, 1.15),
         makeEnemy('armor', 10.45, 10.85, 0.95),
@@ -528,15 +575,22 @@
 
   function extraHouseDoorwayAxis(c, r) {
     if (!isHouseFloor(c, r)) return null;
-    const extras = (currentZoneId === 'death_house_2f' || zone === 4)
+    const extras = isDeathHouse3F()
       ? [
-          { axis: 'ns', tiles: [[10, 8], [11, 8], [12, 8], [13, 8], [14, 8], [15, 8], [11, 9], [12, 9], [13, 9]] },
-          { axis: 'ns', tiles: [[6, 17], [7, 17], [8, 17], [9, 17], [10, 17], [6, 18], [7, 18], [8, 18], [9, 18], [10, 18]] }
+          { axis: 'ew', tiles: [[6, 3], [6, 4], [13, 3], [13, 4]] },
+          { axis: 'ns', tiles: [[9, 7], [10, 7], [11, 7], [10, 13], [11, 13], [12, 13]] },
+          { axis: 'ew', tiles: [[7, 8], [7, 9], [7, 16], [5, 12], [6, 12], [7, 12]] },
+          { axis: 'ns', tiles: [[3, 18], [4, 18], [5, 18]] }
         ]
-      : [
-          { axis: 'ns', tiles: [[12, 5], [13, 5], [14, 5], [15, 5]] },
-          { axis: 'ns', tiles: [[6, 8], [7, 8], [8, 8], [6, 10], [7, 10], [8, 10]] }
-        ];
+      : ((currentZoneId === 'death_house_2f' || zone === 4)
+        ? [
+            { axis: 'ns', tiles: [[10, 8], [11, 8], [12, 8], [13, 8], [14, 8], [15, 8], [11, 9], [12, 9], [13, 9]] },
+            { axis: 'ns', tiles: [[6, 17], [7, 17], [8, 17], [9, 17], [10, 17], [6, 18], [7, 18], [8, 18], [9, 18], [10, 18]] }
+          ]
+        : [
+            { axis: 'ns', tiles: [[12, 5], [13, 5], [14, 5], [15, 5]] },
+            { axis: 'ns', tiles: [[6, 8], [7, 8], [8, 8], [6, 10], [7, 10], [8, 10]] }
+          ]);
     for (let i = 0; i < extras.length; i++) {
       if (extras[i].tiles.some(t => t[0] === c && t[1] === r)) return extras[i].axis;
     }
@@ -1062,26 +1116,30 @@
       const hunt = nearestPartyTarget(e);
       const dist = hunt.dist;
       const quarry = hunt.target;
-      if (dist < 3.4 && quarry) e.aggro = true;
+      const aggroRange = e.kind === 'broom' ? 4.4 : (e.kind === 'specter' ? 4.0 : 3.4);
+      if (dist < aggroRange && quarry) e.aggro = true;
       if (e.aggro && dist > 6.2) e.aggro = false;
       if (e.attackCool > 0) e.attackCool--;
 
       if (e.windupT > 0) {
         e.windupT--;
-        if (e.windupT === 0) e.strikeT = 10;
+        if (e.windupT === 0) e.strikeT = e.kind === 'broom' ? 7 : 10;
         return;
       }
       if (e.strikeT > 0) {
         e.strikeT--;
-        if (e.strikeT === 6 && quarry && dist < 0.72) {
+        const strikeAt = e.kind === 'broom' ? 4 : 6;
+        const strikeRange = e.kind === 'broom' ? 0.82 : (e.kind === 'specter' ? 0.78 : 0.72);
+        if (e.strikeT === strikeAt && quarry && dist < strikeRange) {
           const dx = quarry.wx - e.wx, dy = quarry.wy - e.wy;
           const len = Math.hypot(dx, dy) || 1;
-          if (quarry.local) hurtPlayer(1, (dx / len) * 0.12, (dy / len) * 0.12);
+          const dmg = e.kind === 'specter' ? 2 : 1;
+          if (quarry.local) hurtPlayer(dmg, (dx / len) * 0.12, (dy / len) * 0.12);
           else if (coopHost()) {
             global.Coop.send({
               type: 'player_hit',
               targetId: quarry.id,
-              dmg: 1,
+              dmg: dmg,
               kx: (dx / len) * 0.12,
               ky: (dy / len) * 0.12
             });
@@ -1103,12 +1161,14 @@
       const d = Math.hypot(dx, dy) || 1;
       e.facingX = dx / d;
       e.facingY = dy / d;
-      if (e.aggro && dist < 0.62 && e.attackCool <= 0) {
-        e.windupT = 16;
-        e.attackCool = 70;
+      const reach = e.kind === 'broom' ? 0.74 : (e.kind === 'specter' ? 0.7 : 0.62);
+      if (e.aggro && dist < reach && e.attackCool <= 0) {
+        e.windupT = e.kind === 'broom' ? 9 : (e.kind === 'specter' ? 24 : 16);
+        e.attackCool = e.kind === 'broom' ? 38 : (e.kind === 'specter' ? 78 : 70);
         return;
       }
-      const spd = (e.aggro ? 0.048 : 0.026) * (e.kind === 'armor' ? 0.72 : 1) * (e.rootT > 0 ? 0 : 1);
+      const kindSpd = e.kind === 'armor' ? 0.72 : (e.kind === 'broom' ? 1.48 : (e.kind === 'specter' ? 0.86 : 1));
+      const spd = (e.aggro ? 0.048 : 0.026) * kindSpd * (e.rootT > 0 ? 0 : 1);
       if (d > 0.18 && spd > 0) {
         trySlide(e, (dx / d) * spd, (dy / d) * spd, 0.26);
         e.walkT++;
@@ -1721,6 +1781,7 @@
     signRead = !!storyFlags.inspectedWoodsSign;
     if (currentZoneId === 'death_house_1f') syncServantStairGeometry();
     if (currentZoneId === 'death_house_2f') syncLibrarySecretGeometry();
+    if (currentZoneId === 'death_house_3f') syncAtticSecretGeometry();
     lastSavedHp = player ? player.hp : null;
     lastSavedXp = player ? player.xp : null;
     lastSavedLevel = player ? player.level : null;
@@ -1729,6 +1790,7 @@
   }
 
   function zoneIdFromNum(zoneNum) {
+    if (zoneNum === 5) return 'death_house_3f';
     if (zoneNum === 4) return 'death_house_2f';
     if (zoneNum === 3) return 'death_house_1f';
     if (zoneNum === 2) return 'outskirts';
@@ -1754,6 +1816,9 @@
     } else if (toZone === 4) {
       title = 'Death House';
       sub = 'Second Floor';
+    } else if (toZone === 5) {
+      title = 'Death House';
+      sub = 'Third Floor';
     }
     transition = {
       t: 0,
@@ -1780,6 +1845,7 @@
   function zoneLabelFor(zoneNum) {
     const def = zoneDefByNum(zoneNum);
     if (def) return def.label;
+    if (zoneNum === 5) return 'Death House · 3F';
     if (zoneNum === 4) return 'Death House · 2F';
     if (zoneNum === 3) return 'Death House · 1F';
     return zoneNum === 2 ? 'Barovia Outskirts' : 'Svalich Woods';
@@ -1788,6 +1854,7 @@
   function defaultSpawnFor(zoneNum) {
     const def = zoneDefByNum(zoneNum);
     if (def && def.spawn) return def.spawn;
+    if (zoneNum === 5) return { wx: Z5_SPAWN_X, wy: Z5_SPAWN_Y, facingX: 1, facingY: 0 };
     if (zoneNum === 4) return { wx: Z4_SPAWN_X, wy: Z4_SPAWN_Y, facingX: -1, facingY: 0 };
     if (zoneNum === 3) return { wx: Z3_SPAWN_X, wy: Z3_SPAWN_Y, facingX: 0, facingY: -1 };
     if (zoneNum === 2) return { wx: Z2_SPAWN_X, wy: Z2_SPAWN_Y, facingX: -1, facingY: -1 };
@@ -1796,7 +1863,7 @@
 
   function syncZoneId() {
     const def = zoneDefByNum(zone);
-    currentZoneId = def ? def.id : (zone === 4 ? 'death_house_2f' : (zone === 3 ? 'death_house_1f' : (zone === 2 ? 'outskirts' : 'woods')));
+    currentZoneId = def ? def.id : (zone === 5 ? 'death_house_3f' : (zone === 4 ? 'death_house_2f' : (zone === 3 ? 'death_house_1f' : (zone === 2 ? 'outskirts' : 'woods'))));
   }
 
   function placeAtSpawn(spawn, carry) {
@@ -1829,6 +1896,10 @@
     resetZoneRuntime(true);
     if (spawnOverride) {
       placeAtSpawn(spawnOverride, carry);
+    } else if (nextZone === 5) {
+      placeAtSpawn({ wx: Z5_SPAWN_X, wy: Z5_SPAWN_Y, facingX: 1, facingY: 0 }, carry);
+    } else if (nextZone === 4 && fromZone === 5) {
+      placeAtSpawn({ wx: Z4_THIRD_RETURN_X, wy: Z4_THIRD_RETURN_Y, facingX: -1, facingY: 1 }, carry);
     } else if (nextZone === 4) {
       placeAtSpawn({ wx: Z4_SPAWN_X, wy: Z4_SPAWN_Y, facingX: -1, facingY: 0 }, carry);
     } else if (nextZone === 3 && fromZone === 4) {
@@ -1851,13 +1922,17 @@
     seedAtmosphere();
     unlockZone(currentZoneId);
     if (nextZone === 2) setFlag('openedIronGate', true);
-    if (nextZone === 3 || nextZone === 4) {
+    if (nextZone === 3 || nextZone === 4 || nextZone === 5) {
       setFlag('openedIronGate', true);
       setFlag('inspectedDeathHouseDoor', true);
       setFlag('enteredDeathHouse', true);
       doorsOpen = true;
     }
     if (nextZone === 4) unlockZone('death_house_1f');
+    if (nextZone === 5) {
+      unlockZone('death_house_1f');
+      unlockZone('death_house_2f');
+    }
     requestAutosave('zone');
     if (coopHost() && !applyingCoopZone) {
       global.Coop.send({ type: 'zone_change', zone: currentZoneId });
@@ -1890,13 +1965,17 @@
       return true;
     }
     loadZone(def.id, player ? carryState() : null, true);
-    if (def.id === 'outskirts' || def.id === 'death_house_1f' || def.id === 'death_house_2f') setFlag('openedIronGate', true);
-    if (def.id === 'death_house_1f' || def.id === 'death_house_2f') {
+    if (def.id === 'outskirts' || def.id === 'death_house_1f' || def.id === 'death_house_2f' || def.id === 'death_house_3f') setFlag('openedIronGate', true);
+    if (def.id === 'death_house_1f' || def.id === 'death_house_2f' || def.id === 'death_house_3f') {
       setFlag('inspectedDeathHouseDoor', true);
       setFlag('enteredDeathHouse', true);
       doorsOpen = true;
     }
     if (def.id === 'death_house_2f') unlockZone('death_house_1f');
+    if (def.id === 'death_house_3f') {
+      unlockZone('death_house_1f');
+      unlockZone('death_house_2f');
+    }
     requestAutosave('zone');
     syncHtmlHud();
     if (coopHost() && !applyingCoopZone) {
@@ -1968,6 +2047,8 @@
       updateDeathHouseInspect();
     } else if (zone === 4 && currentZoneId === 'death_house_2f') {
       updateDeathHouse2FInspect();
+    } else if (zone === 5 && currentZoneId === 'death_house_3f') {
+      updateDeathHouse3FInspect();
     }
 
     interactQueued = false;
@@ -2073,10 +2154,10 @@
       if (player.downT <= 0) {
         player.downed = false;
         player.hp = player.maxHp;
-        player.wx = zone === 4 ? Z4_SPAWN_X : (zone === 3 ? Z3_SPAWN_X : (zone === 2 ? Z2_SPAWN_X : SPAWN_X));
-        player.wy = zone === 4 ? Z4_SPAWN_Y : (zone === 3 ? Z3_SPAWN_Y : (zone === 2 ? Z2_SPAWN_Y : SPAWN_Y));
-        player.facingX = zone === 4 ? -1 : (zone === 3 ? 0 : -1);
-        player.facingY = zone === 4 ? 0 : (zone === 3 ? -1 : (zone === 2 ? -1 : 1));
+        player.wx = zone === 5 ? Z5_SPAWN_X : (zone === 4 ? Z4_SPAWN_X : (zone === 3 ? Z3_SPAWN_X : (zone === 2 ? Z2_SPAWN_X : SPAWN_X)));
+        player.wy = zone === 5 ? Z5_SPAWN_Y : (zone === 4 ? Z4_SPAWN_Y : (zone === 3 ? Z3_SPAWN_Y : (zone === 2 ? Z2_SPAWN_Y : SPAWN_Y)));
+        player.facingX = zone === 5 ? 1 : (zone === 4 ? -1 : (zone === 3 ? 0 : -1));
+        player.facingY = zone === 5 ? 0 : (zone === 4 ? 0 : (zone === 3 ? -1 : (zone === 2 ? -1 : 1)));
         player.facing = -1;
         player.invulnT = 40;
         requestAutosave('hp');
@@ -2488,6 +2569,37 @@
       ctx.fillStyle = '#4a5058';
       ctx.fillRect(-12, -24, 4, 10);
       ctx.fillRect(8, -24, 4, 10);
+    } else if (e.kind === 'broom') {
+      const twitch = (Math.floor(e.walkT / 3) % 2) ? 2 : -1;
+      ctx.fillStyle = '#6a4a28';
+      ctx.fillRect(-2, -30, 4, 24);
+      ctx.fillStyle = '#c8b070';
+      ctx.fillRect(-8, -8 + twitch, 16, 6);
+      ctx.fillStyle = '#8a7040';
+      ctx.fillRect(-7, -4 + twitch, 14, 3);
+      ctx.fillStyle = '#e8d8a0';
+      ctx.fillRect(-1, -28, 2, 2);
+    } else if (e.kind === 'specter') {
+      ctx.globalAlpha = 0.78;
+      ctx.fillStyle = '#2a2038';
+      ctx.fillRect(-8, -26, 16, 20);
+      ctx.fillRect(-6, -34, 12, 10);
+      ctx.fillStyle = '#d8c8f0';
+      ctx.fillRect(-4, -30, 3, 3);
+      ctx.fillRect(2, -30, 3, 3);
+      ctx.fillStyle = '#6a5088';
+      ctx.fillRect(-10, -18, 20, 8);
+      ctx.globalAlpha = 0.32;
+      ctx.fillStyle = '#b090e0';
+      ctx.fillRect(-12, -30, 24, 24);
+      ctx.globalAlpha = 1;
+      if (e.windupT > 0) {
+        ctx.strokeStyle = 'rgba(200, 160, 255, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, -8, 16 + (24 - e.windupT) * 0.35, 7, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     } else if (e.kind === 'shadow' || e.kind === 'servant') {
       ctx.globalAlpha = e.kind === 'shadow' ? 0.72 : 0.82;
       ctx.fillStyle = e.kind === 'shadow' ? '#1a1428' : '#3a3048';
@@ -2863,7 +2975,7 @@
 
   function zoneLabel() {
     if (zone === 1) return 'Ch. 1 · Svalich Woods';
-    if (zone === 3 || zone === 4) return 'Ch. 1 · ' + deathHouseRoomLabel();
+    if (zone === 3 || zone === 4 || zone === 5) return 'Ch. 1 · ' + deathHouseRoomLabel();
     if (player.wx + player.wy < 18.5) return 'Ch. 1 · Death House Approach';
     return 'Ch. 1 · Barovia Outskirts';
   }
@@ -3481,12 +3593,17 @@
     loadZone(zoneId, carry, !!(opts && opts.zone && opts.zone !== 'woods') || !!(save && save.zone && save.zone !== 'woods'));
     if (save) applySaveState(save);
     else if (player) loadProgressionFor(player.kind);
-    if (currentZoneId === 'death_house_1f' || currentZoneId === 'death_house_2f') {
+    if (currentZoneId === 'death_house_1f' || currentZoneId === 'death_house_2f' || currentZoneId === 'death_house_3f') {
       doorsOpen = true;
       setFlag('inspectedDeathHouseDoor', true);
       setFlag('enteredDeathHouse', true);
       if (currentZoneId === 'death_house_1f') syncServantStairGeometry();
       if (currentZoneId === 'death_house_2f') syncLibrarySecretGeometry();
+      if (currentZoneId === 'death_house_3f') {
+        syncAtticSecretGeometry();
+        unlockZone('death_house_1f');
+        unlockZone('death_house_2f');
+      }
     }
     running = true;
     const hud = document.getElementById('ch1Hud');
@@ -3747,7 +3864,8 @@
 
 
   function deathHouseRoomLabel() {
-    if (!player) return currentZoneId === 'death_house_2f' ? 'Death House · 2F' : 'Death House · 1F';
+    if (!player) return currentZoneId === 'death_house_3f' ? 'Death House · 3F' : (currentZoneId === 'death_house_2f' ? 'Death House · 2F' : 'Death House · 1F');
+    if (currentZoneId === 'death_house_3f' || zone === 5) return deathHouse3FRoomLabel();
     if (currentZoneId === 'death_house_2f' || zone === 4) return deathHouse2FRoomLabel();
     const c = Math.floor(player.wx);
     const r = Math.floor(player.wy);
@@ -4267,7 +4385,7 @@
       { id: 'servants', wx: 13.15, wy: 6.55, near: 1.3, flag: 'inspectedServantsRoom', text: 'Modest servants\' quarters: narrow beds, a cold hearth-stone, and the hush of old labor.' },
       { id: 'dumb2', wx: 11.25, wy: 7.55, near: 1.15, flag: 'inspectedServantsDumbwaiter', text: 'The dumbwaiter shaft continues through the house, rope vanishing into the dark above and below.' },
       { id: 'servant', wx: Z4_SERVANT_STAIR_X, wy: Z4_SERVANT_STAIR_Y, near: 1.2, text: 'Servant spiral staircase down to the First Floor. Inspect [E] or step onto the stair.' },
-      { id: 'third', wx: Z4_THIRD_STAIR_X, wy: Z4_THIRD_STAIR_Y, near: 1.25, flag: 'inspectedThirdFloorStair', text: 'A narrow stairwell climbs toward the Third Floor. That landing is coming next — the way is barred for now.' },
+      { id: 'third', wx: Z4_THIRD_STAIR_X, wy: Z4_THIRD_STAIR_Y, near: 1.25, flag: 'inspectedThirdFloorStair', text: 'A narrow stairwell climbs toward the Third Floor landing. Inspect [E] or step onto the stair.' },
       { id: 'library', wx: 5.15, wy: 4.55, near: 1.35, flag: 'inspectedLibrary', text: 'Red-draped mahogany library: crowded shelves, a writing desk, and the smell of old vellum.' },
       secretOpen
         ? { id: 'secretdoor', wx: Z4_SECRET_DOOR_X, wy: Z4_SECRET_DOOR_Y, near: 1.2, text: 'The hidden library door stands open into the Secret Room.' }
@@ -4310,7 +4428,11 @@
       } else if (best.id === 'servant') {
         if (transitionGrace <= 0) descendServantStairFrom2F();
       } else if (best.id === 'third') {
-        banner = { text: best.text, life: 150 };
+        if (transitionGrace <= 0) {
+          beginTransition(5, {
+            spawn: { wx: Z5_SPAWN_X, wy: Z5_SPAWN_Y, facingX: 1, facingY: 0 }
+          });
+        }
       } else if (best.id === 'secretdoor' && secretOpen) {
         banner = { text: best.text, life: 120 };
       } else {
@@ -4329,8 +4451,317 @@
       descendServantStairFrom2F();
     }
     const thirdDist = Math.hypot(player.wx - Z4_THIRD_STAIR_X, player.wy - Z4_THIRD_STAIR_Y);
-    if (thirdDist < 1.05 && !interactQueued) {
-      inspect = inspect || 'A narrow stairwell climbs toward the Third Floor. That landing is coming next — the way is barred for now.';
+    if (transitionGrace <= 0 && thirdDist < 1.05) {
+      beginTransition(5, {
+        spawn: { wx: Z5_SPAWN_X, wy: Z5_SPAWN_Y, facingX: 1, facingY: 0 }
+      });
+    }
+  }
+
+  function deathHouse3FRoomLabel() {
+    if (!player) return 'Death House · 3F';
+    const c = Math.floor(player.wx);
+    const r = Math.floor(player.wy);
+    if (r >= 19) return 'Death House · 15C Balcony';
+    if (r >= 15 && c <= 6) return 'Death House · 15B Nursery';
+    if (r >= 14) return 'Death House · 15A Nursemaid\'s Suite';
+    if (r >= 12 && c <= 4) return 'Death House · 14 Broom Closet';
+    if (r >= 8 && r <= 12 && c >= 8) return 'Death House · 11 Balcony / Upper Landing';
+    if (r >= 7 && c <= 6) return 'Death House · 13 Storage Room';
+    if (c >= 14 && r <= 5) return 'Death House · 12C Master Closet';
+    if (c <= 5 && r <= 5) return 'Death House · 12B Bathroom';
+    if (r <= 7) return 'Death House · 12A Master Suite';
+    return 'Death House · 11 Balcony / Upper Landing';
+  }
+
+  function atticSecretOpen() {
+    return !!storyFlags.atticSecretDiscovered;
+  }
+
+  function isAtticAlcoveTile(c, r) {
+    return (c >= 13 && c <= 15 && r === 13) || (c === 15 && r === 12);
+  }
+
+  function syncAtticSecretGeometry() {
+    if (!isDeathHouse3F() || !tiles.length) return;
+    const open = atticSecretOpen();
+    paintTiles(13, 13, 15, 13, open ? 1 : 4);
+    paintTiles(15, 12, 15, 12, open ? 1 : 4);
+    props = props.filter(p => {
+      if (p.kind === 'dh_atticstair') return open;
+      if (p.kind === 'iwall' && isAtticAlcoveTile(Math.floor(p.wx), Math.floor(p.wy))) return !open;
+      return true;
+    });
+    if (open) {
+      if (!props.some(p => p.kind === 'dh_atticstair')) {
+        addDeathHouseProp({ kind: 'dh_atticstair', wx: Z5_ATTIC_STAIR_X, wy: Z5_ATTIC_STAIR_Y, r: 0.42, solid: true, sort: Z5_ATTIC_STAIR_X + Z5_ATTIC_STAIR_Y, label: 'ATTIC' });
+      }
+    } else {
+      for (let r = 12; r <= 13; r++) {
+        for (let c = 13; c <= 15; c++) {
+          if (!isAtticAlcoveTile(c, r)) continue;
+          if (props.some(p => p.kind === 'iwall' && Math.floor(p.wx) === c && Math.floor(p.wy) === r)) continue;
+          addDeathHouseProp({
+            kind: 'iwall',
+            wx: c + 0.5,
+            wy: r + 0.5,
+            solid: false,
+            sort: c + r + 0.15,
+            rose: (c + r) % 3 === 0
+          });
+        }
+      }
+    }
+    rebuildDeathHouseObstacles();
+  }
+
+  function discoverAtticSecret() {
+    setFlag('atticSecretDiscovered', true);
+    setFlag('inspectedAtticStair', true);
+    syncAtticSecretGeometry();
+    grantXp(30);
+    banner = {
+      text: 'A hairline seam in the landing wall gives way—narrow dust-choked stairs climb toward the Attic! +30 XP.',
+      life: 190
+    };
+  }
+
+  function lootJewelryBox() {
+    setFlag('inspectedMasterSuite', true);
+    if (storyFlags.lootedJewelryBox) {
+      banner = { text: 'The jewelry box is empty. Elisabeth\'s locket and the holy water are already in your pack.', life: 140 };
+      return;
+    }
+    setFlag('lootedJewelryBox', true);
+    addItem('Elisabeth\'s Jewelry Box');
+    addItem('Holy Water Flask');
+    grantXp(25);
+    banner = {
+      text: 'The vanity jewelry box yields Elisabeth\'s locket, a flask of holy water, and 25 XP.',
+      life: 190
+    };
+  }
+
+  function lootClosetItem() {
+    setFlag('inspectedMasterCloset', true);
+    if (storyFlags.lootedClosetItem) {
+      banner = { text: 'The closet holds only dust and empty hangers. The mourning clothes are already in your pack.', life: 140 };
+      return;
+    }
+    setFlag('lootedClosetItem', true);
+    addItem('Durst Mourning Clothes');
+    grantXp(15);
+    banner = { text: 'You take the dusty Durst mourning clothes and a nursery ribbon from the pocket. +15 XP.', life: 170 };
+  }
+
+  function lootSwaddledBundle() {
+    setFlag('inspectedNursery', true);
+    if (storyFlags.lootedSwaddledBundle) {
+      banner = { text: 'The crib is empty. Walter\'s swaddled bundle is already in your pack.', life: 140 };
+      return;
+    }
+    setFlag('lootedSwaddledBundle', true);
+    addItem('Swaddled Bundle');
+    grantXp(20);
+    banner = { text: 'The empty swaddled bundle is cold. You keep it as a clue to baby Walter. +20 XP.', life: 180 };
+  }
+
+  function buildDeathHouse3F() {
+    setMapSize(18, 22);
+    tiles = [];
+    pathSet = {};
+    obstacles = [];
+    props = [];
+    lanterns = [];
+    npcs = [];
+
+    for (let r = 0; r < MAP_H; r++) {
+      tiles[r] = [];
+      for (let c = 0; c < MAP_W; c++) tiles[r][c] = 0;
+    }
+
+    paintTiles(1, 1, 16, 20, 4);
+
+    paintTiles(2, 2, 5, 5, 3);
+    paintTiles(7, 2, 12, 6, 1);
+    paintTiles(8, 3, 11, 5, 2);
+    paintTiles(14, 2, 15, 5, 1);
+    paintTiles(6, 3, 6, 4, 3);
+    paintTiles(13, 3, 13, 4, 1);
+    paintTiles(9, 7, 11, 7, 1);
+
+    paintTiles(2, 7, 6, 10, 1);
+    paintTiles(7, 8, 7, 9, 1);
+    paintTiles(8, 8, 15, 12, 1);
+    paintTiles(9, 9, 13, 11, 2);
+
+    paintTiles(2, 12, 4, 14, 1);
+    paintTiles(3, 11, 4, 11, 1);
+    paintTiles(5, 12, 7, 13, 1);
+
+    paintTiles(8, 14, 15, 17, 1);
+    paintTiles(9, 15, 14, 16, 2);
+    paintTiles(10, 13, 12, 13, 1);
+    paintTiles(2, 15, 6, 17, 1);
+    paintTiles(7, 16, 7, 16, 1);
+    paintTiles(2, 19, 6, 20, 3);
+    paintTiles(3, 18, 5, 18, 3);
+
+    function addProp(p) {
+      props.push(p);
+      if (p.solid) obstacles.push({ wx: p.wx, wy: p.wy, r: p.r || 0.34 });
+    }
+
+    for (let r = 0; r < MAP_H; r++) {
+      for (let c = 0; c < MAP_W; c++) {
+        if (tiles[r][c] !== 4) continue;
+        addProp({
+          kind: 'iwall',
+          wx: c + 0.5,
+          wy: r + 0.5,
+          solid: false,
+          sort: c + r + 0.15,
+          rose: (c + r) % 3 === 0
+        });
+      }
+    }
+
+    addProp({ kind: 'dh_fourposter', wx: 9.55, wy: 3.45, r: 0.42, solid: true, sort: 9.55 + 3.45 });
+    addProp({ kind: 'dh_rug', wx: 9.55, wy: 4.55, r: 0.08, solid: false, sort: 9.55 + 4.35 });
+    addProp({ kind: 'dh_hearth', wx: 7.45, wy: 2.55, r: 0.36, solid: true, sort: 7.45 + 2.55, flicker: 9 });
+    addProp({ kind: 'dh_vanity', wx: 11.45, wy: 5.45, r: 0.28, solid: true, sort: 11.45 + 5.45 });
+    addProp({ kind: 'dh_jewelry', wx: 11.55, wy: 4.55, r: 0.16, solid: true, sort: 11.55 + 4.55 });
+    addProp({ kind: 'dh_drapes', wx: 12.45, wy: 2.45, r: 0.12, solid: false, sort: 12.45 + 2.45 });
+
+    addProp({ kind: 'dh_tub', wx: 3.45, wy: 3.55, r: 0.34, solid: true, sort: 3.45 + 3.55 });
+    addProp({ kind: 'dh_dumbwaiter', wx: 4.55, wy: 2.45, r: 0.22, solid: true, sort: 4.55 + 2.45 });
+
+    addProp({ kind: 'dh_garments', wx: 14.55, wy: 3.45, r: 0.22, solid: true, sort: 14.55 + 3.45 });
+
+    addProp({ kind: 'dh_crate', wx: 2.55, wy: 7.45, r: 0.26, solid: true, sort: 2.55 + 7.45 });
+    addProp({ kind: 'dh_crate', wx: 5.55, wy: 9.55, r: 0.26, solid: true, sort: 5.55 + 9.55 });
+    addProp({ kind: 'dh_chair', wx: 5.45, wy: 7.55, r: 0.16, solid: true, sort: 5.45 + 7.55 });
+    addProp({ kind: 'dh_servantstair', wx: Z5_SERVANT_STAIR_X, wy: Z5_SERVANT_STAIR_Y, r: 0.42, solid: true, sort: Z5_SERVANT_STAIR_X + Z5_SERVANT_STAIR_Y, label: '2F' });
+
+    addProp({ kind: 'dh_grandstair', wx: Z5_GRAND_STAIR_X, wy: Z5_GRAND_STAIR_Y, r: 0.78, solid: true, sort: Z5_GRAND_STAIR_X + Z5_GRAND_STAIR_Y, label: '2F' });
+    addProp({ kind: 'dh_oillamp', wx: 9.15, wy: 8.55, r: 0.1, solid: false, sort: 9.15 + 8.55, flicker: 6 });
+    addProp({ kind: 'dh_oillamp', wx: 12.35, wy: 11.55, r: 0.1, solid: false, sort: 12.35 + 11.55, flicker: 15 });
+    addProp({ kind: 'dh_atticdoor', wx: Z5_SECRET_DOOR_X, wy: Z5_SECRET_DOOR_Y, r: 0.12, solid: false, sort: Z5_SECRET_DOOR_X + Z5_SECRET_DOOR_Y });
+
+    addProp({ kind: 'dh_bed', wx: 13.45, wy: 15.45, r: 0.34, solid: true, sort: 13.45 + 15.45 });
+    addProp({ kind: 'dh_vanity', wx: 9.15, wy: 16.45, r: 0.28, solid: true, sort: 9.15 + 16.45 });
+    addProp({ kind: 'dh_hearth', wx: 14.55, wy: 14.45, r: 0.34, solid: true, sort: 14.55 + 14.45, flicker: 18, red: true });
+
+    addProp({ kind: 'dh_crib', wx: 3.55, wy: 16.15, r: 0.28, solid: true, sort: 3.55 + 16.15 });
+    addProp({ kind: 'dh_bundle', wx: 4.45, wy: 16.25, r: 0.12, solid: false, sort: 4.45 + 16.25 });
+
+    addProp({ kind: 'dh_balconyrail', wx: 2.85, wy: 20.15, r: 0.16, solid: true, sort: 2.85 + 20.15 });
+    addProp({ kind: 'dh_balconyrail', wx: 5.55, wy: 20.15, r: 0.16, solid: true, sort: 5.55 + 20.15 });
+
+    const lights = [
+      { wx: 9.55, wy: 3.55, flicker: 9 },
+      { wx: 3.45, wy: 3.55, flicker: 4 },
+      { wx: 14.55, wy: 3.45, flicker: 11 },
+      { wx: 3.35, wy: 8.55, flicker: 7 },
+      { wx: 9.15, wy: 8.55, flicker: 6 },
+      { wx: 12.35, wy: 11.55, flicker: 15 },
+      { wx: 3.15, wy: 13.15, flicker: 13 },
+      { wx: 11.25, wy: 15.55, flicker: 18 },
+      { wx: 3.55, wy: 16.15, flicker: 5 },
+      { wx: 4.15, wy: 19.35, flicker: 3 }
+    ];
+    lights.forEach(l => {
+      const lamp = { kind: 'lantern', wx: l.wx, wy: l.wy, r: 0.04, solid: false, flicker: l.flicker, sort: l.wx + l.wy };
+      lanterns.push(lamp);
+    });
+    syncAtticSecretGeometry();
+  }
+
+  function descendFrom3FLanding() {
+    beginTransition(4, {
+      spawn: { wx: Z4_THIRD_RETURN_X, wy: Z4_THIRD_RETURN_Y, facingX: -1, facingY: 1 }
+    });
+  }
+
+  function descendServantStairFrom3F() {
+    beginTransition(4, {
+      spawn: { wx: Z4_SERVANT_SPAWN_X, wy: Z4_SERVANT_SPAWN_Y, facingX: 1, facingY: 0 }
+    });
+  }
+
+  function updateDeathHouse3FInspect() {
+    if (zone !== 5 || currentZoneId !== 'death_house_3f') return;
+    const secretOpen = atticSecretOpen();
+    const spots = [
+      { id: 'landing', wx: 10.25, wy: 10.45, near: 1.35, flag: 'inspectedThirdLanding', text: 'The third-floor landing: a curved stair down, oil lamps, and doors to the master suite, storage, and nursemaid\'s rooms.' },
+      { id: 'grand', wx: Z5_GRAND_STAIR_X, wy: Z5_GRAND_STAIR_Y, near: 1.35, text: 'Curved staircase down to the Second Floor stairwell. Inspect [E] or step onto the landing.' },
+      { id: 'master', wx: 9.55, wy: 4.15, near: 1.35, flag: 'inspectedMasterSuite', text: 'Master suite: a four-poster bed, bearskin rug, cold hearth, and Elisabeth\'s vanity.' },
+      { id: 'jewelry', wx: 11.55, wy: 4.65, near: 1.2, text: storyFlags.lootedJewelryBox
+        ? 'The jewelry box is empty. The locket and holy water are already in your pack.'
+        : 'Elisabeth\'s jewelry box sits on the vanity. Inspect [E] to open it.' },
+      { id: 'bath', wx: 3.45, wy: 3.55, near: 1.25, flag: 'inspectedMasterBath', text: 'Master bathroom: a wooden tub and the dumbwaiter shaft, rope vanishing toward the lower floors.' },
+      { id: 'closet', wx: 14.55, wy: 3.55, near: 1.2, text: storyFlags.lootedClosetItem
+        ? 'Dusty hangers and cedar. The Durst mourning clothes are already in your pack.'
+        : 'Master closet: dusty Durst garments hang in the dark. Inspect [E] to search them.' },
+      { id: 'storage', wx: 4.15, wy: 8.55, near: 1.3, flag: 'inspectedStorageRoom', text: 'Storage room: spare furniture, crates, and the servant spiral. The shaft continues up toward the Attic.' },
+      { id: 'servant', wx: Z5_SERVANT_STAIR_X, wy: Z5_SERVANT_STAIR_Y, near: 1.2, text: 'Servant spiral staircase down to the Second Floor. The shaft continues upward toward the Attic. Inspect [E] or step onto the stair to descend.' },
+      { id: 'broom', wx: 3.15, wy: 13.15, near: 1.2, flag: 'inspectedBroomCloset', text: 'Broom closet: buckets, a cracked dustpan, and a broom that does not stay still.' },
+      { id: 'nurse', wx: 11.25, wy: 15.55, near: 1.35, flag: 'inspectedNursemaidSuite', text: 'Nursemaid\'s suite: a narrow bed, vanity, and hearth. The air is colder here, as if someone still keeps watch.' },
+      { id: 'nursery', wx: 3.65, wy: 16.25, near: 1.25, text: storyFlags.lootedSwaddledBundle
+        ? 'The wooden crib is empty. Walter\'s swaddled bundle is already in your pack.'
+        : 'A wooden crib holds an empty swaddled bundle. Inspect [E] to examine it.' },
+      { id: 'balcony3', wx: 4.15, wy: 19.45, near: 1.3, flag: 'inspectedThirdBalcony', text: 'Stone balcony overlooking misty Barovia. The village lanterns smear into the fog below.' },
+      secretOpen
+        ? { id: 'attic', wx: Z5_ATTIC_STAIR_X, wy: Z5_ATTIC_STAIR_Y, near: 1.25, flag: 'inspectedAtticStair', text: 'Narrow dust-choked stairs ascend into the Attic (coming next).' }
+        : { id: 'attic-find', wx: Z5_SECRET_DOOR_X, wy: Z5_SECRET_DOOR_Y, near: 1.25, text: 'The landing wall looks ordinary, but a hairline seam runs behind the molding. Inspect [E].' }
+    ];
+
+    let best = null;
+    let bestDist = 99;
+    spots.forEach(spot => {
+      const dist = Math.hypot(player.wx - spot.wx, player.wy - spot.wy);
+      if (dist < spot.near && dist < bestDist) {
+        best = spot;
+        bestDist = dist;
+      }
+    });
+
+    if (best) inspect = best.text;
+
+    if (best && interactQueued) {
+      if (best.flag) setFlag(best.flag, true);
+      if (best.id === 'attic-find') {
+        discoverAtticSecret();
+      } else if (best.id === 'jewelry') {
+        lootJewelryBox();
+      } else if (best.id === 'closet') {
+        lootClosetItem();
+      } else if (best.id === 'nursery') {
+        lootSwaddledBundle();
+      } else if (best.id === 'grand') {
+        if (transitionGrace <= 0) descendFrom3FLanding();
+      } else if (best.id === 'servant') {
+        if (transitionGrace <= 0) descendServantStairFrom3F();
+      } else if (best.id === 'attic') {
+        banner = { text: best.text, life: 150 };
+      } else {
+        banner = { text: best.text, life: 130 };
+      }
+    }
+
+    const grandDist = Math.hypot(player.wx - Z5_GRAND_STAIR_X, player.wy - Z5_GRAND_STAIR_Y);
+    if (transitionGrace <= 0 && grandDist < 1.22) {
+      descendFrom3FLanding();
+    }
+    const servantDist = Math.hypot(player.wx - Z5_SERVANT_STAIR_X, player.wy - Z5_SERVANT_STAIR_Y);
+    if (transitionGrace <= 0 && servantDist < 1.08) {
+      descendServantStairFrom3F();
+    }
+    if (secretOpen) {
+      const atticDist = Math.hypot(player.wx - Z5_ATTIC_STAIR_X, player.wy - Z5_ATTIC_STAIR_Y);
+      if (atticDist < 1.05 && !interactQueued) {
+        inspect = inspect || 'Narrow dust-choked stairs ascend into the Attic (coming next).';
+      }
     }
   }
 
@@ -4663,24 +5094,30 @@
       ctx.fillRect(x - 2, y - 16, 3, 3);
       return;
     }
-    if (p.kind === 'dh_grandstair' || p.kind === 'dh_servantstair' || p.kind === 'dh_thirdstair') {
-      const steps = p.kind === 'dh_grandstair' ? 11 : (p.kind === 'dh_thirdstair' ? 8 : 6);
-      const rad = p.kind === 'dh_grandstair' ? 34 : (p.kind === 'dh_thirdstair' ? 18 : 14);
+    if (p.kind === 'dh_grandstair' || p.kind === 'dh_servantstair' || p.kind === 'dh_thirdstair' || p.kind === 'dh_atticstair') {
+      const steps = p.kind === 'dh_grandstair' ? 11 : ((p.kind === 'dh_thirdstair' || p.kind === 'dh_atticstair') ? 8 : 6);
+      const rad = p.kind === 'dh_grandstair' ? 34 : (p.kind === 'dh_atticstair' ? 22 : ((p.kind === 'dh_thirdstair') ? 18 : 14));
       ctx.fillStyle = 'rgba(0,0,0,0.28)';
       ctx.beginPath();
       ctx.ellipse(x, y, rad + 4, 8, 0, 0, Math.PI * 2);
       ctx.fill();
+      if (p.kind === 'dh_atticstair') {
+        ctx.fillStyle = '#120c0c';
+        ctx.fillRect(x - 16, y - 46, 32, 28);
+        ctx.strokeStyle = '#c9a227';
+        ctx.strokeRect(x - 16, y - 46, 32, 28);
+      }
       for (let i = 0; i < steps; i++) {
         const ang = -0.4 + i * 0.28;
         const sx = x + Math.cos(ang) * rad;
         const sy = y - 6 - i * 4 + Math.sin(ang) * 6;
-        ctx.fillStyle = p.kind === 'dh_grandstair' ? (i % 2 ? '#8a3038' : '#6a242c') : (p.kind === 'dh_thirdstair' ? (i % 2 ? '#5a4030' : '#3a281c') : '#4a3428');
+        ctx.fillStyle = p.kind === 'dh_grandstair' ? (i % 2 ? '#8a3038' : '#6a242c') : (p.kind === 'dh_atticstair' ? (i % 2 ? '#8a6840' : '#5a4030') : (p.kind === 'dh_thirdstair' ? (i % 2 ? '#5a4030' : '#3a281c') : '#4a3428'));
         ctx.fillRect(Math.round(sx - 10), Math.round(sy - 5), 20, 6);
       }
       ctx.fillStyle = '#c9a227';
       ctx.font = '8px monospace';
-      const stairLabel = p.label || (p.kind === 'dh_grandstair' ? '2F' : (p.kind === 'dh_thirdstair' ? '3F' : 'UP'));
-      ctx.fillText(stairLabel, x - 6, y - 8 - steps * 4);
+      const stairLabel = p.label || (p.kind === 'dh_grandstair' ? '2F' : (p.kind === 'dh_atticstair' ? 'ATTIC' : (p.kind === 'dh_thirdstair' ? '3F' : 'UP')));
+      ctx.fillText(stairLabel, x - (p.kind === 'dh_atticstair' ? 12 : 6), y - 8 - steps * 4);
       return;
     }
     if (p.kind === 'dh_wolf') {
@@ -4907,6 +5344,39 @@
       ctx.fillRect(x - 6, y - 10, 10, 6);
       return;
     }
+    if (p.kind === 'dh_atticdoor') {
+      if (atticSecretOpen()) {
+        ctx.fillStyle = '#8a8070';
+        ctx.fillRect(x - 14, y - 28, 5, 28);
+        ctx.fillRect(x + 9, y - 28, 5, 28);
+        ctx.fillStyle = '#cfc3a8';
+        ctx.fillRect(x - 15, y - 31, 7, 3);
+        ctx.fillRect(x + 8, y - 31, 7, 3);
+        ctx.fillStyle = '#120c0c';
+        ctx.fillRect(x - 8, y - 26, 16, 26);
+        ctx.fillStyle = '#6a4328';
+        ctx.beginPath();
+        ctx.moveTo(x + 8, y - 24);
+        ctx.lineTo(x + 16, y - 18);
+        ctx.lineTo(x + 14, y - 2);
+        ctx.lineTo(x + 7, y - 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#c9a227';
+        ctx.strokeRect(x - 8, y - 26, 16, 26);
+      } else {
+        ctx.fillStyle = '#3a404c';
+        ctx.fillRect(x - 12, y - 28, 24, 28);
+        ctx.fillStyle = '#4a342c';
+        ctx.fillRect(x - 12, y - 10, 24, 10);
+        ctx.strokeStyle = 'rgba(180, 190, 200, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(x - 2, y - 26);
+        ctx.lineTo(x + 1, y - 4);
+        ctx.stroke();
+      }
+      return;
+    }
     if (p.kind === 'dh_secretdoor') {
       if (librarySecretOpen()) {
         ctx.fillStyle = '#8a8070';
@@ -5004,6 +5474,102 @@
       ctx.fillRect(x + 10, y - 14, 3, 14);
       ctx.fillStyle = 'rgba(170,180,200,0.28)';
       ctx.fillRect(x - 18, y - 8, 36, 10);
+      return;
+    }
+    if (p.kind === 'dh_fourposter') {
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, 16, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#3a2418';
+      ctx.fillRect(x - 16, y - 12, 32, 12);
+      ctx.fillStyle = '#6a3040';
+      ctx.fillRect(x - 14, y - 10, 28, 8);
+      ctx.fillStyle = '#d8d0c8';
+      ctx.fillRect(x - 14, y - 14, 10, 5);
+      ctx.fillStyle = '#2a1810';
+      ctx.fillRect(x - 16, y - 36, 3, 26);
+      ctx.fillRect(x + 13, y - 36, 3, 26);
+      ctx.fillStyle = '#5a2030';
+      ctx.fillRect(x - 16, y - 38, 32, 4);
+      return;
+    }
+    if (p.kind === 'dh_rug') {
+      ctx.fillStyle = '#4a3020';
+      ctx.beginPath();
+      ctx.ellipse(x, y - 2, 16, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#6a4a30';
+      ctx.beginPath();
+      ctx.ellipse(x, y - 2, 10, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+    if (p.kind === 'dh_vanity') {
+      ctx.fillStyle = '#4a2c1c';
+      ctx.fillRect(x - 12, y - 16, 24, 14);
+      ctx.fillStyle = '#8ab0c8';
+      ctx.fillRect(x - 6, y - 28, 12, 12);
+      ctx.strokeStyle = '#c9a227';
+      ctx.strokeRect(x - 6, y - 28, 12, 12);
+      return;
+    }
+    if (p.kind === 'dh_jewelry') {
+      ctx.fillStyle = storyFlags.lootedJewelryBox ? '#3a2818' : '#5a2030';
+      ctx.fillRect(x - 8, y - 10, 16, 10);
+      ctx.fillStyle = '#c9a227';
+      ctx.fillRect(x - 2, y - 7, 4, 3);
+      return;
+    }
+    if (p.kind === 'dh_tub') {
+      ctx.fillStyle = '#5a4030';
+      ctx.beginPath();
+      ctx.ellipse(x, y - 4, 14, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#3a5a68';
+      ctx.beginPath();
+      ctx.ellipse(x, y - 6, 10, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+    if (p.kind === 'dh_garments') {
+      ctx.fillStyle = '#2a2430';
+      ctx.fillRect(x - 10, y - 28, 8, 26);
+      ctx.fillStyle = '#3a3040';
+      ctx.fillRect(x + 1, y - 26, 8, 24);
+      ctx.fillStyle = '#c8b080';
+      ctx.fillRect(x - 8, y - 30, 16, 3);
+      return;
+    }
+    if (p.kind === 'dh_crate') {
+      ctx.fillStyle = '#6a4a28';
+      ctx.fillRect(x - 10, y - 14, 20, 14);
+      ctx.strokeStyle = '#3a2818';
+      ctx.strokeRect(x - 10, y - 14, 20, 14);
+      ctx.beginPath();
+      ctx.moveTo(x - 10, y - 7);
+      ctx.lineTo(x + 10, y - 7);
+      ctx.stroke();
+      return;
+    }
+    if (p.kind === 'dh_crib') {
+      ctx.fillStyle = '#6a4a30';
+      ctx.fillRect(x - 12, y - 16, 24, 4);
+      ctx.fillRect(x - 12, y - 4, 24, 4);
+      ctx.fillRect(x - 12, y - 16, 3, 16);
+      ctx.fillRect(x + 9, y - 16, 3, 16);
+      ctx.fillStyle = '#d8d0c8';
+      ctx.fillRect(x - 8, y - 12, 16, 8);
+      return;
+    }
+    if (p.kind === 'dh_bundle') {
+      if (storyFlags.lootedSwaddledBundle) return;
+      ctx.fillStyle = '#e8e0d0';
+      ctx.beginPath();
+      ctx.ellipse(x, y - 6, 8, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#c8b8a0';
+      ctx.fillRect(x - 2, y - 8, 4, 4);
     }
   }
 
