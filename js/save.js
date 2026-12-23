@@ -23,6 +23,7 @@
     inspectedHallPaneling: false,
     inspectedGrandStair: false,
     inspectedServantStair: false,
+    servantStairDiscovered: false,
     inspectedCloakCloset: false,
     inspectedHuntingCabinet: false,
     lootedHuntingCabinet: false,
@@ -252,6 +253,7 @@
 
   function zoneIdFor(chapter, raw) {
     if (chapter === 0) return null;
+    if (raw == null || raw === '') return 'woods';
     if (global.RavenloftZones) {
       const zn = global.RavenloftZones.zone(String(chapter), raw);
       if (zn) return zn.id;

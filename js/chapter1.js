@@ -57,6 +57,7 @@
     inspectedHallPaneling: false,
     inspectedGrandStair: false,
     inspectedServantStair: false,
+    servantStairDiscovered: false,
     inspectedCloakCloset: false,
     inspectedHuntingCabinet: false,
     lootedHuntingCabinet: false,
@@ -1500,6 +1501,7 @@
     doorsOpen = !!storyFlags.inspectedDeathHouseDoor;
     gatesReached = !!storyFlags.openedIronGate;
     signRead = !!storyFlags.inspectedWoodsSign;
+    if (currentZoneId === 'death_house_1f') syncServantStairGeometry();
     lastSavedHp = player ? player.hp : null;
     lastSavedXp = player ? player.xp : null;
     lastSavedLevel = player ? player.level : null;
@@ -1709,7 +1711,7 @@
       return;
     }
 
-    if (zone === 1) {
+    if (zone === 1 && currentZoneId === 'woods') {
       if (Math.hypot(player.wx - SIGN_X, player.wy - SIGN_Y) < 1.05) {
         inspect = 'Signpost: ← DURST MANOR  The house waits beyond the iron.';
         if (interactQueued) {
@@ -1728,9 +1730,9 @@
       } else if (signRead && inspect) {
         banner = { text: inspect, life: 90 };
       }
-    } else if (zone === 2) {
+    } else if (zone === 2 && currentZoneId === 'outskirts') {
       updateOutskirtsInspect();
-    } else {
+    } else if (zone === 3 && currentZoneId === 'death_house_1f') {
       updateDeathHouseInspect();
     }
 
@@ -1742,6 +1744,7 @@
   }
 
   function updateOutskirtsInspect() {
+    if (zone !== 2 || currentZoneId !== 'outskirts') return;
     const signDist = Math.hypot(player.wx - Z2_SIGN_X, player.wy - Z2_SIGN_Y);
     const wellDist = Math.hypot(player.wx - Z2_WELL_X, player.wy - Z2_WELL_Y);
     const noticeDist = Math.hypot(player.wx - Z2_NOTICE_X, player.wy - Z2_NOTICE_Y);
@@ -3228,6 +3231,7 @@
       doorsOpen = true;
       setFlag('inspectedDeathHouseDoor', true);
       setFlag('enteredDeathHouse', true);
+      syncServantStairGeometry();
     }
     running = true;
     const hud = document.getElementById('ch1Hud');
@@ -3493,7 +3497,9 @@
     if (r >= 16 && c <= 6) return 'Death House · 1B Entry Hall';
     if (r >= 16) return 'Death House · 3 Den of Wolves';
     if (r >= 11) return 'Death House · 2A Main Hall';
-    if (r >= 8 && c <= 4) return 'Death House · Servant Stair';
+    if (r >= 8 && c <= 4) {
+      return servantStairOpen() ? 'Death House · Servant Stair' : 'Death House · 2A Main Hall';
+    }
     if (r >= 8 && c <= 8) return 'Death House · 2B Cloak Closet';
     if (c >= 12 && r <= 4) return 'Death House · 4B Pantry';
     if (c >= 12) return 'Death House · 4A Kitchen';
@@ -3507,6 +3513,7 @@
         if (c < 0 || r < 0 || c >= MAP_W || r >= MAP_H) continue;
         tiles[r][c] = kind;
         if (kind === 1 || kind === 2 || kind === 3) pathSet[keyOf(c, r)] = 1;
+        else delete pathSet[keyOf(c, r)];
       }
     }
   }
@@ -3581,7 +3588,6 @@
     addProp({ kind: 'dh_portrait', wx: 2.55, wy: 12.15, r: 0.1, solid: false, sort: 2.55 + 12.05 });
     addProp({ kind: 'dh_panel', wx: 8.55, wy: 11.35, r: 0.12, solid: false, sort: 8.55 + 11.35 });
     addProp({ kind: 'dh_grandstair', wx: 14.55, wy: 12.85, r: 0.78, solid: true, sort: 14.55 + 12.85 });
-    addProp({ kind: 'dh_servantstair', wx: 3.15, wy: 8.85, r: 0.42, solid: true, sort: 3.15 + 8.85 });
     addProp({ kind: 'dh_cloakhooks', wx: 7.15, wy: 8.45, r: 0.16, solid: false, sort: 7.15 + 8.45 });
 
     addProp({ kind: 'dh_wolf', wx: 9.15, wy: 16.55, r: 0.28, solid: true, sort: 9.15 + 16.55, face: 1 });
@@ -3631,9 +3637,77 @@
       const lamp = { kind: 'lantern', wx: l.wx, wy: l.wy, r: 0.04, solid: false, flicker: l.flicker, sort: l.wx + l.wy };
       lanterns.push(lamp);
     });
+    syncServantStairGeometry();
+  }
+
+  function servantStairOpen() {
+    return !!(storyFlags.servantStairDiscovered || storyFlags.inspectedServantStair);
+  }
+
+  function isServantAlcoveTile(c, r) {
+    return c >= 2 && c <= 4 && r >= 8 && r <= 9;
+  }
+
+  function rebuildDeathHouseObstacles() {
+    obstacles = [];
+    props.forEach(p => {
+      if (p.solid) obstacles.push({ wx: p.wx, wy: p.wy, r: p.r || 0.34 });
+    });
+  }
+
+  function addDeathHouseProp(p) {
+    props.push(p);
+  }
+
+  function syncServantStairGeometry() {
+    if (zone !== 3 || !tiles.length) return;
+    const open = servantStairOpen();
+    paintTiles(2, 8, 4, 9, open ? 1 : 4);
+    props = props.filter(p => {
+      if (p.kind === 'dh_servantstair') return open;
+      if (p.kind === 'iwall' && isServantAlcoveTile(Math.floor(p.wx), Math.floor(p.wy))) return !open;
+      return true;
+    });
+    if (open) {
+      if (!props.some(p => p.kind === 'dh_servantstair')) {
+        addDeathHouseProp({ kind: 'dh_servantstair', wx: 3.15, wy: 8.85, r: 0.42, solid: true, sort: 3.15 + 8.85 });
+      }
+    } else {
+      for (let r = 8; r <= 9; r++) {
+        for (let c = 2; c <= 4; c++) {
+          if (props.some(p => p.kind === 'iwall' && Math.floor(p.wx) === c && Math.floor(p.wy) === r)) continue;
+          addDeathHouseProp({
+            kind: 'iwall',
+            wx: c + 0.5,
+            wy: r + 0.5,
+            solid: false,
+            sort: c + r + 0.15,
+            rose: (c + r) % 3 === 0
+          });
+        }
+      }
+    }
+    rebuildDeathHouseObstacles();
+  }
+
+  function discoverServantStair() {
+    setFlag('servantStairDiscovered', true);
+    setFlag('inspectedServantStair', true);
+    syncServantStairGeometry();
+    banner = {
+      text: 'A hairline seam in the rose-carved paneling gives way—a secret servant spiral staircase twists upward in the dark!',
+      life: 180
+    };
+  }
+
+  function deathHouseAtExitDoor() {
+    if (!player || zone !== 3 || currentZoneId !== 'death_house_1f') return false;
+    // Front doors sit on the south edge of the 1A portico.
+    return player.wy >= 21.18 && player.wx >= 2.85 && player.wx <= 6.15;
   }
 
   function updateDeathHouseInspect() {
+    if (zone !== 3 || currentZoneId !== 'death_house_1f') return;
     const spots = [
       { id: 'exit', wx: Z3_EXIT_X, wy: Z3_EXIT_Y, near: 1.25, text: 'Heavy double oak doors. Inspect [E] or step through to return to Barovia Outskirts.' },
       { id: 'arms', wx: 2.45, wy: 17.15, near: 1.15, flag: 'inspectedDurstArms', text: 'Durst coat-of-arms: a stylized golden windmill on a red field, flanked by stern ancestral portraits.' },
@@ -3642,8 +3716,14 @@
       { id: 'hearth', wx: 2.7, wy: 12.55, near: 1.2, text: 'A red-marble fireplace crackles with warm, restless firelight.' },
       { id: 'panel', wx: 8.55, wy: 11.55, near: 1.2, flag: 'inspectedHallPaneling', text: 'Oak paneling carved with roses. Look closer: tiny skulls and serpentine vines hide among the blooms.' },
       { id: 'grand', wx: 13.55, wy: 13.15, near: 1.35, flag: 'inspectedGrandStair', text: 'Stairs up to 2nd Floor. The grand red-marble spiral climbs into colder air. The landing waits for a later visit.' },
-      { id: 'servant', wx: 3.35, wy: 9.15, near: 1.2, flag: 'inspectedServantStair', text: 'A narrow servant spiral staircase twists between the Main Hall and the dining wing.' },
+      servantStairOpen()
+        ? { id: 'servant', wx: 3.35, wy: 9.15, near: 1.2, flag: 'inspectedServantStair', text: 'A narrow servant spiral staircase twists between the Main Hall and the dining wing.' }
+        : { id: 'servant-secret', wx: 3.35, wy: 10.55, near: 1.25, text: 'Oak paneling carved with roses. A faint draft slips from a hairline seam.' },
       { id: 'cloak', wx: 7.15, wy: 8.7, near: 1.15, flag: 'inspectedCloakCloset', text: 'Cloak closet: black traveling cloaks and a lonely top hat on a high shelf.' },
+      ...(servantStairOpen() ? [] : [
+        { id: 'servant-secret', wx: 3.35, wy: 7.2, near: 1.15, text: 'Oak paneling carved with roses. A faint draft slips from a hairline seam.' },
+        { id: 'servant-secret', wx: 5.7, wy: 8.85, near: 1.2, text: 'Oak paneling carved with roses. A faint draft slips from a hairline seam.' }
+      ]),
       { id: 'wolves', wx: 9.2, wy: 16.7, near: 1.15, text: 'A lifelike stuffed wolf watches the den with glass eyes.' },
       { id: 'game', wx: 11.35, wy: 18.35, near: 1.2, text: 'A hunter\'s game table: cards, carved goblets, and a cooling cask of wine.' },
       { id: 'cabinet', wx: 15.35, wy: 19.35, near: 1.25, text: storyFlags.lootedHuntingCabinet
@@ -3678,19 +3758,22 @@
         } else {
           banner = { text: best.text, life: 120 };
         }
+      } else if (best.id === 'servant-secret') {
+        discoverServantStair();
       } else if (best.id === 'exit') {
-        if (transitionGrace <= 0) {
+        if (transitionGrace <= 0 && deathHouseAtExitDoor()) {
           beginTransition(2, {
             spawn: { wx: Z2_HOUSE_RETURN_X, wy: Z2_HOUSE_RETURN_Y, facingX: 1, facingY: 1 }
           });
+        } else {
+          banner = { text: best.text, life: 130 };
         }
       } else {
         banner = { text: best.text, life: 130 };
       }
     }
 
-    const exitDist = Math.hypot(player.wx - Z3_EXIT_X, player.wy - Z3_EXIT_Y);
-    if (transitionGrace <= 0 && exitDist < 0.92) {
+    if (transitionGrace <= 0 && deathHouseAtExitDoor()) {
       beginTransition(2, {
         spawn: { wx: Z2_HOUSE_RETURN_X, wy: Z2_HOUSE_RETURN_Y, facingX: 1, facingY: 1 }
       });
