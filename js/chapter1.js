@@ -1,4 +1,4 @@
-/* Chapter 1: Death House — isometric Svalich Woods, Barovia outskirts, and Death House 1F/2F/3F/Attic */
+/* Chapter 1: Death House — isometric Svalich Woods, Barovia outskirts, and Death House 1F/2F/3F/Attic/Dungeon */
 (function (global) {
   let MAP_W = 26;
   let MAP_H = 26;
@@ -102,7 +102,29 @@
     inspectedDollhouse: false,
     metAtticRoseAndThorn: false,
     dungeonSecretDiscovered: false,
-    inspectedDungeonStair: false
+    inspectedDungeonStair: false,
+    inspectedDungeonAccess: false,
+    inspectedFamilyCrypts: false,
+    inspectedCultInitiates: false,
+    inspectedCultWell: false,
+    inspectedSpikedPit: false,
+    inspectedDungeonDining: false,
+    inspectedLarder: false,
+    inspectedGhoulsDen: false,
+    inspectedDarklordShrine: false,
+    shrineShadowsTriggered: false,
+    inspectedCultLeadersDen: false,
+    cultLeaderSecretDiscovered: false,
+    lootedCultFootlocker: false,
+    inspectedReliquary: false,
+    prisonSecretDiscovered: false,
+    portcullisRaised: false,
+    inspectedPrison: false,
+    inspectedPortcullis: false,
+    inspectedRitualAltar: false,
+    lorghothAwakened: false,
+    lorghothDefeated: false,
+    deathHouseCleared: false
   };
 
   const PATH = [
@@ -211,6 +233,42 @@
   const Z6_THORN_Y = 3.95;
   const Z6_TRUNK_X = 5.45;
   const Z6_TRUNK_Y = 10.35;
+  const Z6_DUNGEON_LANDING_X = 2.55;
+  const Z6_DUNGEON_LANDING_Y = 8.55;
+  const Z7_SPAWN_X = 5.35;
+  const Z7_SPAWN_Y = 4.35;
+  const Z7_ATTIC_STAIR_X = 4.45;
+  const Z7_ATTIC_STAIR_Y = 3.35;
+  const Z7_ATTIC_LANDING_X = 5.35;
+  const Z7_ATTIC_LANDING_Y = 4.35;
+  const Z7_RITUAL_STAIR_X = 3.15;
+  const Z7_RITUAL_STAIR_Y = 17.25;
+  const Z7_RITUAL_LANDING_X = 3.35;
+  const Z7_RITUAL_LANDING_Y = 16.55;
+  const Z7_SECRET_DOOR_X = 13.15;
+  const Z7_SECRET_DOOR_Y = 20.45;
+  const Z7_FOOTLOCKER_X = 16.35;
+  const Z7_FOOTLOCKER_Y = 20.45;
+  const Z7_SHRINE_X = 4.15;
+  const Z7_SHRINE_Y = 21.15;
+  const Z7_PIT_X = 5.15;
+  const Z7_PIT_Y = 13.15;
+  const Z7_WELL_X = 11.45;
+  const Z7_WELL_Y = 8.45;
+  const Z8_SPAWN_X = 10.45;
+  const Z8_SPAWN_Y = 4.55;
+  const Z8_STAIR_X = 10.45;
+  const Z8_STAIR_Y = 3.35;
+  const Z8_STAIR_LANDING_X = 10.45;
+  const Z8_STAIR_LANDING_Y = 4.55;
+  const Z8_SECRET_DOOR_X = 6.45;
+  const Z8_SECRET_DOOR_Y = 10.45;
+  const Z8_PORTCULLIS_X = 10.45;
+  const Z8_PORTCULLIS_Y = 10.15;
+  const Z8_ALTAR_X = 11.15;
+  const Z8_ALTAR_Y = 13.55;
+  const Z8_LORGHOTH_X = 11.15;
+  const Z8_LORGHOTH_Y = 14.55;
 
   const TALK_LINES = [
     { speaker: 'Rose Durst', text: 'Please... there is a monster in our basement. Mother and Father locked us out.' },
@@ -303,7 +361,7 @@
   }
 
   function isHouseZone() {
-    return currentZoneId === 'death_house_1f' || currentZoneId === 'death_house_2f' || currentZoneId === 'death_house_3f' || currentZoneId === 'death_house_attic' || zone === 3 || zone === 4 || zone === 5 || zone === 6;
+    return currentZoneId === 'death_house_1f' || currentZoneId === 'death_house_2f' || currentZoneId === 'death_house_3f' || currentZoneId === 'death_house_attic' || currentZoneId === 'death_house_dungeon_1' || currentZoneId === 'death_house_dungeon_2' || zone === 3 || zone === 4 || zone === 5 || zone === 6 || zone === 7 || zone === 8;
   }
 
   function isDeathHouse3F() {
@@ -314,7 +372,46 @@
     return currentZoneId === 'death_house_attic' || zone === 6;
   }
 
+  function isDeathHouseDungeon1() {
+    return currentZoneId === 'death_house_dungeon_1' || zone === 7;
+  }
+
+  function isDeathHouseDungeon2() {
+    return currentZoneId === 'death_house_dungeon_2' || zone === 8;
+  }
+
+  function isDeathHouseDungeon() {
+    return isDeathHouseDungeon1() || isDeathHouseDungeon2();
+  }
+
+  function isDeathHouseInterior() {
+    return isHouseZone();
+  }
+
+  function unlockDeathHousePath(throughZone) {
+    unlockZone('death_house_1f');
+    if (throughZone >= 4) unlockZone('death_house_2f');
+    if (throughZone >= 5) unlockZone('death_house_3f');
+    if (throughZone >= 6) {
+      unlockZone('death_house_attic');
+      setFlag('atticSecretDiscovered', true);
+    }
+    if (throughZone >= 7) {
+      unlockZone('death_house_dungeon_1');
+      setFlag('dungeonSecretDiscovered', true);
+    }
+    if (throughZone >= 8) unlockZone('death_house_dungeon_2');
+  }
+
   function buildMap() {
+    if (isDeathHouseDungeon2()) {
+      buildDeathHouseDungeon2();
+      return;
+    }
+    if (isDeathHouseDungeon1()) {
+      buildDeathHouseDungeon1();
+      return;
+    }
     if (isDeathHouseAttic()) {
       buildDeathHouseAttic();
       return;
@@ -448,6 +545,10 @@
     if (kind === 'broom') return 4;
     if (kind === 'armor') return 8;
     if (kind === 'specter') return 11;
+    if (kind === 'ghoul') return 7;
+    if (kind === 'grick') return 9;
+    if (kind === 'ghast') return 12;
+    if (kind === 'lorghoth') return 28;
     if (kind === 'stalker' || kind === 'hound' || kind === 'servant') return 5;
     return 4;
   }
@@ -457,6 +558,10 @@
     if (kind === 'broom') return 40;
     if (kind === 'armor') return 50;
     if (kind === 'specter') return 80;
+    if (kind === 'ghoul') return 45;
+    if (kind === 'grick') return 55;
+    if (kind === 'ghast') return 70;
+    if (kind === 'lorghoth') return 150;
     if (kind === 'stalker' || kind === 'hound') return 40;
     if (kind === 'servant') return 35;
     return 30;
@@ -497,7 +602,11 @@
     if (!coopHost()) return;
     const extra = extraEnemyCount(coopPartyCount());
     if (extra <= 0 || !enemies.length) return;
-    const templates = zone === 6
+    const templates = zone === 8
+      ? [{ kind: 'shadow', from: 0 }, { kind: 'ghoul', from: 0 }]
+      : (zone === 7
+      ? [{ kind: 'ghoul', from: 0 }, { kind: 'grick', from: 1 }]
+      : (zone === 6
       ? [{ kind: 'spider', from: 1 }, { kind: 'shadow', from: 0 }]
       : (zone === 5
       ? [{ kind: 'shadow', from: 1 }, { kind: 'broom', from: 0 }]
@@ -507,7 +616,7 @@
           ? [{ kind: 'rat', from: 1 }, { kind: 'crawler', from: 0 }]
           : (zone === 2
             ? [{ kind: 'hound', from: 0 }, { kind: 'hound', from: 0 }]
-            : [{ kind: 'wolf', from: 0 }, { kind: 'stalker', from: 1 }]))));
+            : [{ kind: 'wolf', from: 0 }, { kind: 'stalker', from: 1 }]))))));
     for (let i = 0; i < extra; i++) {
       const spec = templates[i] || templates[0];
       const src = enemies[Math.min(spec.from, enemies.length - 1)];
@@ -518,7 +627,24 @@
   }
 
   function spawnEncounters() {
-    if (zone === 6) {
+    if (zone === 8) {
+      enemies = [];
+      if (storyFlags.lorghothAwakened && !storyFlags.lorghothDefeated) {
+        enemies.push(makeEnemy('lorghoth', Z8_LORGHOTH_X, Z8_LORGHOTH_Y, 1.15));
+      }
+    } else if (zone === 7) {
+      enemies = [
+        makeEnemy('ghoul', 8.15, 17.15, 0.82),
+        makeEnemy('ghoul', 17.35, 17.15, 0.78),
+        makeEnemy('grick', 13.15, 16.45, 0.7),
+        makeEnemy('ghast', 9.15, 20.55, 0.88),
+        makeEnemy('ghast', 11.15, 20.85, 0.88)
+      ];
+      if (storyFlags.shrineShadowsTriggered) {
+        enemies.push(makeEnemy('shadow', 3.35, 21.15, 0.7));
+        enemies.push(makeEnemy('shadow', 5.25, 21.35, 0.7));
+      }
+    } else if (zone === 6) {
       enemies = [
         makeEnemy('shadow', 4.55, 8.55, 0.72),
         makeEnemy('spider', 5.35, 9.45, 0.58)
@@ -584,7 +710,7 @@
   function isHouseFloor(c, r) {
     if (c < 0 || r < 0 || c >= MAP_W || r >= MAP_H) return false;
     const t = tiles[r] && tiles[r][c];
-    return t === 1 || t === 2 || t === 3;
+    return t === 1 || t === 2 || t === 3 || t === 5 || t === 6;
   }
 
   const HOUSE_WALL_CUTAWAY_H = 12;
@@ -629,7 +755,17 @@
 
   function extraHouseDoorwayAxis(c, r) {
     if (!isHouseFloor(c, r)) return null;
-    const extras = isDeathHouseAttic()
+    const extras = isDeathHouseDungeon2()
+      ? [
+          { axis: 'ew', tiles: [[7, 4], [7, 5], [6, 10], [7, 10]] },
+          { axis: 'ns', tiles: [[10, 7], [11, 7], [9, 10], [10, 10], [11, 10], [12, 10]] }
+        ]
+      : (isDeathHouseDungeon1()
+      ? [
+          { axis: 'ew', tiles: [[7, 3], [7, 4], [8, 8], [8, 9], [5, 16], [5, 17], [11, 16], [11, 17], [15, 16], [15, 17], [7, 20], [7, 21], [13, 20], [13, 21]] },
+          { axis: 'ns', tiles: [[4, 6], [5, 6], [4, 11], [5, 11], [5, 15], [6, 15], [3, 19], [4, 19]] }
+        ]
+      : (isDeathHouseAttic()
       ? [
           { axis: 'ns', tiles: [[4, 6], [5, 6], [11, 6], [12, 6], [11, 13], [12, 13]] },
           { axis: 'ew', tiles: [[7, 8], [7, 9], [2, 8], [2, 9]] }
@@ -649,7 +785,7 @@
         : [
             { axis: 'ns', tiles: [[12, 5], [13, 5], [14, 5], [15, 5]] },
             { axis: 'ns', tiles: [[6, 8], [7, 8], [8, 8], [6, 10], [7, 10], [8, 10]] }
-          ]));
+          ]))));
     for (let i = 0; i < extras.length; i++) {
       if (extras[i].tiles.some(t => t[0] === c && t[1] === r)) return extras[i].axis;
     }
@@ -975,6 +1111,7 @@
       e.dissolveT = 0;
       grantXp(e.xp);
       spawnFloat(s.x, s.y - 50, '+' + e.xp + ' XP', '#c9a227');
+      if (e.kind === 'lorghoth') onLorghothDefeated();
     }
   }
 
@@ -1175,24 +1312,24 @@
       const hunt = nearestPartyTarget(e);
       const dist = hunt.dist;
       const quarry = hunt.target;
-      const aggroRange = e.kind === 'broom' ? 4.4 : (e.kind === 'specter' ? 4.0 : 3.4);
+      const aggroRange = e.kind === 'lorghoth' ? 5.2 : (e.kind === 'broom' ? 4.4 : (e.kind === 'specter' || e.kind === 'ghast' ? 4.0 : 3.4));
       if (dist < aggroRange && quarry) e.aggro = true;
       if (e.aggro && dist > 6.2) e.aggro = false;
       if (e.attackCool > 0) e.attackCool--;
 
       if (e.windupT > 0) {
         e.windupT--;
-        if (e.windupT === 0) e.strikeT = e.kind === 'broom' ? 7 : 10;
+        if (e.windupT === 0) e.strikeT = e.kind === 'lorghoth' ? 14 : (e.kind === 'broom' ? 7 : 10);
         return;
       }
       if (e.strikeT > 0) {
         e.strikeT--;
-        const strikeAt = e.kind === 'broom' ? 4 : 6;
-        const strikeRange = e.kind === 'broom' ? 0.82 : (e.kind === 'specter' ? 0.78 : 0.72);
+        const strikeAt = e.kind === 'lorghoth' ? 8 : (e.kind === 'broom' ? 4 : 6);
+        const strikeRange = e.kind === 'lorghoth' ? 1.18 : (e.kind === 'broom' ? 0.82 : (e.kind === 'specter' || e.kind === 'ghast' ? 0.78 : 0.72));
         if (e.strikeT === strikeAt && quarry && dist < strikeRange) {
           const dx = quarry.wx - e.wx, dy = quarry.wy - e.wy;
           const len = Math.hypot(dx, dy) || 1;
-          const dmg = e.kind === 'specter' ? 2 : 1;
+          const dmg = e.kind === 'lorghoth' ? 3 : (e.kind === 'specter' || e.kind === 'ghast' ? 2 : 1);
           if (quarry.local) hurtPlayer(dmg, (dx / len) * 0.12, (dy / len) * 0.12);
           else if (coopHost()) {
             global.Coop.send({
@@ -1220,13 +1357,13 @@
       const d = Math.hypot(dx, dy) || 1;
       e.facingX = dx / d;
       e.facingY = dy / d;
-      const reach = e.kind === 'broom' ? 0.74 : (e.kind === 'specter' ? 0.7 : 0.62);
+      const reach = e.kind === 'lorghoth' ? 1.05 : (e.kind === 'broom' ? 0.74 : (e.kind === 'specter' || e.kind === 'ghast' ? 0.7 : 0.62));
       if (e.aggro && dist < reach && e.attackCool <= 0) {
-        e.windupT = e.kind === 'broom' ? 9 : (e.kind === 'specter' ? 24 : 16);
-        e.attackCool = e.kind === 'broom' ? 38 : (e.kind === 'specter' ? 78 : 70);
+        e.windupT = e.kind === 'lorghoth' ? 36 : (e.kind === 'broom' ? 9 : (e.kind === 'specter' || e.kind === 'ghast' ? 24 : 16));
+        e.attackCool = e.kind === 'lorghoth' ? 96 : (e.kind === 'broom' ? 38 : (e.kind === 'specter' || e.kind === 'ghast' ? 78 : 70));
         return;
       }
-      const kindSpd = e.kind === 'armor' ? 0.72 : (e.kind === 'broom' ? 1.48 : (e.kind === 'specter' ? 0.86 : 1));
+      const kindSpd = e.kind === 'lorghoth' ? 0.58 : (e.kind === 'armor' || e.kind === 'ghast' ? 0.72 : (e.kind === 'broom' || e.kind === 'grick' ? 1.48 : (e.kind === 'specter' ? 0.86 : 1)));
       const spd = (e.aggro ? 0.048 : 0.026) * kindSpd * (e.rootT > 0 ? 0 : 1);
       if (d > 0.18 && spd > 0) {
         trySlide(e, (dx / d) * spd, (dy / d) * spd, 0.26);
@@ -1845,6 +1982,15 @@
       syncChildrenRoomGeometry();
       syncDungeonSecretGeometry();
     }
+    if (currentZoneId === 'death_house_dungeon_1') {
+      syncCultLeaderSecretGeometry();
+      spawnEncounters();
+    }
+    if (currentZoneId === 'death_house_dungeon_2') {
+      syncPrisonSecretGeometry();
+      syncPortcullisGeometry();
+      spawnEncounters();
+    }
     lastSavedHp = player ? player.hp : null;
     lastSavedXp = player ? player.xp : null;
     lastSavedLevel = player ? player.level : null;
@@ -1853,6 +1999,8 @@
   }
 
   function zoneIdFromNum(zoneNum) {
+    if (zoneNum === 8) return 'death_house_dungeon_2';
+    if (zoneNum === 7) return 'death_house_dungeon_1';
     if (zoneNum === 6) return 'death_house_attic';
     if (zoneNum === 5) return 'death_house_3f';
     if (zoneNum === 4) return 'death_house_2f';
@@ -1886,6 +2034,12 @@
     } else if (toZone === 6) {
       title = 'Death House';
       sub = 'Attic';
+    } else if (toZone === 7) {
+      title = 'Death House';
+      sub = 'Dungeon';
+    } else if (toZone === 8) {
+      title = 'Death House';
+      sub = 'Ritual Chamber';
     }
     transition = {
       t: 0,
@@ -1912,6 +2066,8 @@
   function zoneLabelFor(zoneNum) {
     const def = zoneDefByNum(zoneNum);
     if (def) return def.label;
+    if (zoneNum === 8) return 'Death House · Ritual Chamber';
+    if (zoneNum === 7) return 'Death House · Dungeon';
     if (zoneNum === 6) return 'Death House · Attic';
     if (zoneNum === 5) return 'Death House · 3F';
     if (zoneNum === 4) return 'Death House · 2F';
@@ -1922,6 +2078,8 @@
   function defaultSpawnFor(zoneNum) {
     const def = zoneDefByNum(zoneNum);
     if (def && def.spawn) return def.spawn;
+    if (zoneNum === 8) return { wx: Z8_SPAWN_X, wy: Z8_SPAWN_Y, facingX: 0, facingY: 1 };
+    if (zoneNum === 7) return { wx: Z7_SPAWN_X, wy: Z7_SPAWN_Y, facingX: 1, facingY: 0 };
     if (zoneNum === 6) return { wx: Z6_SPAWN_X, wy: Z6_SPAWN_Y, facingX: 1, facingY: 0 };
     if (zoneNum === 5) return { wx: Z5_SPAWN_X, wy: Z5_SPAWN_Y, facingX: 1, facingY: 0 };
     if (zoneNum === 4) return { wx: Z4_SPAWN_X, wy: Z4_SPAWN_Y, facingX: -1, facingY: 0 };
@@ -1932,7 +2090,7 @@
 
   function syncZoneId() {
     const def = zoneDefByNum(zone);
-    currentZoneId = def ? def.id : (zone === 6 ? 'death_house_attic' : (zone === 5 ? 'death_house_3f' : (zone === 4 ? 'death_house_2f' : (zone === 3 ? 'death_house_1f' : (zone === 2 ? 'outskirts' : 'woods')))));
+    currentZoneId = def ? def.id : (zone === 8 ? 'death_house_dungeon_2' : (zone === 7 ? 'death_house_dungeon_1' : (zone === 6 ? 'death_house_attic' : (zone === 5 ? 'death_house_3f' : (zone === 4 ? 'death_house_2f' : (zone === 3 ? 'death_house_1f' : (zone === 2 ? 'outskirts' : 'woods')))))));
   }
 
   function placeAtSpawn(spawn, carry) {
@@ -1965,6 +2123,19 @@
     resetZoneRuntime(true);
     if (spawnOverride) {
       placeAtSpawn(spawnOverride, carry);
+    } else if (nextZone === 8) {
+      placeAtSpawn({ wx: Z8_STAIR_LANDING_X, wy: Z8_STAIR_LANDING_Y, facingX: 0, facingY: 1 }, carry);
+    } else if (nextZone === 7 && fromZone === 8) {
+      placeAtSpawn({ wx: Z7_RITUAL_LANDING_X, wy: Z7_RITUAL_LANDING_Y, facingX: 0, facingY: -1 }, carry);
+    } else if (nextZone === 7) {
+      placeAtSpawn({ wx: Z7_ATTIC_LANDING_X, wy: Z7_ATTIC_LANDING_Y, facingX: 1, facingY: 0 }, carry);
+    } else if (nextZone === 6 && fromZone === 7) {
+      if (!dungeonSecretOpen()) {
+        setFlag('dungeonSecretDiscovered', true);
+        setFlag('inspectedDungeonStair', true);
+        syncDungeonSecretGeometry();
+      }
+      placeAtSpawn({ wx: Z6_DUNGEON_LANDING_X, wy: Z6_DUNGEON_LANDING_Y, facingX: 1, facingY: 0 }, carry);
     } else if (nextZone === 6) {
       placeAtSpawn({ wx: Z6_ATTIC_LANDING_X, wy: Z6_ATTIC_LANDING_Y, facingX: 1, facingY: 0 }, carry);
     } else if (nextZone === 5 && fromZone === 6) {
@@ -2001,7 +2172,7 @@
     seedAtmosphere();
     unlockZone(currentZoneId);
     if (nextZone === 2) setFlag('openedIronGate', true);
-    if (nextZone === 3 || nextZone === 4 || nextZone === 5 || nextZone === 6) {
+    if (nextZone === 3 || nextZone === 4 || nextZone === 5 || nextZone === 6 || nextZone === 7 || nextZone === 8) {
       setFlag('openedIronGate', true);
       setFlag('inspectedDeathHouseDoor', true);
       setFlag('enteredDeathHouse', true);
@@ -2018,6 +2189,8 @@
       unlockZone('death_house_3f');
       setFlag('atticSecretDiscovered', true);
     }
+    if (nextZone === 7) unlockDeathHousePath(7);
+    if (nextZone === 8) unlockDeathHousePath(8);
     requestAutosave('zone');
     if (coopHost() && !applyingCoopZone) {
       global.Coop.send({ type: 'zone_change', zone: currentZoneId });
@@ -2050,8 +2223,8 @@
       return true;
     }
     loadZone(def.id, player ? carryState() : null, true);
-    if (def.id === 'outskirts' || def.id === 'death_house_1f' || def.id === 'death_house_2f' || def.id === 'death_house_3f' || def.id === 'death_house_attic') setFlag('openedIronGate', true);
-    if (def.id === 'death_house_1f' || def.id === 'death_house_2f' || def.id === 'death_house_3f' || def.id === 'death_house_attic') {
+    if (def.id === 'outskirts' || def.id === 'death_house_1f' || def.id === 'death_house_2f' || def.id === 'death_house_3f' || def.id === 'death_house_attic' || def.id === 'death_house_dungeon_1' || def.id === 'death_house_dungeon_2') setFlag('openedIronGate', true);
+    if (def.id === 'death_house_1f' || def.id === 'death_house_2f' || def.id === 'death_house_3f' || def.id === 'death_house_attic' || def.id === 'death_house_dungeon_1' || def.id === 'death_house_dungeon_2') {
       setFlag('inspectedDeathHouseDoor', true);
       setFlag('enteredDeathHouse', true);
       doorsOpen = true;
@@ -2067,6 +2240,8 @@
       unlockZone('death_house_3f');
       setFlag('atticSecretDiscovered', true);
     }
+    if (def.id === 'death_house_dungeon_1') unlockDeathHousePath(7);
+    if (def.id === 'death_house_dungeon_2') unlockDeathHousePath(8);
     requestAutosave('zone');
     syncHtmlHud();
     if (coopHost() && !applyingCoopZone) {
@@ -2142,6 +2317,10 @@
       updateDeathHouse3FInspect();
     } else if (zone === 6 && currentZoneId === 'death_house_attic') {
       updateDeathHouseAtticInspect();
+    } else if (zone === 7 && currentZoneId === 'death_house_dungeon_1') {
+      updateDeathHouseDungeon1Inspect();
+    } else if (zone === 8 && currentZoneId === 'death_house_dungeon_2') {
+      updateDeathHouseDungeon2Inspect();
     }
 
     interactQueued = false;
@@ -2247,10 +2426,10 @@
       if (player.downT <= 0) {
         player.downed = false;
         player.hp = player.maxHp;
-        player.wx = zone === 6 ? Z6_SPAWN_X : (zone === 5 ? Z5_SPAWN_X : (zone === 4 ? Z4_SPAWN_X : (zone === 3 ? Z3_SPAWN_X : (zone === 2 ? Z2_SPAWN_X : SPAWN_X))));
-        player.wy = zone === 6 ? Z6_SPAWN_Y : (zone === 5 ? Z5_SPAWN_Y : (zone === 4 ? Z4_SPAWN_Y : (zone === 3 ? Z3_SPAWN_Y : (zone === 2 ? Z2_SPAWN_Y : SPAWN_Y))));
-        player.facingX = zone === 6 || zone === 5 ? 1 : (zone === 4 ? -1 : (zone === 3 ? 0 : -1));
-        player.facingY = zone === 6 || zone === 5 ? 0 : (zone === 4 ? 0 : (zone === 3 ? -1 : (zone === 2 ? -1 : 1)));
+        player.wx = zone === 8 ? Z8_SPAWN_X : (zone === 7 ? Z7_SPAWN_X : (zone === 6 ? Z6_SPAWN_X : (zone === 5 ? Z5_SPAWN_X : (zone === 4 ? Z4_SPAWN_X : (zone === 3 ? Z3_SPAWN_X : (zone === 2 ? Z2_SPAWN_X : SPAWN_X))))));
+        player.wy = zone === 8 ? Z8_SPAWN_Y : (zone === 7 ? Z7_SPAWN_Y : (zone === 6 ? Z6_SPAWN_Y : (zone === 5 ? Z5_SPAWN_Y : (zone === 4 ? Z4_SPAWN_Y : (zone === 3 ? Z3_SPAWN_Y : (zone === 2 ? Z2_SPAWN_Y : SPAWN_Y))))));
+        player.facingX = zone === 8 ? 0 : (zone === 7 || zone === 6 || zone === 5 ? 1 : (zone === 4 ? -1 : (zone === 3 ? 0 : -1)));
+        player.facingY = zone === 8 ? 1 : (zone === 7 || zone === 6 || zone === 5 ? 0 : (zone === 4 ? 0 : (zone === 3 ? -1 : (zone === 2 ? -1 : 1))));
         player.facing = -1;
         player.invulnT = 40;
         requestAutosave('hp');
@@ -2273,6 +2452,7 @@
         trySlide(player, stepX, stepY, PLAYER_R);
         player.moving = true;
         player.walkT++;
+        tickDungeonHazards();
         if (player.walkT % 10 === 0) {
           const s = isoToScreen(player.wx, player.wy);
           spawnDust(s.x - camX, s.y - camY);
@@ -2390,6 +2570,13 @@
     const t = tiles[r][c];
     const n = hash(c, r);
     if (isHouseZone()) {
+      if (isDeathHouseDungeon()) {
+        if (t === 5) return n > 0.5 ? '#1a3a42' : '#143038';
+        if (t === 6) return n > 0.5 ? '#4a4034' : '#3a3228';
+        if (t === 3) return n > 0.5 ? '#4a463c' : '#3a3830';
+        if (t === 4) return n > 0.5 ? '#2c2824' : '#24201c';
+        return '#0a0808';
+      }
       if (isDeathHouseAttic() && t === 1) return n > 0.5 ? '#6a4a2c' : '#5a3e24';
       if (t === 1) return n > 0.5 ? '#7a5230' : '#6a4628';
       if (t === 2) return n > 0.55 ? '#8a2c38' : '#742430';
@@ -2426,7 +2613,7 @@
           continue;
         }
         drawDiamond(c, r, tileColor(c, r), isHouseZone() && tiles[r][c] === 4 ? 'rgba(10,12,16,0.7)' : 'rgba(0,0,0,0.18)');
-        if (isHouseZone() && (tiles[r][c] === 1 || tiles[r][c] === 2 || tiles[r][c] === 3)) {
+        if (isHouseZone() && (tiles[r][c] === 1 || tiles[r][c] === 2 || tiles[r][c] === 3 || tiles[r][c] === 5 || tiles[r][c] === 6)) {
           paintHouseFloorDetails(c, r, x, y);
         } else if (tiles[r][c] === 1) {
           ctx.fillStyle = 'rgba(70, 48, 28, 0.35)';
@@ -2646,9 +2833,57 @@
     if (e.flashT > 0) ctx.filter = 'brightness(6) saturate(0)';
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath();
-    ctx.ellipse(0, 0, e.kind === 'crawler' || e.kind === 'rat' ? 8 : 14, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, e.kind === 'lorghoth' ? 28 : (e.kind === 'crawler' || e.kind === 'rat' ? 8 : 14), e.kind === 'lorghoth' ? 9 : 4, 0, 0, Math.PI * 2);
     ctx.fill();
-    if (e.kind === 'armor') {
+    if (e.kind === 'lorghoth') {
+      const slam = e.windupT > 0 ? Math.min(10, (36 - e.windupT) * 0.28) : 0;
+      ctx.fillStyle = '#1a2814';
+      ctx.fillRect(-18, -22 - slam, 36, 22);
+      ctx.fillStyle = '#2a3c1c';
+      ctx.fillRect(-14, -40 - slam, 28, 20);
+      ctx.fillStyle = '#3a4a22';
+      ctx.fillRect(-10, -52 - slam, 20, 14);
+      ctx.fillStyle = '#c8e070';
+      ctx.fillRect(-6, -46 - slam, 4, 4);
+      ctx.fillRect(3, -46 - slam, 4, 4);
+      ctx.fillStyle = '#4a2010';
+      ctx.fillRect(-8, -36 - slam, 16, 4);
+      ctx.fillStyle = '#243818';
+      ctx.fillRect(-22, -18, 8, 16);
+      ctx.fillRect(14, -18, 8, 16);
+      if (e.windupT > 0) {
+        ctx.strokeStyle = 'rgba(180, 220, 80, 0.9)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, -4, 22 + (36 - e.windupT) * 0.45, 9, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#d8f080';
+        ctx.font = '9px monospace';
+        ctx.fillText('SLAM', -12, -58);
+      }
+    } else if (e.kind === 'ghoul' || e.kind === 'ghast') {
+      ctx.fillStyle = e.kind === 'ghast' ? '#4a4038' : '#5a5040';
+      ctx.fillRect(-8, -24, 16, 16);
+      ctx.fillRect(-6, -32, 12, 10);
+      ctx.fillStyle = '#d8c8a0';
+      ctx.fillRect(-4, -28, 3, 3);
+      ctx.fillRect(2, -28, 3, 3);
+      ctx.fillStyle = '#8a2020';
+      ctx.fillRect(-3, -22, 6, 2);
+      ctx.fillStyle = e.kind === 'ghast' ? '#6a5848' : '#6a6050';
+      ctx.fillRect(-11, -18, 4, 12);
+      ctx.fillRect(7, -18, 4, 12);
+    } else if (e.kind === 'grick') {
+      ctx.fillStyle = '#3a3040';
+      ctx.fillRect(-12, -12, 22, 8);
+      ctx.fillRect(6, -18, 10, 8);
+      ctx.fillStyle = '#c8b0ff';
+      ctx.fillRect(12, -16, 2, 2);
+      ctx.fillStyle = '#2a2030';
+      ctx.fillRect(-16, -8, 6, 3);
+      ctx.fillRect(-14, -16, 3, 6);
+      ctx.fillRect(-8, -18, 3, 8);
+    } else if (e.kind === 'armor') {
       ctx.fillStyle = '#6a7078';
       ctx.fillRect(-8, -28, 16, 18);
       ctx.fillRect(-10, -12, 8, 12);
@@ -2748,9 +2983,10 @@
     ctx.restore();
     if (!e.dead && (e.hp < e.maxHp || e.showHpT > 0)) {
       ctx.fillStyle = '#1a0808';
-      ctx.fillRect(x - 12, y - 28, 24, 4);
+      const barW = e.kind === 'lorghoth' ? 40 : 24;
+      ctx.fillRect(x - barW / 2, y - (e.kind === 'lorghoth' ? 62 : 28), barW, 4);
       ctx.fillStyle = '#e04040';
-      ctx.fillRect(x - 12, y - 28, Math.round(24 * e.hp / e.maxHp), 4);
+      ctx.fillRect(x - barW / 2, y - (e.kind === 'lorghoth' ? 62 : 28), Math.round(barW * e.hp / e.maxHp), 4);
     }
     if (e.windupT > 0) {
       ctx.fillStyle = '#ff5060';
@@ -2945,7 +3181,7 @@
   }
 
   function drawLighting() {
-    ctx.fillStyle = isHouseZone() ? 'rgba(8, 4, 8, 0.22)' : 'rgba(4, 6, 12, 0.22)';
+    ctx.fillStyle = isDeathHouseDungeon() ? 'rgba(4, 6, 8, 0.38)' : (isHouseZone() ? 'rgba(8, 4, 8, 0.22)' : 'rgba(4, 6, 12, 0.22)');
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.globalCompositeOperation = 'lighter';
     lanterns.forEach(l => {
@@ -3075,7 +3311,7 @@
 
   function zoneLabel() {
     if (zone === 1) return 'Ch. 1 · Svalich Woods';
-    if (zone === 3 || zone === 4 || zone === 5 || zone === 6) return 'Ch. 1 · ' + deathHouseRoomLabel();
+    if (zone === 3 || zone === 4 || zone === 5 || zone === 6 || zone === 7 || zone === 8) return 'Ch. 1 · ' + deathHouseRoomLabel();
     if (player.wx + player.wy < 18.5) return 'Ch. 1 · Death House Approach';
     return 'Ch. 1 · Barovia Outskirts';
   }
@@ -3120,7 +3356,10 @@
         if (d.ref.dead) ctx.globalAlpha = Math.max(0, 1 - d.ref.dissolveT / 28);
         drawWolf(d.ref);
         ctx.restore();
-      } else if (d.type === 'npc') drawChild(d.ref);
+      } else if (d.type === 'npc') {
+        if (d.ref.kind === 'cultist') drawCultist(d.ref);
+        else drawChild(d.ref);
+      }
       else if (d.type === 'remote') drawRemote(d.ref);
       else drawPlayer();
     });
@@ -3604,6 +3843,28 @@
     ctx.globalAlpha = 1;
   }
 
+  function drawCultist(n) {
+    if (storyFlags.deathHouseCleared) return;
+    const s = isoToScreen(n.wx, n.wy);
+    const x = Math.round(s.x - camX);
+    const y = Math.round(s.y - camY + TILE_H / 2);
+    const bob = (Math.floor(tick / 16) % 2) ? -1 : 0;
+    ctx.save();
+    ctx.globalAlpha = 0.62;
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 10, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#2a2030';
+    ctx.fillRect(x - 7, y - 28 + bob, 14, 20);
+    ctx.fillStyle = '#d8c8b0';
+    ctx.fillRect(x - 4, y - 34 + bob, 8, 8);
+    ctx.fillStyle = '#c8b0ff';
+    ctx.fillRect(x - 2, y - 31 + bob, 2, 2);
+    ctx.fillRect(x + 1, y - 31 + bob, 2, 2);
+    ctx.restore();
+  }
+
   function drawTransitionFade() {
     if (!transition) return;
     const mid = transition.dur / 2;
@@ -3639,7 +3900,11 @@
       life: 40 + Math.random() * 80
     })) : [];
     if (isHouseZone()) {
-      fog = [
+      fog = isDeathHouseDungeon() ? [
+        { x: 80, y: 120, rx: 90, ry: 22, vx: 0.08, color: 'rgba(40,60,58,0.14)' },
+        { x: 360, y: 220, rx: 110, ry: 24, vx: 0.06, color: 'rgba(30,48,46,0.12)' },
+        { x: 560, y: 300, rx: 100, ry: 20, vx: 0.07, color: 'rgba(36,52,50,0.11)' }
+      ] : [
         { x: 80, y: 120, rx: 90, ry: 22, vx: 0.08, color: 'rgba(90,50,30,0.10)' },
         { x: 360, y: 220, rx: 110, ry: 24, vx: 0.06, color: 'rgba(70,40,28,0.09)' },
         { x: 560, y: 300, rx: 100, ry: 20, vx: 0.07, color: 'rgba(80,46,30,0.08)' }
@@ -3695,7 +3960,7 @@
     loadZone(zoneId, carry, !!(opts && opts.zone && opts.zone !== 'woods') || !!(save && save.zone && save.zone !== 'woods'));
     if (save) applySaveState(save);
     else if (player) loadProgressionFor(player.kind);
-    if (currentZoneId === 'death_house_1f' || currentZoneId === 'death_house_2f' || currentZoneId === 'death_house_3f' || currentZoneId === 'death_house_attic') {
+    if (currentZoneId === 'death_house_1f' || currentZoneId === 'death_house_2f' || currentZoneId === 'death_house_3f' || currentZoneId === 'death_house_attic' || currentZoneId === 'death_house_dungeon_1' || currentZoneId === 'death_house_dungeon_2') {
       doorsOpen = true;
       setFlag('inspectedDeathHouseDoor', true);
       setFlag('enteredDeathHouse', true);
@@ -3713,6 +3978,15 @@
         unlockZone('death_house_2f');
         unlockZone('death_house_3f');
         setFlag('atticSecretDiscovered', true);
+      }
+      if (currentZoneId === 'death_house_dungeon_1') {
+        syncCultLeaderSecretGeometry();
+        unlockDeathHousePath(7);
+      }
+      if (currentZoneId === 'death_house_dungeon_2') {
+        syncPrisonSecretGeometry();
+        syncPortcullisGeometry();
+        unlockDeathHousePath(8);
       }
     }
     running = true;
@@ -3931,6 +4205,7 @@
         enemy.dead = true;
         enemy.hp = 0;
         enemy.dissolveT = snap.dissolveT || 0;
+        if (enemy.kind === 'lorghoth') onLorghothDefeated();
       } else if (!snap.dead) {
         enemy.dead = false;
         enemy.dissolveT = 0;
@@ -3976,7 +4251,9 @@
 
 
   function deathHouseRoomLabel() {
-    if (!player) return currentZoneId === 'death_house_attic' ? 'Death House · Attic' : (currentZoneId === 'death_house_3f' ? 'Death House · 3F' : (currentZoneId === 'death_house_2f' ? 'Death House · 2F' : 'Death House · 1F'));
+    if (!player) return currentZoneId === 'death_house_dungeon_2' ? 'Death House · Ritual Chamber' : (currentZoneId === 'death_house_dungeon_1' ? 'Death House · Dungeon' : (currentZoneId === 'death_house_attic' ? 'Death House · Attic' : (currentZoneId === 'death_house_3f' ? 'Death House · 3F' : (currentZoneId === 'death_house_2f' ? 'Death House · 2F' : 'Death House · 1F'))));
+    if (currentZoneId === 'death_house_dungeon_2' || zone === 8) return deathHouseDungeon2RoomLabel();
+    if (currentZoneId === 'death_house_dungeon_1' || zone === 7) return deathHouseDungeon1RoomLabel();
     if (currentZoneId === 'death_house_attic' || zone === 6) return deathHouseAtticRoomLabel();
     if (currentZoneId === 'death_house_3f' || zone === 5) return deathHouse3FRoomLabel();
     if (currentZoneId === 'death_house_2f' || zone === 4) return deathHouse2FRoomLabel();
@@ -4001,7 +4278,7 @@
       for (let c = c0; c <= c1; c++) {
         if (c < 0 || r < 0 || c >= MAP_W || r >= MAP_H) continue;
         tiles[r][c] = kind;
-        if (kind === 1 || kind === 2 || kind === 3) pathSet[keyOf(c, r)] = 1;
+        if (kind === 1 || kind === 2 || kind === 3 || kind === 5 || kind === 6) pathSet[keyOf(c, r)] = 1;
         else delete pathSet[keyOf(c, r)];
       }
     }
@@ -4191,6 +4468,8 @@
   }
 
   function stairFloorLabel() {
+    if (zone === 8) return 'Ritual Chamber';
+    if (zone === 7) return 'Dungeon';
     if (zone === 6) return 'Attic';
     if (zone === 5) return '3F';
     if (zone === 4) return '2F';
@@ -4228,12 +4507,51 @@
         ]
       };
     }
-    if (kind === 'dungeon') {
+    if (kind === 'dungeon' && zone === 6) {
       return {
         title: 'Dungeon Stair · Attic',
-        note: 'Cold, earthy drafts rise from the spiral stair descending into the Dungeon Level (coming next).',
+        note: 'Cold, earthy drafts rise from the spiral stair descending into the Dungeon Level.',
         options: [
+          { label: 'Go Down to Dungeon', run: function () {
+            takeStairs(7, { wx: Z7_ATTIC_LANDING_X, wy: Z7_ATTIC_LANDING_Y, facingX: 1, facingY: 0 });
+          } },
           { label: 'Stay in Attic', stay: true }
+        ]
+      };
+    }
+    if (kind === 'dungeon' && zone === 7) {
+      return {
+        title: 'Dungeon Access · Area 22',
+        note: 'The spiral stair climbs back to the attic landing.',
+        options: [
+          { label: 'Go Up to Attic', run: function () {
+            takeStairs(6, { wx: Z6_DUNGEON_LANDING_X, wy: Z6_DUNGEON_LANDING_Y, facingX: 1, facingY: 0 });
+          } },
+          { label: 'Stay in Dungeon', stay: true }
+        ]
+      };
+    }
+    if (kind === 'ritual' && zone === 7) {
+      return {
+        title: 'Ritual Stair · Upper Dungeon',
+        note: 'Damp stone steps descend toward the flooded ritual chamber.',
+        options: [
+          { label: 'Go Down to Ritual Chamber', run: function () {
+            takeStairs(8, { wx: Z8_STAIR_LANDING_X, wy: Z8_STAIR_LANDING_Y, facingX: 0, facingY: 1 });
+          } },
+          { label: 'Stay in Upper Dungeon', stay: true }
+        ]
+      };
+    }
+    if (kind === 'ritual' && zone === 8) {
+      return {
+        title: 'Reliquary Stair · Ritual Chamber',
+        note: 'The stone stair climbs back to the upper dungeon.',
+        options: [
+          { label: 'Go Up to Upper Dungeon', run: function () {
+            takeStairs(7, { wx: Z7_RITUAL_LANDING_X, wy: Z7_RITUAL_LANDING_Y, facingX: 0, facingY: -1 });
+          } },
+          { label: 'Stay in Ritual Chamber', stay: true }
         ]
       };
     }
@@ -5038,8 +5356,27 @@
       ctx.fillStyle = 'rgba(180, 70, 70, 0.16)';
       ctx.fillRect(Math.round(x - 6), Math.round(y + 14), 10, 3);
     } else if (tiles[r][c] === 3) {
-      ctx.strokeStyle = 'rgba(20, 18, 16, 0.4)';
+      ctx.strokeStyle = isDeathHouseDungeon() ? 'rgba(12, 16, 14, 0.5)' : 'rgba(20, 18, 16, 0.4)';
       ctx.strokeRect(Math.round(x - 7), Math.round(y + 13), 9, 5);
+      if (isDeathHouseDungeon() && hash(c, r) > 0.78) {
+        ctx.fillStyle = 'rgba(40, 70, 48, 0.22)';
+        ctx.fillRect(Math.round(x - 3), Math.round(y + 16), 5, 2);
+      }
+    } else if (tiles[r][c] === 5) {
+      const ripple = Math.sin((tick + c * 7 + r * 5) / 14);
+      ctx.fillStyle = 'rgba(70, 140, 150, ' + (0.18 + ripple * 0.06) + ')';
+      ctx.beginPath();
+      ctx.ellipse(x, y + 16, 12, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (tiles[r][c] === 6) {
+      ctx.strokeStyle = 'rgba(20, 12, 8, 0.7)';
+      ctx.beginPath();
+      ctx.moveTo(x - 8, y + 12);
+      ctx.lineTo(x + 2, y + 18);
+      ctx.lineTo(x + 8, y + 14);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(180, 40, 30, 0.35)';
+      ctx.fillRect(Math.round(x - 2), Math.round(y + 15), 3, 3);
     }
     const axis = houseDoorwayAxis(c, r);
     if (axis) drawHouseThreshold(x, y, axis);
@@ -5123,22 +5460,23 @@
     ctx.lineTo(x, y + TILE_H / 2);
     ctx.closePath();
     ctx.fill();
-    fillIsoFace(left, '#2c313a');
-    fillIsoFace(right, '#3c4350');
+    const dungeon = isDeathHouseDungeon();
+    fillIsoFace(left, dungeon ? '#2a2620' : '#2c313a');
+    fillIsoFace(right, dungeon ? '#3a342c' : '#3c4350');
     const band = Math.max(4, Math.round(h * 0.36));
     fillIsoFace([
       [x - TILE_W / 2, y + TILE_H / 2],
       [x, y + TILE_H],
       [x, y + TILE_H - band],
       [x - TILE_W / 2, y + TILE_H / 2 - band]
-    ], '#3a2a24');
+    ], dungeon ? '#2a3228' : '#3a2a24');
     fillIsoFace([
       [x + TILE_W / 2, y + TILE_H / 2],
       [x, y + TILE_H],
       [x, y + TILE_H - band],
       [x + TILE_W / 2, y + TILE_H / 2 - band]
-    ], '#4a342c');
-    fillIsoFace(top, '#7a8494');
+    ], dungeon ? '#343c30' : '#4a342c');
+    fillIsoFace(top, dungeon ? '#6a6458' : '#7a8494');
     ctx.strokeStyle = '#d5dde6';
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -5163,7 +5501,11 @@
     ctx.lineTo(x, y + TILE_H - band);
     ctx.lineTo(x + TILE_W / 2, y + TILE_H / 2 - band);
     ctx.stroke();
-    if (p.rose) {
+    if (dungeon) {
+      ctx.fillStyle = 'rgba(50, 80, 48, 0.45)';
+      ctx.fillRect(x - 4, y + 12 - h, 3, 2);
+      ctx.fillRect(x + 5, y + 16 - h, 2, 2);
+    } else if (p.rose) {
       ctx.fillStyle = '#6a2430';
       ctx.fillRect(x - 3, y + 10 - h, 3, 3);
       ctx.fillStyle = '#8a3040';
@@ -5267,7 +5609,8 @@
   function drawHouseStair(p, x, y) {
     const grand = p.kind === 'dh_grandstair';
     const attic = p.kind === 'dh_atticstair';
-    const steps = grand ? 9 : (attic || p.kind === 'dh_thirdstair' ? 7 : 6);
+    const dungeonStair = p.kind === 'dh_dungeonstair';
+    const steps = grand ? 9 : (attic || p.kind === 'dh_thirdstair' || dungeonStair ? 7 : 6);
     const rise = grand ? 5 : 4;
     const treadW = grand ? 28 : 18;
     const goingUp = p.dir !== 'down';
@@ -5287,8 +5630,8 @@
       const t = goingUp ? i : (steps - 1 - i);
       const sx = x - treadW / 2 + (grand ? i * 1.4 : i * 0.8);
       const sy = y - 4 - t * rise;
-      const tread = grand ? (i % 2 ? '#b04850' : '#8a3038') : (attic ? (i % 2 ? '#8a6840' : '#6a4a28') : (i % 2 ? '#7a5434' : '#5a3c24'));
-      const riser = grand ? '#4a1820' : '#2a1c12';
+      const tread = grand ? (i % 2 ? '#b04850' : '#8a3038') : (dungeonStair ? (i % 2 ? '#6a665c' : '#4a4840') : (attic ? (i % 2 ? '#8a6840' : '#6a4a28') : (i % 2 ? '#7a5434' : '#5a3c24')));
+      const riser = grand ? '#4a1820' : (dungeonStair ? '#2a2824' : '#2a1c12');
       ctx.fillStyle = riser;
       ctx.fillRect(Math.round(sx), Math.round(sy + 3), treadW, rise);
       ctx.fillStyle = tread;
@@ -5330,6 +5673,7 @@
     const a = dhAnchor(p);
     const x = a.x;
     const y = a.y;
+    if (drawDungeonProp(p, x, y)) return;
     if (p.kind === 'dh_doors') {
       ctx.fillStyle = '#4a2c1c';
       ctx.fillRect(x - 16, y - 40, 14, 40);
@@ -5418,7 +5762,7 @@
       ctx.fillRect(x - 2, y - 16, 3, 3);
       return;
     }
-    if (p.kind === 'dh_grandstair' || p.kind === 'dh_servantstair' || p.kind === 'dh_thirdstair' || p.kind === 'dh_atticstair') {
+    if (p.kind === 'dh_grandstair' || p.kind === 'dh_servantstair' || p.kind === 'dh_thirdstair' || p.kind === 'dh_atticstair' || p.kind === 'dh_dungeonstair') {
       drawHouseStair(p, x, y);
       return;
     }
@@ -6263,6 +6607,704 @@
     });
     syncChildrenRoomGeometry();
     syncDungeonSecretGeometry();
+  }
+
+  function cultLeaderSecretOpen() {
+    return !!storyFlags.cultLeaderSecretDiscovered;
+  }
+
+  function prisonSecretOpen() {
+    return !!storyFlags.prisonSecretDiscovered;
+  }
+
+  function portcullisOpen() {
+    return !!storyFlags.portcullisRaised;
+  }
+
+  function isCultLeaderRoomTile(c, r) {
+    return (c >= 14 && c <= 18 && r >= 19 && r <= 22) || (c === 13 && (r === 20 || r === 21));
+  }
+
+  function isPrisonSecretTile(c, r) {
+    return c === 6 && (r === 10 || r === 11);
+  }
+
+  function isPortcullisTile(c, r) {
+    return r === 10 && c >= 9 && c <= 12;
+  }
+
+  let pitHurtCool = 0;
+
+  function tickDungeonHazards() {
+    if (!player || player.downed) return;
+    if (pitHurtCool > 0) pitHurtCool--;
+    if (!isDeathHouseDungeon1()) return;
+    const c = Math.floor(player.wx);
+    const r = Math.floor(player.wy);
+    if (tiles[r] && tiles[r][c] === 6 && pitHurtCool <= 0) {
+      hurtPlayer(2, 0, 0.08);
+      pitHurtCool = 50;
+      banner = { text: 'The cracked floor gives way—iron spikes rake upward! Inspect [E] the warning marks before crossing.', life: 150 };
+    }
+  }
+
+  function onLorghothDefeated() {
+    if (storyFlags.lorghothDefeated) return;
+    setFlag('lorghothDefeated', true);
+    setFlag('deathHouseCleared', true);
+    addItem('Heart of the Mound');
+    addItem('Death House Cleared');
+    grantXp(80);
+    banner = { text: 'Death House Cleared! Lorghoth the Decayer collapses into roots and grave-soil. +80 XP.', life: 260 };
+  }
+
+  function awakenLorghoth() {
+    setFlag('inspectedRitualAltar', true);
+    if (storyFlags.lorghothDefeated) {
+      banner = { text: 'The bloodstained altar is quiet. The mound is dead, and the chanting apparitions are gone.', life: 160 };
+      return;
+    }
+    if (!storyFlags.lorghothAwakened) {
+      setFlag('lorghothAwakened', true);
+      enemies.push(makeEnemy('lorghoth', Z8_LORGHOTH_X, Z8_LORGHOTH_Y, 1.15));
+      banner = { text: '"He is the Ancient. He is the Land. One must die!" You refuse the sacrifice. Lorghoth the Decayer rises from the black water!', life: 240 };
+      return;
+    }
+    banner = { text: 'The altar still demands a life. Lorghoth the Decayer is already awake.', life: 150 };
+  }
+
+  function triggerShrineShadows() {
+    setFlag('inspectedDarklordShrine', true);
+    if (!storyFlags.shrineShadowsTriggered) {
+      setFlag('shrineShadowsTriggered', true);
+      addItem('Darklord Shrine Clue');
+      grantXp(25);
+      enemies.push(makeEnemy('shadow', 3.35, 21.15, 0.7));
+      enemies.push(makeEnemy('shadow', 5.25, 21.35, 0.7));
+      banner = { text: 'The crystal orb flares. Shadows peel off the shrine walls and strike! Darklord Shrine Clue added. +25 XP.', life: 220 };
+      return;
+    }
+    banner = { text: 'Strahd\'s statue still holds the cloudy orb. The shrine clue is already in your pack.', life: 150 };
+  }
+
+  function inspectCrypts() {
+    setFlag('inspectedFamilyCrypts', true);
+    if (inventory.indexOf('Durst Crypt Rubbing') < 0) {
+      addItem('Durst Crypt Rubbing');
+      grantXp(20);
+      banner = { text: 'The slabs name Walter, Gustav, Elisabeth, Rose, and Thorn. One niche is empty. Durst Crypt Rubbing added. +20 XP.', life: 210 };
+      return;
+    }
+    banner = { text: 'The Durst crypts remain cold. The empty niche still waits.', life: 140 };
+  }
+
+  function inspectCultNotes() {
+    setFlag('inspectedCultInitiates', true);
+    if (inventory.indexOf('Cult Initiate Notes') < 0) {
+      addItem('Cult Initiate Notes');
+      grantXp(15);
+      banner = { text: 'Damp cult notes mention the well, the Darklord\'s orb, and a mound that drinks names. +15 XP.', life: 190 };
+      return;
+    }
+    banner = { text: 'The initiate notes are already in your pack.', life: 130 };
+  }
+
+  function inspectReliquary() {
+    setFlag('inspectedReliquary', true);
+    if (inventory.indexOf('Reliquary Rubbing') < 0) {
+      addItem('Reliquary Rubbing');
+      grantXp(20);
+      banner = { text: 'A mummified goblin hand and a silvered skull sit in the niches. Reliquary Rubbing added. +20 XP.', life: 200 };
+      return;
+    }
+    banner = { text: 'The reliquary niches are already recorded in your notes.', life: 130 };
+  }
+
+  function discoverCultLeaderSecret() {
+    if (cultLeaderSecretOpen()) return;
+    setFlag('cultLeaderSecretDiscovered', true);
+    syncCultLeaderSecretGeometry();
+    grantXp(35);
+    banner = { text: 'A hairline seam in the dungeon wall yields—the cult leaders\' quarters open! +35 XP.', life: 200 };
+  }
+
+  function lootCultFootlocker() {
+    if (!cultLeaderSecretOpen()) return;
+    if (storyFlags.lootedCultFootlocker) {
+      banner = { text: 'The cult footlocker is empty. The cloak, potion, and journal are already in your pack.', life: 140 };
+      return;
+    }
+    setFlag('lootedCultFootlocker', true);
+    addItem('Cloak of Protection');
+    addItem('Potion of Greater Healing');
+    addItem('Durst Cult Journal');
+    grantXp(25);
+    banner = { text: 'The footlocker yields a Cloak of Protection, a Potion of Greater Healing, the Durst Cult Journal, and 25 XP.', life: 220 };
+  }
+
+  function discoverPrisonSecret() {
+    if (prisonSecretOpen()) return;
+    setFlag('prisonSecretDiscovered', true);
+    syncPrisonSecretGeometry();
+    grantXp(25);
+    banner = { text: 'A hidden door in the prison wall scrapes open—a shortcut into the flooded chamber! +25 XP.', life: 200 };
+  }
+
+  function raisePortcullis() {
+    setFlag('inspectedPortcullis', true);
+    if (portcullisOpen()) {
+      banner = { text: 'The iron portcullis is raised. The flooded ritual chamber lies beyond.', life: 140 };
+      return;
+    }
+    setFlag('portcullisRaised', true);
+    syncPortcullisGeometry();
+    banner = { text: 'The raised wheel turns. The iron portcullis climbs with a dramatic clank!', life: 190 };
+  }
+
+  function syncCultLeaderSecretGeometry() {
+    if (!isDeathHouseDungeon1() || !tiles.length) return;
+    const open = cultLeaderSecretOpen();
+    paintTiles(14, 19, 18, 22, open ? 3 : 4);
+    paintTiles(13, 20, 13, 21, open ? 3 : 4);
+    props = props.filter(p => {
+      if (p.kind === 'dh_cultfootlocker' || p.kind === 'dh_cultrobes') return open;
+      if (p.kind === 'iwall' && isCultLeaderRoomTile(Math.floor(p.wx), Math.floor(p.wy))) return !open;
+      return true;
+    });
+    if (open) {
+      if (!props.some(p => p.kind === 'dh_cultfootlocker')) {
+        addDeathHouseProp({ kind: 'dh_cultfootlocker', wx: Z7_FOOTLOCKER_X, wy: Z7_FOOTLOCKER_Y, r: 0.28, solid: true, sort: Z7_FOOTLOCKER_X + Z7_FOOTLOCKER_Y });
+        addDeathHouseProp({ kind: 'dh_cultrobes', wx: 15.35, wy: 21.35, r: 0.18, solid: true, sort: 15.35 + 21.35 });
+      }
+    } else {
+      for (let r = 19; r <= 22; r++) {
+        for (let c = 13; c <= 18; c++) {
+          if (c === 13 && r !== 20 && r !== 21) continue;
+          if (props.some(p => p.kind === 'iwall' && Math.floor(p.wx) === c && Math.floor(p.wy) === r)) continue;
+          addDeathHouseProp({
+            kind: 'iwall',
+            wx: c + 0.5,
+            wy: r + 0.5,
+            solid: false,
+            sort: c + r + 0.15
+          });
+        }
+      }
+    }
+    rebuildDeathHouseObstacles();
+  }
+
+  function syncPrisonSecretGeometry() {
+    if (!isDeathHouseDungeon2() || !tiles.length) return;
+    const open = prisonSecretOpen();
+    paintTiles(6, 10, 6, 11, open ? 5 : 4);
+    props = props.filter(p => {
+      if (p.kind === 'iwall' && isPrisonSecretTile(Math.floor(p.wx), Math.floor(p.wy))) return !open;
+      return true;
+    });
+    if (!open) {
+      for (let r = 10; r <= 11; r++) {
+        for (let c = 6; c <= 6; c++) {
+          if (props.some(p => p.kind === 'iwall' && Math.floor(p.wx) === c && Math.floor(p.wy) === r)) continue;
+          addDeathHouseProp({
+            kind: 'iwall',
+            wx: c + 0.5,
+            wy: r + 0.5,
+            solid: false,
+            sort: c + r + 0.15
+          });
+        }
+      }
+    }
+    rebuildDeathHouseObstacles();
+  }
+
+  function syncPortcullisGeometry() {
+    if (!isDeathHouseDungeon2() || !tiles.length) return;
+    const open = portcullisOpen();
+    paintTiles(9, 10, 12, 10, open ? 5 : 4);
+    props = props.filter(p => {
+      if (p.kind === 'dh_portcullis') return true;
+      if (p.kind === 'iwall' && isPortcullisTile(Math.floor(p.wx), Math.floor(p.wy))) return !open;
+      return true;
+    });
+    if (!open) {
+      for (let c = 9; c <= 12; c++) {
+        if (props.some(p => p.kind === 'iwall' && Math.floor(p.wx) === c && Math.floor(p.wy) === 10)) continue;
+        addDeathHouseProp({
+          kind: 'iwall',
+          wx: c + 0.5,
+          wy: 10.5,
+          solid: false,
+          sort: c + 10 + 0.15
+        });
+      }
+    }
+    rebuildDeathHouseObstacles();
+  }
+
+  function addDungeonWalls() {
+    for (let r = 0; r < MAP_H; r++) {
+      for (let c = 0; c < MAP_W; c++) {
+        if (tiles[r][c] !== 4) continue;
+        props.push({
+          kind: 'iwall',
+          wx: c + 0.5,
+          wy: r + 0.5,
+          solid: false,
+          sort: c + r + 0.15
+        });
+      }
+    }
+  }
+
+  function addDungeonLights(lights) {
+    lights.forEach(l => {
+      lanterns.push({ kind: 'lantern', wx: l.wx, wy: l.wy, r: 0.04, solid: false, flicker: l.flicker, sort: l.wx + l.wy });
+      props.push({ kind: l.brazier ? 'dh_brazier' : 'dh_torch', wx: l.wx, wy: l.wy, r: 0.08, solid: false, flicker: l.flicker, sort: l.wx + l.wy });
+    });
+  }
+
+  function buildDeathHouseDungeon1() {
+    setMapSize(22, 24);
+    tiles = [];
+    pathSet = {};
+    obstacles = [];
+    props = [];
+    lanterns = [];
+    npcs = [];
+
+    for (let r = 0; r < MAP_H; r++) {
+      tiles[r] = [];
+      for (let c = 0; c < MAP_W; c++) tiles[r][c] = 0;
+    }
+
+    paintTiles(1, 1, 20, 22, 4);
+    paintTiles(3, 2, 6, 5, 3);
+    paintTiles(7, 3, 7, 4, 3);
+    paintTiles(8, 2, 18, 5, 3);
+    paintTiles(4, 6, 5, 6, 3);
+    paintTiles(3, 7, 7, 10, 3);
+    paintTiles(8, 8, 8, 9, 3);
+    paintTiles(9, 7, 14, 10, 3);
+    paintTiles(4, 11, 5, 11, 3);
+    paintTiles(4, 12, 6, 14, 3);
+    paintTiles(5, 13, 5, 13, 6);
+    paintTiles(5, 15, 6, 15, 3);
+    paintTiles(2, 16, 4, 18, 3);
+    paintTiles(5, 16, 5, 17, 3);
+    paintTiles(6, 16, 10, 18, 3);
+    paintTiles(11, 16, 11, 17, 3);
+    paintTiles(12, 16, 14, 17, 3);
+    paintTiles(15, 16, 15, 17, 3);
+    paintTiles(16, 16, 19, 18, 3);
+    paintTiles(3, 19, 4, 19, 3);
+    paintTiles(2, 20, 6, 22, 3);
+    paintTiles(7, 20, 7, 21, 3);
+    paintTiles(8, 19, 12, 22, 3);
+
+    function addProp(p) {
+      props.push(p);
+      if (p.solid) obstacles.push({ wx: p.wx, wy: p.wy, r: p.r || 0.34 });
+    }
+
+    addDungeonWalls();
+    addProp({ kind: 'dh_dungeonstair', wx: Z7_ATTIC_STAIR_X, wy: Z7_ATTIC_STAIR_Y, r: 0.52, solid: true, sort: Z7_ATTIC_STAIR_X + Z7_ATTIC_STAIR_Y, badge: '▲ ATTIC', dir: 'up' });
+    addProp({ kind: 'dh_crypt', wx: 9.35, wy: 2.55, r: 0.22, solid: true, sort: 9.35 + 2.55, label: 'WALTER' });
+    addProp({ kind: 'dh_crypt', wx: 11.15, wy: 2.55, r: 0.22, solid: true, sort: 11.15 + 2.55, label: 'GUSTAV' });
+    addProp({ kind: 'dh_crypt', wx: 12.95, wy: 2.55, r: 0.22, solid: true, sort: 12.95 + 2.55, label: 'ELISABETH' });
+    addProp({ kind: 'dh_crypt', wx: 14.75, wy: 2.55, r: 0.22, solid: true, sort: 14.75 + 2.55, label: 'ROSE' });
+    addProp({ kind: 'dh_crypt', wx: 16.55, wy: 2.55, r: 0.22, solid: true, sort: 16.55 + 2.55, label: 'THORN' });
+    addProp({ kind: 'dh_crypt', wx: 17.85, wy: 4.35, r: 0.22, solid: true, sort: 17.85 + 4.35, label: 'EMPTY' });
+    addProp({ kind: 'dh_bunk', wx: 3.55, wy: 7.55, r: 0.28, solid: true, sort: 3.55 + 7.55 });
+    addProp({ kind: 'dh_bunk', wx: 3.55, wy: 9.35, r: 0.28, solid: true, sort: 3.55 + 9.35 });
+    addProp({ kind: 'dh_cultnotes', wx: 6.35, wy: 8.45, r: 0.14, solid: false, sort: 6.35 + 8.45 });
+    addProp({ kind: 'dh_well', wx: Z7_WELL_X, wy: Z7_WELL_Y, r: 0.42, solid: true, sort: Z7_WELL_X + Z7_WELL_Y });
+    addProp({ kind: 'dh_bunk', wx: 13.25, wy: 7.55, r: 0.28, solid: true, sort: 13.25 + 7.55 });
+    addProp({ kind: 'dh_cultrobes', wx: 10.15, wy: 9.45, r: 0.16, solid: true, sort: 10.15 + 9.45 });
+    addProp({ kind: 'dh_pitmark', wx: Z7_PIT_X, wy: Z7_PIT_Y, r: 0.1, solid: false, sort: Z7_PIT_X + Z7_PIT_Y });
+    addProp({ kind: 'dh_bonetable', wx: 8.15, wy: 17.15, r: 0.42, solid: true, sort: 8.15 + 17.15 });
+    addProp({ kind: 'dh_meathook', wx: 12.45, wy: 16.35, r: 0.12, solid: false, sort: 12.45 + 16.35 });
+    addProp({ kind: 'dh_meathook', wx: 13.55, wy: 16.35, r: 0.12, solid: false, sort: 13.55 + 16.35 });
+    addProp({ kind: 'dh_bones', wx: 17.45, wy: 17.35, r: 0.16, solid: false, sort: 17.45 + 17.35 });
+    addProp({ kind: 'dh_dungeonstair', wx: Z7_RITUAL_STAIR_X, wy: Z7_RITUAL_STAIR_Y, r: 0.52, solid: true, sort: Z7_RITUAL_STAIR_X + Z7_RITUAL_STAIR_Y, badge: '▼ RITUAL CHAMBER', dir: 'down' });
+    addProp({ kind: 'dh_strahdstatue', wx: Z7_SHRINE_X, wy: Z7_SHRINE_Y, r: 0.38, solid: true, sort: Z7_SHRINE_X + Z7_SHRINE_Y });
+    addProp({ kind: 'dh_cultsecretdoor', wx: Z7_SECRET_DOOR_X, wy: Z7_SECRET_DOOR_Y, r: 0.12, solid: false, sort: Z7_SECRET_DOOR_X + Z7_SECRET_DOOR_Y });
+    addDungeonLights([
+      { wx: 4.55, wy: 3.55, flicker: 6 },
+      { wx: 12.55, wy: 3.55, flicker: 11, brazier: true },
+      { wx: 5.15, wy: 8.55, flicker: 8 },
+      { wx: 11.45, wy: 8.55, flicker: 14, brazier: true },
+      { wx: 5.15, wy: 13.15, flicker: 4 },
+      { wx: 8.15, wy: 17.15, flicker: 9, brazier: true },
+      { wx: 3.15, wy: 17.15, flicker: 12 },
+      { wx: 17.45, wy: 17.15, flicker: 7 },
+      { wx: 4.15, wy: 21.15, flicker: 5, brazier: true },
+      { wx: 10.15, wy: 20.55, flicker: 16 }
+    ]);
+    rebuildDeathHouseObstacles();
+    syncCultLeaderSecretGeometry();
+  }
+
+  function buildDeathHouseDungeon2() {
+    setMapSize(22, 20);
+    tiles = [];
+    pathSet = {};
+    obstacles = [];
+    props = [];
+    lanterns = [];
+    npcs = [];
+
+    for (let r = 0; r < MAP_H; r++) {
+      tiles[r] = [];
+      for (let c = 0; c < MAP_W; c++) tiles[r][c] = 0;
+    }
+
+    paintTiles(1, 1, 20, 18, 4);
+    paintTiles(8, 2, 13, 6, 3);
+    paintTiles(10, 7, 11, 7, 3);
+    paintTiles(8, 8, 13, 9, 3);
+    paintTiles(2, 3, 5, 11, 3);
+    paintTiles(6, 4, 6, 5, 3);
+    paintTiles(7, 4, 7, 5, 3);
+    paintTiles(3, 11, 18, 17, 5);
+    paintTiles(9, 13, 13, 15, 3);
+
+    function addProp(p) {
+      props.push(p);
+      if (p.solid) obstacles.push({ wx: p.wx, wy: p.wy, r: p.r || 0.34 });
+    }
+
+    addDungeonWalls();
+    addProp({ kind: 'dh_dungeonstair', wx: Z8_STAIR_X, wy: Z8_STAIR_Y, r: 0.52, solid: true, sort: Z8_STAIR_X + Z8_STAIR_Y, badge: '▲ UPPER DUNGEON', dir: 'up' });
+    addProp({ kind: 'dh_relic', wx: 8.55, wy: 2.55, r: 0.16, solid: true, sort: 8.55 + 2.55, relic: 'hand' });
+    addProp({ kind: 'dh_relic', wx: 12.55, wy: 2.55, r: 0.16, solid: true, sort: 12.55 + 2.55, relic: 'skull' });
+    addProp({ kind: 'dh_chains', wx: 2.55, wy: 4.55, r: 0.12, solid: false, sort: 2.55 + 4.55 });
+    addProp({ kind: 'dh_chains', wx: 2.55, wy: 7.15, r: 0.12, solid: false, sort: 2.55 + 7.15 });
+    addProp({ kind: 'dh_chains', wx: 2.55, wy: 9.55, r: 0.12, solid: false, sort: 2.55 + 9.55 });
+    addProp({ kind: 'dh_prisonsecretdoor', wx: Z8_SECRET_DOOR_X, wy: Z8_SECRET_DOOR_Y, r: 0.12, solid: false, sort: Z8_SECRET_DOOR_X + Z8_SECRET_DOOR_Y });
+    addProp({ kind: 'dh_portcullis', wx: Z8_PORTCULLIS_X, wy: Z8_PORTCULLIS_Y, r: 0.12, solid: false, sort: Z8_PORTCULLIS_X + Z8_PORTCULLIS_Y });
+    addProp({ kind: 'dh_wheel', wx: 12.45, wy: 8.45, r: 0.22, solid: true, sort: 12.45 + 8.45 });
+    addProp({ kind: 'dh_altar', wx: Z8_ALTAR_X, wy: Z8_ALTAR_Y, r: 0.34, solid: true, sort: Z8_ALTAR_X + Z8_ALTAR_Y });
+    npcs = [
+      { kind: 'cultist', wx: 6.55, wy: 14.15, sort: 6.55 + 14.15, ghost: true },
+      { kind: 'cultist', wx: 15.55, wy: 14.15, sort: 15.55 + 14.15, ghost: true },
+      { kind: 'cultist', wx: 8.15, wy: 16.25, sort: 8.15 + 16.25, ghost: true },
+      { kind: 'cultist', wx: 14.15, wy: 16.25, sort: 14.15 + 16.25, ghost: true }
+    ];
+    addDungeonLights([
+      { wx: 10.45, wy: 3.55, flicker: 6 },
+      { wx: 4.15, wy: 6.55, flicker: 11 },
+      { wx: 10.45, wy: 8.55, flicker: 8, brazier: true },
+      { wx: 11.15, wy: 13.55, flicker: 4, brazier: true },
+      { wx: 5.55, wy: 15.55, flicker: 13 },
+      { wx: 16.55, wy: 15.55, flicker: 9 }
+    ]);
+    rebuildDeathHouseObstacles();
+    syncPrisonSecretGeometry();
+    syncPortcullisGeometry();
+  }
+
+  function deathHouseDungeon1RoomLabel() {
+    if (!player) return 'Death House · Dungeon';
+    const c = Math.floor(player.wx);
+    const r = Math.floor(player.wy);
+    if (r <= 5 && c <= 6) return 'Death House · 22 Dungeon Access';
+    if (r <= 5) return 'Death House · 23 Family Crypts';
+    if (r <= 10 && c <= 7) return 'Death House · 24 Cult Initiates\' Quarters';
+    if (r <= 10) return 'Death House · 25 Well & Cultists\' Quarters';
+    if (r <= 15) return 'Death House · 26 Spiked Pit Corridor';
+    if (c <= 4 && r <= 18) return 'Death House · 30 Stairs Down';
+    if (c <= 10 && r <= 18) return 'Death House · 27 Dining Hall';
+    if (c <= 14 && r <= 18) return 'Death House · 28 Larder';
+    if (r <= 18) return 'Death House · 29 Ghouls\' Den';
+    if (c <= 6) return 'Death House · 31 Darklord\'s Shrine';
+    if (c <= 12) return 'Death House · 33 Cult Leaders\' Den';
+    return cultLeaderSecretOpen() ? 'Death House · 34 Cult Leaders\' Quarters' : 'Death House · 33 Cult Leaders\' Den';
+  }
+
+  function deathHouseDungeon2RoomLabel() {
+    if (!player) return 'Death House · Ritual Chamber';
+    const c = Math.floor(player.wx);
+    const r = Math.floor(player.wy);
+    if (r <= 6 && c >= 8) return 'Death House · 35 Reliquary';
+    if (c <= 6 && r <= 11) return 'Death House · 36 Prison';
+    if (r <= 10) return 'Death House · 37 Portcullis';
+    return 'Death House · 38 Flooded Ritual Chamber';
+  }
+
+  function updateDeathHouseDungeon1Inspect() {
+    if (zone !== 7 || currentZoneId !== 'death_house_dungeon_1') return;
+    const secretOpen = cultLeaderSecretOpen();
+    const spots = [
+      { id: 'atticstair', wx: Z7_ATTIC_STAIR_X, wy: Z7_ATTIC_STAIR_Y, near: 1.55, text: 'Attic Stair — Press Inspect [E] to take stairs' },
+      { id: 'access', wx: 5.55, wy: 4.55, near: 1.15, flag: 'inspectedDungeonAccess', text: 'Dungeon Access: a spiral stair climbs to the attic. Damp stone and torch smoke fill the landing.' },
+      { id: 'crypts', wx: 13.15, wy: 3.55, near: 1.55, text: 'Family crypts A–F. Inspect [E] the inscribed stone slabs.' },
+      { id: 'initiates', wx: 5.15, wy: 8.55, near: 1.35, text: 'Cult initiates\' quarters: rough stone bunks and damp notes. Inspect [E] to search.' },
+      { id: 'well', wx: Z7_WELL_X, wy: Z7_WELL_Y, near: 1.3, flag: 'inspectedCultWell', text: 'A dark well drops into blackness. Cultist bunks and discarded robes ring the shaft.' },
+      { id: 'pit', wx: Z7_PIT_X, wy: Z7_PIT_Y, near: 1.25, flag: 'inspectedSpikedPit', text: 'Cracked floor plates hide a spiked pit. Inspect [E] for the warning, then skirt the marked tiles.' },
+      { id: 'dining', wx: 8.15, wy: 17.15, near: 1.4, flag: 'inspectedDungeonDining', text: 'A bone-strewn dining hall. Something hungry still uses these tables.' },
+      { id: 'larder', wx: 13.15, wy: 16.55, near: 1.25, flag: 'inspectedLarder', text: 'The larder hangs with rusted meat hooks and old chains.' },
+      { id: 'ghouls', wx: 17.45, wy: 17.15, near: 1.35, flag: 'inspectedGhoulsDen', text: 'The ghouls\' den is a nest of gnawed bones. Inspect [E] to steel yourself.' },
+      { id: 'ritualstair', wx: Z7_RITUAL_STAIR_X, wy: Z7_RITUAL_STAIR_Y, near: 1.45, text: 'Ritual Stair — Press Inspect [E] to take stairs' },
+      { id: 'shrine', wx: Z7_SHRINE_X, wy: Z7_SHRINE_Y, near: 1.35, text: 'A statue of Strahd von Zarovich holds a glowing crystal orb. Inspect [E] to look closer.' },
+      { id: 'leaders', wx: 10.15, wy: 20.55, near: 1.35, flag: 'inspectedCultLeadersDen', text: 'The cult leaders\' den. Gustav and Elisabeth Durst wait here as ghasts.' },
+      secretOpen
+        ? { id: 'footlocker', wx: Z7_FOOTLOCKER_X, wy: Z7_FOOTLOCKER_Y, near: 1.25, text: storyFlags.lootedCultFootlocker
+          ? 'The cult footlocker is empty.'
+          : 'A cult footlocker. Inspect [E] to open it.' }
+        : { id: 'cult-find', wx: Z7_SECRET_DOOR_X, wy: Z7_SECRET_DOOR_Y, near: 1.25, text: 'The dungeon wall looks ordinary, but a hairline seam runs behind the stone. Inspect [E].' }
+    ];
+
+    let best = null;
+    let bestDist = 99;
+    spots.forEach(spot => {
+      const dist = Math.hypot(player.wx - spot.wx, player.wy - spot.wy);
+      if (dist < spot.near && dist < bestDist) {
+        best = spot;
+        bestDist = dist;
+      }
+    });
+    if (best) inspect = best.text;
+    if (best && interactQueued) {
+      if (best.flag) setFlag(best.flag, true);
+      if (best.id === 'atticstair') openStairPrompt('dungeon');
+      else if (best.id === 'ritualstair') openStairPrompt('ritual');
+      else if (best.id === 'crypts') inspectCrypts();
+      else if (best.id === 'initiates') inspectCultNotes();
+      else if (best.id === 'shrine') triggerShrineShadows();
+      else if (best.id === 'cult-find') discoverCultLeaderSecret();
+      else if (best.id === 'footlocker') lootCultFootlocker();
+      else if (best.id === 'pit') {
+        banner = { text: 'Warning: the cracked plates conceal iron spikes. Cross carefully or take the hit.', life: 170 };
+      } else {
+        banner = { text: best.text, life: 140 };
+      }
+    }
+  }
+
+  function updateDeathHouseDungeon2Inspect() {
+    if (zone !== 8 || currentZoneId !== 'death_house_dungeon_2') return;
+    const secretOpen = prisonSecretOpen();
+    const spots = [
+      { id: 'ritualstair', wx: Z8_STAIR_X, wy: Z8_STAIR_Y, near: 1.55, text: 'Upper Dungeon Stair — Press Inspect [E] to take stairs' },
+      { id: 'reliquary', wx: 8.55, wy: 2.75, near: 1.25, text: 'Reliquary niches hold a mummified goblin hand and a silvered skull. Inspect [E] to study them.' },
+      { id: 'prison', wx: 4.15, wy: 7.15, near: 1.4, flag: 'inspectedPrison', text: 'Shackled cells line the west wing. The iron is cold and recently used.' },
+      secretOpen
+        ? { id: 'prison-open', wx: Z8_SECRET_DOOR_X, wy: Z8_SECRET_DOOR_Y, near: 1.25, text: 'The prison secret door stands open toward the flooded chamber.' }
+        : { id: 'prison-find', wx: Z8_SECRET_DOOR_X, wy: Z8_SECRET_DOOR_Y, near: 1.25, text: 'The prison wall looks ordinary, but a hairline seam runs behind the stone. Inspect [E].' },
+      { id: 'portcullis', wx: Z8_PORTCULLIS_X, wy: 9.35, near: 1.4, text: portcullisOpen()
+        ? 'The iron portcullis is raised. Inspect [E] to pass the wheel.'
+        : 'An iron portcullis bars the flooded chamber. Inspect [E] to turn the raised wheel.' },
+      { id: 'altar', wx: Z8_ALTAR_X, wy: Z8_ALTAR_Y, near: 1.4, text: storyFlags.lorghothDefeated
+        ? 'The bloodstained altar is silent. Death House is cleared.'
+        : 'A bloodstained altar on a raised octagonal dais. Cultist apparitions chant: "One must die!" Inspect [E].' },
+      { id: 'chant', wx: 11.15, wy: 15.55, near: 1.6, text: storyFlags.deathHouseCleared
+        ? 'The flooded chamber is still. The chant has ended.'
+        : '"He is the Ancient. He is the Land. One must die!"' }
+    ];
+
+    let best = null;
+    let bestDist = 99;
+    spots.forEach(spot => {
+      const dist = Math.hypot(player.wx - spot.wx, player.wy - spot.wy);
+      if (dist < spot.near && dist < bestDist) {
+        best = spot;
+        bestDist = dist;
+      }
+    });
+    if (best) inspect = best.text;
+    if (best && interactQueued) {
+      if (best.flag) setFlag(best.flag, true);
+      if (best.id === 'ritualstair') openStairPrompt('ritual');
+      else if (best.id === 'reliquary') inspectReliquary();
+      else if (best.id === 'prison-find') discoverPrisonSecret();
+      else if (best.id === 'portcullis') raisePortcullis();
+      else if (best.id === 'altar') awakenLorghoth();
+      else banner = { text: best.text, life: 150 };
+    }
+  }
+
+  function drawDungeonProp(p, x, y) {
+    if (p.kind === 'dh_torch' || p.kind === 'dh_brazier') {
+      const flick = 0.6 + 0.4 * Math.sin((tick + (p.flicker || 0)) / 5);
+      if (p.kind === 'dh_brazier') {
+        ctx.fillStyle = '#3a342c';
+        ctx.fillRect(x - 8, y - 10, 16, 10);
+        ctx.fillStyle = flick > 0.8 ? '#ffe08a' : '#e07030';
+        ctx.fillRect(x - 5, y - 18, 10, 8);
+      } else {
+        ctx.fillStyle = '#4a4034';
+        ctx.fillRect(x - 2, y - 22, 4, 16);
+        ctx.fillStyle = flick > 0.8 ? '#ffe08a' : '#e07030';
+        ctx.fillRect(x - 3, y - 28, 6, 8);
+      }
+      return true;
+    }
+    if (p.kind === 'dh_crypt') {
+      ctx.fillStyle = '#4a463c';
+      ctx.fillRect(x - 12, y - 16, 24, 16);
+      ctx.fillStyle = '#6a665c';
+      ctx.fillRect(x - 12, y - 20, 24, 5);
+      ctx.fillStyle = '#d8d0c0';
+      ctx.font = '7px monospace';
+      ctx.fillText(p.label || 'CRYPT', x - 14, y - 8);
+      return true;
+    }
+    if (p.kind === 'dh_bunk') {
+      ctx.fillStyle = '#3a342c';
+      ctx.fillRect(x - 12, y - 10, 24, 10);
+      ctx.fillStyle = '#5a4030';
+      ctx.fillRect(x - 10, y - 14, 20, 5);
+      return true;
+    }
+    if (p.kind === 'dh_cultnotes') {
+      ctx.fillStyle = '#c8b890';
+      ctx.fillRect(x - 6, y - 6, 12, 8);
+      return true;
+    }
+    if (p.kind === 'dh_well') {
+      ctx.fillStyle = '#3a3830';
+      ctx.beginPath();
+      ctx.ellipse(x, y - 4, 14, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#05080a';
+      ctx.beginPath();
+      ctx.ellipse(x, y - 6, 9, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      return true;
+    }
+    if (p.kind === 'dh_cultrobes') {
+      ctx.fillStyle = '#2a2030';
+      ctx.fillRect(x - 8, y - 22, 6, 18);
+      ctx.fillRect(x, y - 24, 6, 20);
+      return true;
+    }
+    if (p.kind === 'dh_pitmark') {
+      ctx.fillStyle = '#c9a227';
+      ctx.font = '8px monospace';
+      ctx.fillText('PIT', x - 8, y - 10);
+      return true;
+    }
+    if (p.kind === 'dh_bonetable') {
+      ctx.fillStyle = '#4a4034';
+      ctx.fillRect(x - 18, y - 10, 36, 12);
+      ctx.fillStyle = '#d8d0c0';
+      ctx.fillRect(x - 10, y - 8, 6, 3);
+      ctx.fillRect(x + 2, y - 7, 8, 3);
+      return true;
+    }
+    if (p.kind === 'dh_meathook') {
+      ctx.strokeStyle = '#8a8070';
+      ctx.beginPath();
+      ctx.moveTo(x, y - 28);
+      ctx.lineTo(x, y - 12);
+      ctx.quadraticCurveTo(x + 6, y - 8, x + 2, y - 4);
+      ctx.stroke();
+      return true;
+    }
+    if (p.kind === 'dh_bones') {
+      ctx.fillStyle = '#d8d0c0';
+      ctx.fillRect(x - 8, y - 4, 10, 2);
+      ctx.fillRect(x - 2, y - 8, 2, 8);
+      return true;
+    }
+    if (p.kind === 'dh_strahdstatue') {
+      const flick = 0.65 + 0.35 * Math.sin((tick + 9) / 6);
+      ctx.fillStyle = '#3a342c';
+      ctx.fillRect(x - 8, y - 8, 16, 8);
+      ctx.fillStyle = '#2a2428';
+      ctx.fillRect(x - 6, y - 36, 12, 28);
+      ctx.fillStyle = '#d8c8b0';
+      ctx.fillRect(x - 4, y - 42, 8, 8);
+      ctx.fillStyle = flick > 0.8 ? '#b8f0ff' : '#70b0d0';
+      ctx.beginPath();
+      ctx.arc(x + 8, y - 28, 5, 0, Math.PI * 2);
+      ctx.fill();
+      return true;
+    }
+    if (p.kind === 'dh_cultsecretdoor' || p.kind === 'dh_prisonsecretdoor') {
+      const open = p.kind === 'dh_cultsecretdoor' ? cultLeaderSecretOpen() : prisonSecretOpen();
+      if (open) {
+        ctx.fillStyle = '#6a6458';
+        ctx.fillRect(x - 14, y - 28, 5, 28);
+        ctx.fillRect(x + 9, y - 28, 5, 28);
+        ctx.fillStyle = '#120c0c';
+        ctx.fillRect(x - 8, y - 26, 16, 26);
+      } else {
+        ctx.fillStyle = '#2c2824';
+        ctx.fillRect(x - 12, y - 28, 24, 28);
+        ctx.strokeStyle = 'rgba(180, 190, 160, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(x - 2, y - 26);
+        ctx.lineTo(x + 1, y - 4);
+        ctx.stroke();
+      }
+      return true;
+    }
+    if (p.kind === 'dh_cultfootlocker') {
+      ctx.fillStyle = storyFlags.lootedCultFootlocker ? '#3a2a1c' : '#4a3018';
+      ctx.fillRect(x - 12, y - 12, 24, 12);
+      ctx.strokeStyle = '#c9a227';
+      ctx.strokeRect(x - 12, y - 12, 24, 12);
+      return true;
+    }
+    if (p.kind === 'dh_relic') {
+      ctx.fillStyle = '#3a3830';
+      ctx.fillRect(x - 8, y - 22, 16, 22);
+      ctx.fillStyle = p.relic === 'skull' ? '#d8d0c0' : '#6a5a40';
+      ctx.fillRect(x - 4, y - 16, 8, 8);
+      return true;
+    }
+    if (p.kind === 'dh_chains') {
+      ctx.strokeStyle = '#8a8070';
+      ctx.beginPath();
+      ctx.moveTo(x, y - 24);
+      ctx.lineTo(x, y - 6);
+      ctx.stroke();
+      ctx.strokeRect(x - 3, y - 10, 6, 5);
+      return true;
+    }
+    if (p.kind === 'dh_portcullis') {
+      ctx.strokeStyle = portcullisOpen() ? '#6a7068' : '#9aa0a8';
+      ctx.lineWidth = 2;
+      const top = portcullisOpen() ? y - 42 : y - 28;
+      for (let i = -3; i <= 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(x + i * 6, y);
+        ctx.lineTo(x + i * 6, top);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(x - 20, top + 6);
+      ctx.lineTo(x + 20, top + 6);
+      ctx.stroke();
+      return true;
+    }
+    if (p.kind === 'dh_wheel') {
+      ctx.strokeStyle = '#8a8070';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y - 16, 10, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x - 10, y - 16);
+      ctx.lineTo(x + 10, y - 16);
+      ctx.moveTo(x, y - 26);
+      ctx.lineTo(x, y - 6);
+      ctx.stroke();
+      return true;
+    }
+    if (p.kind === 'dh_altar') {
+      ctx.fillStyle = '#4a4038';
+      ctx.fillRect(x - 16, y - 12, 32, 12);
+      ctx.fillStyle = '#6a1820';
+      ctx.fillRect(x - 12, y - 16, 24, 5);
+      ctx.fillStyle = '#d8d0c0';
+      ctx.fillRect(x - 3, y - 22, 6, 6);
+      return true;
+    }
+    return false;
   }
 
   function updateDeathHouseAtticInspect() {
