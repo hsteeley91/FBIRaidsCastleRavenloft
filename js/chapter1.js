@@ -1079,7 +1079,68 @@
     if (inventory.indexOf(name) >= 0) return false;
     inventory.push(name);
     requestAutosave('inventory');
+    if (global.RavenloftInventory && RavenloftInventory.sync) RavenloftInventory.sync({ list: true });
     return true;
+  }
+
+  function consumeItem(name) {
+    const idx = inventory.indexOf(name);
+    if (idx < 0) return false;
+    inventory.splice(idx, 1);
+    requestAutosave('inventory');
+    if (global.RavenloftInventory && RavenloftInventory.sync) RavenloftInventory.sync({ list: true });
+    return true;
+  }
+
+  function healActive(amount) {
+    if (!player || player.downed) return 0;
+    const before = player.hp;
+    player.hp = Math.min(player.maxHp, player.hp + Math.max(0, amount || 0));
+    persistActiveProgression();
+    const gained = player.hp - before;
+    if (gained > 0) {
+      const s = isoToScreen(player.wx, player.wy);
+      spawnFloat(s.x, s.y - 48, '+' + gained, '#7dff9a');
+      spawnSparks(s.x, s.y - 18, '#7dff9a', 10);
+      requestAutosave('hp');
+    }
+    return gained;
+  }
+
+  function grantWard(frames) {
+    if (!player || player.downed) return false;
+    const life = Math.max(60, frames || 180);
+    player.wardT = Math.max(player.wardT || 0, life);
+    player.invulnT = Math.max(player.invulnT || 0, life);
+    addSkillFx({ type: 'ward', wx: player.wx, wy: player.wy, life: life, max: life, color: '#ffe08a', follow: true });
+    persistActiveProgression();
+    requestAutosave('ward');
+    return true;
+  }
+
+  function useInventoryItem(name, effect) {
+    if (!player) return { ok: false, message: 'No hunter is ready.' };
+    if (player.downed) return { ok: false, message: player.name + ' is downed and cannot use items.' };
+    if (inventory.indexOf(name) < 0) return { ok: false, message: name + ' is not in the pack.' };
+    const spec = effect || {};
+    if (spec.type === 'heal') {
+      if (player.hp >= player.maxHp) {
+        return { ok: false, message: player.name + ' is already at full health.' };
+      }
+      const gained = healActive(spec.amount || 8);
+      consumeItem(name);
+      const message = player.name + ' uses the ' + name + ' and recovers ' + gained + ' HP (' + player.hp + '/' + player.maxHp + ').';
+      banner = { text: message, life: 160 };
+      return { ok: true, message: message, hp: player.hp, maxHp: player.maxHp };
+    }
+    if (spec.type === 'ward') {
+      grantWard(spec.frames || 180);
+      consumeItem(name);
+      const message = player.name + ' reads the ' + name + '. A brief golden ward settles over the hunter.';
+      banner = { text: message, life: 160 };
+      return { ok: true, message: message, wardT: player.wardT };
+    }
+    return { ok: false, message: name + ' cannot be used.' };
   }
 
   function tryLevelUp() {
@@ -1568,6 +1629,7 @@
     lastSavedXp = player ? player.xp : null;
     lastSavedLevel = player ? player.level : null;
     lastSavedChar = player ? player.kind : null;
+    if (global.RavenloftInventory && RavenloftInventory.sync) RavenloftInventory.sync({ list: true });
   }
 
   function zoneIdFromNum(zoneNum) {
@@ -1886,7 +1948,7 @@
 
   function update() {
     if (!running || !player) return;
-    if (global.Ravenloft && (global.Ravenloft.patchNotesOpen || global.Ravenloft.saveModalOpen || global.Ravenloft.coopModalOpen)) {
+    if (global.Ravenloft && (global.Ravenloft.patchNotesOpen || global.Ravenloft.saveModalOpen || global.Ravenloft.coopModalOpen || global.Ravenloft.inventoryModalOpen)) {
       tick++;
       return;
     }
@@ -2657,12 +2719,13 @@
     if (invEl) {
       if (inventory.length) {
         invEl.hidden = false;
-        invEl.textContent = 'Inv: ' + inventory.join(', ');
+        invEl.textContent = 'Pack · ' + inventory.length;
       } else {
         invEl.hidden = true;
         invEl.textContent = '';
       }
     }
+    if (global.RavenloftInventory && RavenloftInventory.sync) RavenloftInventory.sync();
     document.getElementById('ch1HpFill').style.width = Math.max(0, (player.hp / player.maxHp) * 100) + '%';
     document.getElementById('ch1HpText').textContent = player.hp + '/' + player.maxHp;
     const xpNeed = player.xpToNext || XP_TO_LEVEL;
@@ -3358,6 +3421,8 @@
     if (bannerEl) bannerEl.hidden = true;
     if (dialogueEl) dialogueEl.hidden = true;
     if (titleEl) titleEl.hidden = true;
+    if (global.RavenloftInventory && RavenloftInventory.close) RavenloftInventory.close();
+    if (global.RavenloftInventory && RavenloftInventory.sync) RavenloftInventory.sync();
   }
 
   function queueAttack() { attackQueued = true; }
@@ -3991,9 +4056,10 @@
     addItem('Old Bonegrinder Deed');
     addItem('Durst Family Will');
     addItem('Healer\'s Kit');
+    addItem('Scroll of Protection');
     grantXp(40);
     banner = {
-      text: 'The iron chest yields Strahd\'s scathing letter to Gustav Durst, the deeds to Death House and the Old Bonegrinder, the Durst will, a healer\'s kit, and 40 XP.',
+      text: 'The iron chest yields Strahd\'s scathing letter to Gustav Durst, the deeds to Death House and the Old Bonegrinder, the Durst will, a healer\'s kit, a scroll of protection, and 40 XP.',
       life: 220
     };
   }
@@ -4688,6 +4754,10 @@
     get partyCount() { return coopPartyCount(); },
     get storyFlags() { return cloneFlags(storyFlags); },
     get inventory() { return inventory.slice(); },
+    consumeItem,
+    useInventoryItem,
+    healActive,
+    grantWard,
     get unlockedZones() { return unlockedZones.slice(); },
     get doorsOpen() { return doorsOpen; },
     get dialogue() { return dialogue; },

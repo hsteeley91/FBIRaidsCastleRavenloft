@@ -189,7 +189,7 @@ const WALK_CYCLE = [0, 1, 0, 2];
 const ATTACK_KEYS = { j: 1, z: 1, f: 1, x: 1, enter: 1 };
 
 window.addEventListener('keydown', e => {
-  if (patchNotesOpen || (window.Ravenloft && window.Ravenloft.saveModalOpen)) {
+  if (patchNotesOpen || (window.Ravenloft && (window.Ravenloft.saveModalOpen || window.Ravenloft.inventoryModalOpen))) {
     if (e.key === 'Escape') {
       e.preventDefault();
       if (patchNotesOpen) closePatchNotes();
