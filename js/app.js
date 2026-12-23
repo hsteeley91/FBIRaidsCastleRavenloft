@@ -171,6 +171,7 @@
     if (portrait && portrait.img && !portrait.img.complete) {
       portrait.img.onload = () => renderSelect();
     }
+    if (window.Coop && Coop.refreshCharLocks) Coop.refreshCharLocks();
   }
 
   function drawPreview() {
@@ -436,7 +437,7 @@
     if (mode === 'chapter1' && (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
     }
-    if (window.Ravenloft && window.Ravenloft.saveModalOpen) return;
+    if (window.Ravenloft && (window.Ravenloft.saveModalOpen || window.Ravenloft.coopModalOpen)) return;
     if (mode === 'chapter1' && e.key.toLowerCase() === 'e') {
       Chapter1.queueInteract();
     }
@@ -447,7 +448,7 @@
   });
 
   els.canvas.addEventListener('pointerdown', e => {
-    if (mode === 'chapter1' && !window.Ravenloft.patchNotesOpen && !window.Ravenloft.saveModalOpen) {
+    if (mode === 'chapter1' && !window.Ravenloft.patchNotesOpen && !window.Ravenloft.saveModalOpen && !window.Ravenloft.coopModalOpen) {
       e.preventDefault();
       Chapter1.queueAttack();
     }

@@ -845,6 +845,146 @@
     color: #ffe9a0;
     min-height: 36px;
   }
+  #coopOverlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 4, 10, 0.78);
+    z-index: 42;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    box-sizing: border-box;
+  }
+  #coopOverlay[hidden] { display: none; }
+  #coopModal {
+    width: min(520px, 100%);
+    max-height: min(82vh, 640px);
+    background: #12101a;
+    color: #e6dcc8;
+    border: 3px solid #c9a227;
+    box-shadow: 0 0 0 3px #2a2414, 0 12px 40px rgba(0,0,0,0.55);
+    display: flex;
+    flex-direction: column;
+    font-family: monospace;
+    text-align: left;
+  }
+  #coopHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 2px solid #3a3020;
+    background: #1a1622;
+  }
+  #coopHeader h2 {
+    margin: 0;
+    font-size: 16px;
+    color: #ffe9a0;
+    letter-spacing: 1px;
+  }
+  #coopCloseX {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    font-size: 22px;
+    line-height: 1;
+    border-color: #c9a227;
+    background: #2a2414;
+    color: #ffe9a0;
+  }
+  #coopBody {
+    overflow: auto;
+    padding: 10px 12px 6px;
+    -webkit-overflow-scrolling: touch;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  #coopStatus {
+    margin: 0 0 8px;
+    color: #c9a227;
+    font-size: 12px;
+    min-height: 16px;
+  }
+  .coopSection {
+    margin: 0 0 8px;
+    padding: 8px;
+    background: #1a1622;
+    border: 2px solid #3a3020;
+  }
+  .coopSection h3 {
+    margin: 0 0 6px;
+    font-size: 13px;
+    color: #ffe9a0;
+    letter-spacing: 0.4px;
+  }
+  .coopSection p, .coopHint {
+    margin: 0 0 6px;
+    color: #9a93a0;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+  .coopSection label {
+    display: block;
+    margin: 0 0 4px;
+    color: #c9a227;
+    font-size: 11px;
+  }
+  .coopSection input {
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 8px;
+    padding: 7px 8px;
+    background: #0c0c14;
+    color: #d8c8ff;
+    border: 1px solid #3a3050;
+    font-family: monospace;
+    font-size: 12px;
+  }
+  .coopSection button, #coopCloseBtn {
+    margin: 0 6px 0 0;
+    border-color: #c9a227;
+    background: #2a2414;
+    color: #ffe9a0;
+    min-height: 34px;
+  }
+  #coopRoomCode {
+    display: inline-block;
+    margin: 0 8px 8px 0;
+    padding: 4px 8px;
+    border: 1px solid #c9a227;
+    color: #ffe9a0;
+    letter-spacing: 1px;
+    font-size: 16px;
+  }
+  .coopRosterRow {
+    margin: 0 0 4px;
+    font-size: 12px;
+    color: #e6dcc8;
+  }
+  .coopHostTag { color: #c9a227; }
+  #coopFooter {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 8px 12px 10px;
+    border-top: 2px solid #3a3020;
+    background: #1a1622;
+  }
+  #coopBadge {
+    color: #c9a227;
+    font-size: 10px;
+    letter-spacing: 0.3px;
+  }
+  #coopBadge[hidden] { display: none; }
+  #charBtns button.claimed,
+  #selectSwitcher button.claimed {
+    opacity: 0.55;
+    border-color: #6a4050;
+    color: #c8a0b0;
+  }
   @media (min-width: 1080px) {
     body { padding: 6px 8px; }
     #playShell:not([hidden]) {
@@ -993,6 +1133,7 @@
     #patchNotesModal { max-height: min(82vh, 640px); }
     #patchNotesBody li { font-size: 12px; }
     #saveModal { max-height: min(86vh, 640px); }
+    #coopModal { max-height: min(86vh, 640px); }
     .continueTitle { font-size: 14px; }
     .continueSub { font-size: 10px; }
     #sandboxControls button { min-width: 52px; padding: 8px 10px; }
@@ -1018,6 +1159,7 @@
   </button>
   <button id="startBtn" onclick="startGame()">PRESS TO ENTER</button>
   <button id="titleSaveBtn" class="notesLink" type="button">save / load</button>
+  <button id="titleCoopBtn" class="notesLink" type="button">co-op</button>
   <button id="titlePatchNotesBtn" class="notesLink" type="button">patch notes</button>
   <div class="hint" style="margin-top:20px;">16-bit Barovia demo • party of six + Ireena</div>
 </div>
@@ -1047,6 +1189,7 @@
   </div>
   <div class="selectFooter selectActions">
     <button id="selectSaveBtn" class="notesLink" type="button">save / load</button>
+    <button id="selectCoopBtn" class="notesLink" type="button">co-op</button>
     <button id="selectPatchNotesBtn" class="notesLink" type="button">patch notes</button>
   </div>
 </div>
@@ -1123,7 +1266,9 @@
     <div class="hint" id="playHint">Arrows/WASD move • Space jump • J attack • K/L skills • G aggro • 1-7 switch</div>
     <div class="footerLinks">
       <span id="saveFlash" hidden>Saved</span>
+      <span id="coopBadge" hidden></span>
       <button id="playSaveBtn" class="notesLink" type="button">save / load</button>
+      <button id="playCoopBtn" class="notesLink" type="button">co-op</button>
       <button id="patchNotesBtn" class="notesLink" type="button">patch notes</button>
     </div>
   </div>
@@ -1166,6 +1311,54 @@
   </div>
 </div>
 
+<div id="coopOverlay" hidden>
+  <div id="coopModal" role="dialog" aria-modal="true" aria-labelledby="coopHeading">
+    <div id="coopHeader">
+      <h2 id="coopHeading">Party Co-op</h2>
+      <button id="coopCloseX" type="button" aria-label="Close co-op">×</button>
+    </div>
+    <div id="coopBody">
+      <p id="coopStatus">Host a party on the home PC, or join with a room code.</p>
+      <div class="coopSection">
+        <h3>Hunter</h3>
+        <label for="coopName">Player Name</label>
+        <input id="coopName" maxlength="18" placeholder="Hunter" autocomplete="nickname">
+        <label for="coopServer">Server URL</label>
+        <input id="coopServer" spellcheck="false" placeholder="ws://localhost:8787">
+        <p class="coopHint">Paste a Cloudflare https:// tunnel URL if you are joining from GitHub Pages. It becomes wss:// automatically.</p>
+      </div>
+      <div id="coopSetup">
+        <div class="coopSection">
+          <h3>Host Party</h3>
+          <p>Create a room and share the code with family.</p>
+          <button id="coopHostBtn" type="button">Host Party</button>
+        </div>
+        <div class="coopSection">
+          <h3>Join Party</h3>
+          <label for="coopRoomInput">Room Code</label>
+          <input id="coopRoomInput" maxlength="16" placeholder="RAVEN-4F9A" autocomplete="off">
+          <button id="coopJoinBtn" type="button">Join Party</button>
+        </div>
+      </div>
+      <div id="coopLive" hidden>
+        <div class="coopSection">
+          <h3>Room Code</h3>
+          <div id="coopRoomCode">—</div>
+          <button id="coopCopyBtn" type="button">Copy Invite Link</button>
+        </div>
+        <div class="coopSection">
+          <h3>Party Roster</h3>
+          <div id="coopRoster"></div>
+          <button id="coopLeaveBtn" type="button">Leave Party</button>
+        </div>
+      </div>
+    </div>
+    <div id="coopFooter">
+      <button id="coopCloseBtn" type="button">Close</button>
+    </div>
+  </div>
+</div>
+
 <div id="patchNotesOverlay" hidden>
   <div id="patchNotesModal" role="dialog" aria-modal="true" aria-labelledby="patchNotesHeading">
     <div id="patchNotesHeader">
@@ -1185,5 +1378,6 @@
 <script src="./js/save.js"></script>
 <script src="./js/chapter1.js"></script>
 <script src="./js/app.js"></script>
+<script src="./js/coop.js"></script>
 </body>
 </html>
