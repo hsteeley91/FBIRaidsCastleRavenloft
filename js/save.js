@@ -574,23 +574,18 @@
       atk: existing.atk
     };
     let partyProgression = clone(existing.partyProgression || (existing.progression && existing.progression.partyProgression) || defaultPartyProgression());
+    let liveSnap = null;
 
     if (mode === 'sandbox') {
       chapter = 0;
       zone = null;
     } else if (mode === 'chapter1' && global.Chapter1 && Chapter1.running) {
+      if (Chapter1.syncActiveCharacter) Chapter1.syncActiveCharacter();
       const snap = Chapter1.exportState ? Chapter1.exportState() : null;
       chapter = 1;
       zone = (snap && snap.zone) || Chapter1.zoneId || 'woods';
       if (snap) {
-        stats = {
-          level: snap.level,
-          xp: snap.xp,
-          xpToNext: snap.xpToNext,
-          hp: snap.hp,
-          maxHp: snap.maxHp,
-          atk: snap.atk
-        };
+        liveSnap = snap;
         if (snap.partyProgression) partyProgression = clone(snap.partyProgression);
         flags = normalizeFlags(snap.storyFlags);
         inventory = normalizeInventory(snap.inventory);
@@ -598,18 +593,12 @@
         unlockedChapters = normalizeChapterList(snap.unlockedChapters, [1]);
       }
     } else if (mode === 'chapter2' && global.Chapter2 && Chapter2.running) {
+      if (Chapter2.syncActiveCharacter) Chapter2.syncActiveCharacter();
       const snap = Chapter2.exportState ? Chapter2.exportState() : null;
       chapter = 2;
       zone = (snap && snap.zone) || Chapter2.zoneId || 'village_square';
       if (snap) {
-        stats = {
-          level: snap.level,
-          xp: snap.xp,
-          xpToNext: snap.xpToNext,
-          hp: snap.hp,
-          maxHp: snap.maxHp,
-          atk: snap.atk
-        };
+        liveSnap = snap;
         if (snap.partyProgression) partyProgression = clone(snap.partyProgression);
         flags = normalizeFlags(Object.assign({}, existing.storyFlags || {}, snap.storyFlags || {}));
         inventory = normalizeInventory(snap.inventory);
@@ -622,7 +611,28 @@
     Object.keys(characters).forEach(id => {
       if (partyProgression[id]) characters[id] = normalizeStats(partyProgression[id], defaultStats());
     });
-    characters[character] = normalizeStats(stats, characters[character]);
+    if (characters[character]) {
+      stats = {
+        level: characters[character].level,
+        xp: characters[character].xp,
+        xpToNext: characters[character].xpToNext,
+        hp: characters[character].hp,
+        maxHp: characters[character].maxHp,
+        atk: characters[character].atk
+      };
+    } else if (liveSnap) {
+      stats = {
+        level: liveSnap.level,
+        xp: liveSnap.xp,
+        xpToNext: liveSnap.xpToNext,
+        hp: liveSnap.hp,
+        maxHp: liveSnap.maxHp,
+        atk: liveSnap.atk
+      };
+      characters[character] = normalizeStats(stats, defaultStats());
+    } else {
+      characters[character] = normalizeStats(stats, characters[character] || defaultStats());
+    }
 
     return normalizeSave({
       version: SAVE_VERSION,

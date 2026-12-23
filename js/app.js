@@ -360,9 +360,7 @@
     if (opts && opts.save) return opts.save;
     if (opts && opts.fresh) return null;
     if (!window.RavenloftSave) return null;
-    const existing = RavenloftSave.load();
-    if (existing && Number(existing.chapter) === 1) return existing;
-    return null;
+    return RavenloftSave.load();
   }
 
   function applySavedCharacter(save) {
@@ -451,11 +449,12 @@
     if (save) applySavedCharacter(save);
     setMode('chapter1');
     if (window.Sandbox && Sandbox.ensureCharButtons) Sandbox.ensureCharButtons();
+    const resumeZone = zoneId || (save && Number(save.chapter) === 1 ? save.zone : null);
     const resolved = window.RavenloftZones
-      ? window.RavenloftZones.zone('1', zoneId || (save && save.zone))
+      ? window.RavenloftZones.zone('1', resumeZone)
       : null;
     Chapter1.start({
-      zone: resolved ? resolved.id : (zoneId || (save && save.zone) || 'woods'),
+      zone: resolved ? resolved.id : (resumeZone || 'woods'),
       save: save,
       skipAutosave: !!(opts && opts.skipAutosave)
     });
@@ -534,6 +533,8 @@
   window.switchChar = function (i) {
     origSwitch(i);
     window.Ravenloft.active = i;
+    if (mode === 'chapter1' && window.Chapter1 && Chapter1.syncActiveCharacter) Chapter1.syncActiveCharacter();
+    if (mode === 'chapter2' && window.Chapter2 && Chapter2.syncActiveCharacter) Chapter2.syncActiveCharacter();
     if (mode === 'select') renderSelect();
     if (mode === 'sandbox') writePlayUrl('sandbox');
     if (mode === 'chapter1' && window.Chapter1) writePlayUrl('1', Chapter1.zoneId || 'woods');
@@ -613,8 +614,8 @@
       if (mode === 'chapter1' && window.Chapter1 && Chapter1.running) return true;
       const save = window.RavenloftSave ? RavenloftSave.load() : null;
       const urlZoneId = launch.zoneRaw && launch.zone ? launch.zone.id : null;
-      if (save && Number(save.chapter) === 1) {
-        enterChapter1(urlZoneId || save.zone || 'woods', { save: save });
+      if (save) {
+        enterChapter1(urlZoneId || (Number(save.chapter) === 1 ? save.zone : 'woods'), { save: save });
         if (launch.charIndex >= 0) switchChar(launch.charIndex);
         return true;
       }

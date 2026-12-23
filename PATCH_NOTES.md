@@ -1,6 +1,7 @@
 # Patch Notes
 
 ## December 23, 2026
+- **Level-up persistence:** Hunter Level, XP, Max HP, ATK, and Level 2 / 3 abilities now stay with each character after a level-up. Switching hunters, changing zones, visiting Chapter Select, re-entering Chapter 1 from Chapter 2 or the Castle Courtyard, and reloading the page no longer restore a previous level.
 - **Death House attic return:** Climbing the dungeon spiral back to the Attic now lands the hunter on a walkable storage-side tile beside Area 21. Stair travel waits for an Inspect [E] Up / Down / Stay choice, leftover Inspect / Enter / tap input is locked out so one press cannot bounce the party straight back downstairs, and an invalid stair target never dumps the party in Svalich Woods.
 - **Chapter Select:** The Chapter 1 → 2 cutscene button stays on the Chapter 1 card. Chapter 3 is **Chapter 3: Road to Vallaki**, Chapter 4 is **Chapter 4: Vallaki**, and the Chapter 2 completion card points east toward that road. Character buttons on Chapter Select now read each hunter's saved level from the active `localStorage` / `RAVEN1:` save.
 - **Rose and Thorn's room:** Area 20 in the Death House attic now shows two small skeletons hugging on the floor, and the room text makes clear that Rose and Thorn are ghosts.
