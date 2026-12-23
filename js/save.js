@@ -57,7 +57,18 @@
     lootedSwaddledBundle: false,
     inspectedThirdBalcony: false,
     atticSecretDiscovered: false,
-    inspectedAtticStair: false
+    inspectedAtticStair: false,
+    inspectedAtticHall: false,
+    inspectedSpareBedroom17: false,
+    inspectedAtticStorage: false,
+    lootedAtticTrunk: false,
+    inspectedSpareBedroom19: false,
+    childrenRoomUnlocked: false,
+    inspectedChildrenRoom: false,
+    inspectedDollhouse: false,
+    metAtticRoseAndThorn: false,
+    dungeonSecretDiscovered: false,
+    inspectedDungeonStair: false
   };
 
   let saveModalOpen = false;
@@ -286,6 +297,9 @@
       if (zn) return zn.id;
     }
     const key = String(raw || '').toLowerCase();
+    if (key === 'death_house_attic' || key === '6' || key === 'attic' || key === 'deathhouseattic' || key === 'dha') {
+      return 'death_house_attic';
+    }
     if (key === 'death_house_3f' || key === '5' || key === '3f' || key === 'deathhouse3f' || key === 'dh3') {
       return 'death_house_3f';
     }
@@ -305,6 +319,7 @@
       const zn = global.RavenloftZones.zone(String(chapter || 1), zone);
       if (zn) return zn.label;
     }
+    if (zone === 'death_house_attic') return 'Death House · Attic';
     if (zone === 'death_house_3f') return 'Death House · 3F';
     if (zone === 'death_house_2f') return 'Death House · 2F';
     if (zone === 'death_house_1f') return 'Death House · 1F';
