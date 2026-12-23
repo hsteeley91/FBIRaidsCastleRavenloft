@@ -225,6 +225,70 @@
     text-align: center;
     pointer-events: none;
   }
+  #stairOverlay {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+    background: rgba(6, 4, 10, 0.55);
+    box-sizing: border-box;
+  }
+  #stairOverlay[hidden] { display: none !important; }
+  #stairModal {
+    width: min(360px, 100%);
+    background: #12101a;
+    color: #e6dcc8;
+    border: 3px solid #c9a227;
+    box-shadow: 0 0 0 3px #2a2414, 0 12px 40px rgba(0,0,0,0.55);
+    font-family: monospace;
+    text-align: left;
+  }
+  #stairModalHeader {
+    padding: 10px 12px 8px;
+    border-bottom: 2px solid #3a3020;
+    background: #1a1622;
+  }
+  #stairModalTitle {
+    margin: 0;
+    color: #ffe9a0;
+    font-size: 15px;
+    letter-spacing: 0.4px;
+  }
+  #stairModalNote {
+    margin: 6px 0 0;
+    color: #d8d0c0;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+  #stairModalActions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px 12px;
+  }
+  #stairModalActions button {
+    margin: 0;
+    min-height: 42px;
+    border-color: #c9a227;
+    background: #2a2414;
+    color: #ffe9a0;
+    font-size: 13px;
+    text-align: left;
+    padding: 8px 10px;
+  }
+  #stairModalActions button.stairStay {
+    border-color: #6a6050;
+    background: #1a1620;
+    color: #d8d0c0;
+  }
+  #stairModalHint {
+    padding: 0 12px 10px;
+    color: #8a8070;
+    font-size: 10px;
+  }
   #ch1Dialogue {
     position: absolute;
     left: 50%;
@@ -1525,6 +1589,8 @@
     #ch1Inv { max-width: 108px; }
     .ch1Bar { width: 86px; height: 4px; margin-top: 2px; }
     #ch1Banner { font-size: 10px; bottom: 8px; }
+    #stairModal { width: min(340px, calc(100% - 16px)); }
+    #stairModalActions button { min-height: 44px; font-size: 14px; }
     #ch1Dialogue { bottom: 8px; padding: 6px 8px 8px; }
     #ch1Speaker { font-size: 10px; }
     #ch1Line { font-size: 11px; }
@@ -1617,6 +1683,16 @@
     </div>
   </div>
   <div id="ch1Banner" hidden></div>
+  <div id="stairOverlay" hidden>
+    <div id="stairModal" role="dialog" aria-modal="true" aria-labelledby="stairModalTitle">
+      <div id="stairModalHeader">
+        <h2 id="stairModalTitle">Main Staircase · 1F</h2>
+        <p id="stairModalNote">Choose a landing.</p>
+      </div>
+      <div id="stairModalActions"></div>
+      <div id="stairModalHint">1 / 2 / 3 or arrows + Enter · Esc to stay</div>
+    </div>
+  </div>
   <div id="ch1Dialogue" hidden>
     <div id="ch1Speaker">Rose</div>
     <div id="ch1Line"></div>
@@ -1832,7 +1908,7 @@
         <h3 id="inventoryInspectTitle"></h3>
         <p id="inventoryInspectBody"></p>
       </div>
-      <p id="inventoryEmpty">The pack is empty. Search the hunting cabinet and the Death House secret room for gear, supplies, and papers.</p>
+      <p id="inventoryEmpty">The pack is empty. Search the hunting cabinet, the Death House secret room, and the third-floor suites for gear, supplies, and papers.</p>
       <div id="inventoryList"></div>
     </div>
     <div id="inventoryFooter">
