@@ -87,7 +87,7 @@
 
   function otherModalOpen() {
     return !!(global.Ravenloft && (
-      Ravenloft.patchNotesOpen || Ravenloft.saveModalOpen || Ravenloft.coopModalOpen
+      Ravenloft.patchNotesOpen || Ravenloft.saveModalOpen || Ravenloft.coopModalOpen || Ravenloft.stairModalOpen
     ));
   }
 
