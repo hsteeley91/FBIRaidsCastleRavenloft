@@ -35,15 +35,15 @@
     },
     {
       id: 'ch3',
-      title: 'Chapter 3: Vallaki',
-      subtitle: 'Coffin Shop & St. Andral\'s',
+      title: 'Chapter 3: Road to Vallaki',
+      subtitle: 'Tser Pool, Madam Eva, and the Old Svalich Road',
       status: 'Locked',
       playable: false
     },
     {
       id: 'ch4',
-      title: 'Chapter 4: Castle Ravenloft',
-      subtitle: 'The Count waits above the mists',
+      title: 'Chapter 4: Vallaki',
+      subtitle: 'Coffin Shop & St. Andral\'s',
       status: 'Locked',
       playable: false
     }
@@ -121,6 +121,23 @@
     }
   }
 
+  function savedPartyProgression() {
+    const save = window.RavenloftSave ? RavenloftSave.load() : null;
+    if (!save) return {};
+    return save.partyProgression || (save.progression && save.progression.partyProgression) || {};
+  }
+
+  function selectPartyProgression() {
+    const savedParty = savedPartyProgression();
+    let liveParty = null;
+    if (window.Ravenloft && window.Ravenloft.mode === 'chapter2' && window.Chapter2 && Chapter2.running && Chapter2.partyProgression) {
+      liveParty = Chapter2.partyProgression;
+    } else if (window.Ravenloft && window.Ravenloft.mode === 'chapter1' && window.Chapter1 && Chapter1.running && Chapter1.partyProgression) {
+      liveParty = Chapter1.partyProgression;
+    }
+    return Object.assign({}, savedParty, liveParty || {});
+  }
+
   function renderSelect() {
     const i = window.Ravenloft.active || 0;
     const data = charData[i];
@@ -130,12 +147,8 @@
     els.portrait.alt = data.name + ' portrait';
     els.name.textContent = data.name;
     els.attack.textContent = spec.label;
-    const liveParty = (window.Chapter2 && Chapter2.running && Chapter2.partyProgression)
-      ? Chapter2.partyProgression
-      : (window.Chapter1 && Chapter1.partyProgression ? Chapter1.partyProgression : null);
     const save = window.RavenloftSave ? RavenloftSave.load() : null;
-    const savedParty = save && (save.partyProgression || (save.progression && save.progression.partyProgression));
-    const party = liveParty || savedParty || {};
+    const party = selectPartyProgression();
     const ch1Cleared = !!(save && save.storyFlags && (save.storyFlags.ch1Cleared || save.storyFlags.deathHouseCleared));
     const activeStats = party[data.kind] || {};
     const levelTag = document.querySelector('.levelTag');
@@ -192,7 +205,7 @@
         });
         card.appendChild(pills);
       }
-      if (ch.id === 'ch1' || ch.id === 'ch2') {
+      if (ch.id === 'ch1') {
         const cutsceneBtn = document.createElement('button');
         cutsceneBtn.type = 'button';
         cutsceneBtn.className = 'cutsceneLaunch';
@@ -652,10 +665,10 @@
       return;
     }
     if (mode === 'chapter1' && e.key.toLowerCase() === 'e') {
-      Chapter1.queueInteract();
+      if (!e.repeat && !(window.Ravenloft && window.Ravenloft.stairInputLocked)) Chapter1.queueInteract();
     }
     if (mode === 'chapter2' && window.Chapter2 && e.key.toLowerCase() === 'e') {
-      Chapter2.queueInteract();
+      if (!e.repeat && !(window.Ravenloft && window.Ravenloft.stairInputLocked)) Chapter2.queueInteract();
     }
     if ((mode === 'chapter1' || mode === 'chapter2' || mode === 'arena') && (e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 'l')) {
       e.preventDefault();
@@ -679,8 +692,9 @@
   if (els.interactBtn) {
     els.interactBtn.addEventListener('pointerdown', e => {
       e.preventDefault();
-      if (mode === 'chapter1' && !(window.Ravenloft && window.Ravenloft.stairModalOpen)) Chapter1.queueInteract();
-      if (mode === 'chapter2' && window.Chapter2 && !(window.Ravenloft && window.Ravenloft.stairModalOpen)) Chapter2.queueInteract();
+      if (window.Ravenloft && (window.Ravenloft.stairModalOpen || window.Ravenloft.stairInputLocked)) return;
+      if (mode === 'chapter1') Chapter1.queueInteract();
+      if (mode === 'chapter2' && window.Chapter2) Chapter2.queueInteract();
     });
   }
   const skillKBtn = document.getElementById('skillKBtn');

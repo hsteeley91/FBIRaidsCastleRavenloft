@@ -758,9 +758,9 @@
     const levelTag = document.querySelector('.levelTag');
     if (levelTag) {
       const activeId = currentCharacterId();
-      const liveParty = (global.Ravenloft && Ravenloft.mode === 'chapter2' && global.Chapter2 && Chapter2.partyProgression)
+      const liveParty = (global.Ravenloft && Ravenloft.mode === 'chapter2' && global.Chapter2 && Chapter2.running && Chapter2.partyProgression)
         ? Chapter2.partyProgression
-        : (global.Chapter1 && Chapter1.partyProgression ? Chapter1.partyProgression : null);
+        : (global.Ravenloft && Ravenloft.mode === 'chapter1' && global.Chapter1 && Chapter1.running && Chapter1.partyProgression ? Chapter1.partyProgression : null);
       const savedParty = save && (save.partyProgression || (save.progression && save.progression.partyProgression));
       const live = liveParty && liveParty[activeId] ? liveParty[activeId].level : null;
       const saved = savedParty && savedParty[activeId] ? savedParty[activeId].level : null;
@@ -845,6 +845,7 @@
     setLoadError('');
     write(result.save);
     closeSaveModal();
+    if (global.Ravenloft && global.Ravenloft.refreshSelect) global.Ravenloft.refreshSelect();
     resumeSave(result.save);
   }
 

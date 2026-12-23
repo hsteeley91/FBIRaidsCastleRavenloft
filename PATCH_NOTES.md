@@ -1,6 +1,8 @@
 # Patch Notes
 
 ## December 23, 2026
+- **Death House attic return:** Climbing the dungeon spiral back to the Attic now lands the hunter on a walkable storage-side tile beside Area 21. Stair travel waits for an Inspect [E] Up / Down / Stay choice, leftover Inspect / Enter / tap input is locked out so one press cannot bounce the party straight back downstairs, and an invalid stair target never dumps the party in Svalich Woods.
+- **Chapter Select:** The Chapter 1 → 2 cutscene button stays on the Chapter 1 card. Chapter 3 is **Chapter 3: Road to Vallaki**, Chapter 4 is **Chapter 4: Vallaki**, and the Chapter 2 completion card points east toward that road. Character buttons on Chapter Select now read each hunter's saved level from the active `localStorage` / `RAVEN1:` save.
 - **Rose and Thorn's room:** Area 20 in the Death House attic now shows two small skeletons hugging on the floor, and the room text makes clear that Rose and Thorn are ghosts.
 - **Death House stairs:** The secret servant spiral on Death House 1F, 2F, and 3F is closed; travel between those floors uses the main grand stairs. The Attic Area 21 spiral stays hidden until the manor dollhouse is inspected, which opens it outright, or until Rose and Thorn are spoken with and the hidden west attic wall is inspected. That discovery persists in auto-save and `RAVEN1:` codes.
 - **Ritual Chamber apparitions:** While the cultists chant in Area 38, they appear as translucent hooded ghosts around the chamber ledges, bobbing and swaying. They do not collide, attack, take hits, or answer Inspect.

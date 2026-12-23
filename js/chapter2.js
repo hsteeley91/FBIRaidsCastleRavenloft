@@ -86,6 +86,15 @@
   let lastScaledPartyCount = 1;
   let stairPrompt = null;
   let stairPromptIndex = 0;
+  let stairLockT = 0;
+  const STAIR_LOCK_FRAMES = 36;
+  const VALID_ZONES = {
+    village_square: 1,
+    blood_of_the_vine: 1,
+    burgomaster_mansion: 1,
+    barovia_church: 1,
+    barovia_undercroft: 1
+  };
   let clearedEnemyIds = {};
   let completeShown = false;
 
@@ -940,8 +949,28 @@
     lastScaledPartyCount = coopPartyCount();
   }
 
+  function isValidZoneId(zoneId) {
+    return !!(zoneId && VALID_ZONES[zoneId]);
+  }
+  function armStairLock(frames) {
+    stairLockT = Math.max(stairLockT, frames == null ? STAIR_LOCK_FRAMES : frames);
+    interactQueued = false;
+    attackQueued = false;
+    skillQueued = null;
+    if (global.Ravenloft) global.Ravenloft.stairInputLocked = stairLockT > 0;
+  }
+  function stairTravelBlocked() {
+    return !!(transition || stairLockT > 0);
+  }
+  function takeStairs(toZone, spawn) {
+    closeStairPrompt();
+    if (!isValidZoneId(toZone) || toZone === currentZoneId || transition) return;
+    armStairLock(STAIR_LOCK_FRAMES);
+    beginTransition(toZone, spawn);
+  }
   function beginTransition(toZone, spawn) {
     if (transition) return;
+    if (!isValidZoneId(toZone)) return;
     if (coopGuest()) { global.Coop.send({ type: 'zone_change', zone: toZone }); return; }
     dialogue = null;
     transition = { t: 0, dur: 48, toZone, fromZone: currentZoneId, spawn: spawn || null, swapped: false, title: zoneLabel(toZone) };
@@ -954,12 +983,14 @@
     camY = focus.y - canvas.height / 2 + 18;
   }
   function applyZone(nextId, carry, spawnOverride) {
+    if (!isValidZoneId(nextId)) return;
     currentZoneId = nextId;
     buildMap(); spawnEncounters();
     bolts = []; sparks = []; floats = []; dust = []; skillFx = [];
     banner = null; inspect = null; dialogue = null;
     placeAtSpawn(spawnOverride || defaultSpawn(nextId), carry);
     transitionGrace = 46;
+    armStairLock(STAIR_LOCK_FRAMES);
     closeStairPrompt();
     zoneTitle = { kicker: 'CHAPTER 2', name: zoneLabel(nextId), life: 110 };
     unlockZone(nextId);
@@ -967,7 +998,7 @@
     if (coopHost() && !applyingCoopZone) global.Coop.send({ type: 'zone_change', zone: currentZoneId });
   }
   function loadZone(zoneId, carry, showTitle) {
-    currentZoneId = zoneId || 'village_square';
+    currentZoneId = isValidZoneId(zoneId) ? zoneId : 'village_square';
     buildMap(); spawnEncounters();
     placeAtSpawn(defaultSpawn(currentZoneId), carry);
     transitionGrace = 36;
@@ -1172,7 +1203,7 @@
     }
     if (near(14.4, 5.4, 1.35)) {
       inspect = 'Undercroft Staircase — Press Inspect [E] to take stairs';
-      if (interactQueued) openStairPrompt('church');
+      if (interactQueued && !stairTravelBlocked()) openStairPrompt('church');
       return;
     }
     if (near(10.5, 5.6, 1.25)) {
@@ -1198,7 +1229,7 @@
   function inspectUndercroft() {
     if (near(8.4, 11.5, 1.35)) {
       inspect = 'Church Staircase — Press Inspect [E] to take stairs';
-      if (interactQueued) openStairPrompt('undercroft');
+      if (interactQueued && !stairTravelBlocked()) openStairPrompt('undercroft');
       return;
     }
     if (!storyFlags.heardDoruCry) {
@@ -1209,6 +1240,11 @@
   function updateInspect() {
     inspect = null;
     if (transitionGrace > 0) transitionGrace--;
+    if (stairLockT > 0) {
+      stairLockT--;
+      interactQueued = false;
+      if (global.Ravenloft) global.Ravenloft.stairInputLocked = stairLockT > 0;
+    }
     if (zoneTitle) { zoneTitle.life--; if (zoneTitle.life <= 0) zoneTitle = null; }
     if (dialogue) {
       if (interactQueued) {
@@ -1243,18 +1279,20 @@
       btn.type = 'button';
       btn.textContent = (i + 1) + '. ' + opt.label;
       btn.classList.toggle('active', i === stairPromptIndex);
+      btn.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); });
       btn.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); chooseStairOption(i); });
       actions.appendChild(btn);
     });
   }
   function openStairPrompt(kind) {
+    if (stairTravelBlocked()) return;
     if (kind === 'church') {
       setFlag('inspectedChurchStair', true);
       stairPrompt = {
         title: 'Church Staircase · Nave',
         note: 'Cold air rises from the undercroft. Walking past the stair will not change floors.',
         options: [
-          { label: 'Go Down to Undercroft', run: function () { beginTransition('barovia_undercroft', { wx: 8.45, wy: 10.6, facingX: 0, facingY: -1 }); } },
+          { label: 'Go Down to Undercroft', run: function () { takeStairs('barovia_undercroft', { wx: 8.45, wy: 10.35, facingX: 0, facingY: -1 }); } },
           { label: 'Stay in the Church', stay: true }
         ]
       };
@@ -1264,7 +1302,7 @@
         title: 'Undercroft Staircase · Cellar',
         note: 'The stepped stair climbs back to the church nave.',
         options: [
-          { label: 'Go Up to Church', run: function () { beginTransition('barovia_church', { wx: 14.2, wy: 6.3, facingX: -1, facingY: 0 }); } },
+          { label: 'Go Up to Church', run: function () { takeStairs('barovia_church', { wx: 13.55, wy: 6.35, facingX: -1, facingY: 0 }); } },
           { label: 'Stay in the Undercroft', stay: true }
         ]
       };
@@ -1281,8 +1319,10 @@
   }
   function chooseStairOption(index) {
     if (!stairPrompt || !stairPrompt.options[index]) return;
+    if (stairLockT > 0 || transition) { closeStairPrompt(); return; }
     const opt = stairPrompt.options[index];
     closeStairPrompt();
+    armStairLock(STAIR_LOCK_FRAMES);
     if (opt.run) opt.run();
   }
   function handleStairKey(e) {
@@ -1735,6 +1775,8 @@
     canvas.width = 800; canvas.height = 480;
     ctx.imageSmoothingEnabled = false;
     transition = null; dialogue = null; zoneTitle = null;
+    stairLockT = 0;
+    if (global.Ravenloft) global.Ravenloft.stairInputLocked = false;
     storyFlags = cloneFlags(null);
     inventory = [];
     unlockedZones = ['village_square'];
@@ -1766,6 +1808,8 @@
   }
   function stop() {
     running = false; dialogue = null; transition = null; zoneTitle = null;
+    stairLockT = 0;
+    if (global.Ravenloft) global.Ravenloft.stairInputLocked = false;
     closeStairPrompt(); hideCompleteCard();
     const hud = document.getElementById('ch1Hud');
     const bannerEl = document.getElementById('ch1Banner');
@@ -1808,7 +1852,10 @@
   global.Chapter2 = {
     start, stop, update, draw,
     queueAttack() { attackQueued = true; },
-    queueInteract() { interactQueued = true; },
+    queueInteract() {
+      if (stairTravelBlocked() || (global.Ravenloft && global.Ravenloft.stairModalOpen)) return;
+      interactQueued = true;
+    },
     queueSkill(slot) { skillQueued = slot === 'l' ? 'l' : 'k'; },
     handleStairKey, closeStairPrompt, warpToZone, exportState, applySaveState,
     applyCoopZone, applyCoopEnemies, applyCoopEnemyHit, syncPartyScale,
