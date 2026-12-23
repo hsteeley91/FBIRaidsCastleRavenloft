@@ -1421,7 +1421,7 @@
 
   function update() {
     if (!running) return;
-    if (global.Ravenloft && (global.Ravenloft.patchNotesOpen || global.Ravenloft.saveModalOpen || global.Ravenloft.coopModalOpen)) {
+    if (global.Ravenloft && (global.Ravenloft.patchNotesOpen || global.Ravenloft.saveModalOpen || global.Ravenloft.coopModalOpen || global.Ravenloft.inventoryModalOpen)) {
       tick++;
       return;
     }

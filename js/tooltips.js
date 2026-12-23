@@ -58,7 +58,7 @@
   }
 
   function modalOpen() {
-    return !!(global.Ravenloft && (Ravenloft.patchNotesOpen || Ravenloft.saveModalOpen || Ravenloft.coopModalOpen));
+    return !!(global.Ravenloft && (Ravenloft.patchNotesOpen || Ravenloft.saveModalOpen || Ravenloft.coopModalOpen || Ravenloft.inventoryModalOpen));
   }
 
   function skillsFor(kind) {

@@ -112,6 +112,33 @@
     cursor: pointer;
   }
   #zoneSelect[hidden] { display: none !important; }
+  #inventoryBtn {
+    position: absolute;
+    top: 10px;
+    right: 278px;
+    z-index: 4;
+    margin: 0;
+    min-height: 30px;
+    min-width: 108px;
+    padding: 4px 8px;
+    font-size: 11px;
+    letter-spacing: 0.4px;
+    border-color: #c9a227;
+    background: rgba(42, 36, 20, 0.9);
+    color: #ffe9a0;
+  }
+  #inventoryBtn[hidden] { display: none !important; }
+  #inventoryBadge {
+    display: inline-block;
+    min-width: 16px;
+    margin-left: 5px;
+    padding: 0 4px;
+    border: 1px solid #c9a227;
+    background: #1a1208;
+    color: #ffe9a0;
+    font-size: 10px;
+    line-height: 1.3;
+  }
   .chapterLaunch {
     display: block;
     width: 100%;
@@ -1078,6 +1105,171 @@
     letter-spacing: 0.3px;
   }
   #coopBadge[hidden] { display: none; }
+  #inventoryOverlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 4, 10, 0.78);
+    z-index: 42;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    box-sizing: border-box;
+  }
+  #inventoryOverlay[hidden] { display: none; }
+  #inventoryModal {
+    width: min(560px, 100%);
+    max-height: min(86vh, 640px);
+    background: #12101a;
+    color: #e6dcc8;
+    border: 3px solid #c9a227;
+    box-shadow: 0 0 0 3px #2a2414, 0 12px 40px rgba(0,0,0,0.55);
+    display: flex;
+    flex-direction: column;
+    font-family: monospace;
+    text-align: left;
+  }
+  #inventoryHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 2px solid #3a3020;
+    background: #1a1622;
+  }
+  #inventoryHeader h2 {
+    margin: 0;
+    font-size: 16px;
+    color: #ffe9a0;
+    letter-spacing: 1px;
+  }
+  #inventoryCloseX {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    font-size: 22px;
+    line-height: 1;
+    border-color: #c9a227;
+    background: #2a2414;
+    color: #ffe9a0;
+  }
+  #inventoryBody {
+    overflow: auto;
+    padding: 10px 12px 6px;
+    -webkit-overflow-scrolling: touch;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  #inventoryStatus {
+    margin: 0 0 8px;
+    color: #c9a227;
+    font-size: 12px;
+    min-height: 16px;
+  }
+  #inventoryStatus[hidden] { display: none !important; }
+  #inventoryEmpty {
+    margin: 0 0 8px;
+    color: #9a93a0;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  #inventoryEmpty[hidden] { display: none !important; }
+  .inventorySection {
+    margin: 0 0 8px;
+    padding: 8px;
+    background: #1a1622;
+    border: 2px solid #3a3020;
+  }
+  .inventorySection h3 {
+    margin: 0 0 6px;
+    font-size: 13px;
+    color: #ffe9a0;
+    letter-spacing: 0.4px;
+  }
+  .inventoryItem {
+    margin: 0 0 8px;
+    padding: 7px 8px;
+    background: #12101a;
+    border: 1px solid #3a3020;
+  }
+  .inventoryItem:last-child { margin-bottom: 0; }
+  .inventoryItemTop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .inventoryItemTop strong {
+    color: #ffe9a0;
+    font-size: 12px;
+  }
+  .inventoryItem p {
+    margin: 0 0 6px;
+    color: #d8d0c0;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+  .inventoryCat {
+    flex-shrink: 0;
+    padding: 1px 6px;
+    border: 1px solid #5a4a20;
+    color: #c9a227;
+    font-size: 10px;
+    letter-spacing: 0.3px;
+  }
+  .inventoryCat-consumable { border-color: #3a6a48; color: #9be0b0; }
+  .inventoryCat-lore { border-color: #6a4a70; color: #e0c0f0; }
+  .inventoryActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .inventoryActions button, #inventoryCloseBtn {
+    margin: 0;
+    border-color: #c9a227;
+    background: #2a2414;
+    color: #ffe9a0;
+    min-height: 32px;
+  }
+  .inventoryUseBtn {
+    border-color: #3a8a58 !important;
+    background: #142418 !important;
+    color: #c8ffd8 !important;
+  }
+  #inventoryInspect {
+    margin: 0 0 8px;
+    padding: 8px;
+    background: #16121c;
+    border: 2px solid #c9a227;
+  }
+  #inventoryInspect[hidden] { display: none !important; }
+  #inventoryInspectTitle {
+    margin: 0 0 6px;
+    color: #ffe9a0;
+    font-size: 13px;
+  }
+  #inventoryInspectBody {
+    margin: 0;
+    color: #f0e6d0;
+    font-size: 12px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+  }
+  #inventoryFooter {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px 10px;
+    border-top: 2px solid #3a3020;
+    background: #1a1622;
+  }
+  #inventoryHint {
+    color: #8a8070;
+    font-size: 11px;
+  }
   #charBtns button.claimed,
   #selectSwitcher button.claimed {
     opacity: 0.55;
@@ -1307,19 +1499,31 @@
       font-size: 10px;
       padding: 3px 4px;
     }
+    #inventoryBtn {
+      top: 58px;
+      left: 6px;
+      right: auto;
+      min-height: 26px;
+      min-width: 86px;
+      font-size: 10px;
+      padding: 2px 6px;
+    }
     #ch1Hud {
       top: 6px;
       left: 6px;
       min-width: 0;
-      max-width: 46%;
-      padding: 3px 5px;
-      gap: 5px;
+      max-width: 138px;
+      padding: 2px 4px;
+      gap: 4px;
+      align-items: center;
     }
-    #ch1Portrait { width: 28px; height: 28px; }
-    #ch1Name { font-size: 10px; }
-    #ch1Status, #ch1Attack, #ch1Atk, #ch1Zone, #ch1Inv, .ch1Meta { font-size: 8px; }
+    #ch1Portrait { width: 20px; height: 20px; border-width: 1px; }
+    #ch1Name { font-size: 9px; }
+    #ch1Status { font-size: 8px; margin-left: 3px; }
+    #ch1Attack, #ch1Atk, #ch1Zone, #ch1Inv, #ch1XpText { display: none !important; }
+    #ch1HpText, .ch1Meta { font-size: 8px; margin-top: 1px; }
     #ch1Inv { max-width: 108px; }
-    .ch1Bar { width: 72px; height: 5px; }
+    .ch1Bar { width: 86px; height: 4px; margin-top: 2px; }
     #ch1Banner { font-size: 10px; bottom: 8px; }
     #ch1Dialogue { bottom: 8px; padding: 6px 8px 8px; }
     #ch1Speaker { font-size: 10px; }
@@ -1333,6 +1537,8 @@
     #patchNotesBody li { font-size: 12px; }
     #saveModal { max-height: min(86vh, 640px); }
     #coopModal { max-height: min(90vh, 760px); }
+    #inventoryModal { max-height: min(88vh, 680px); }
+    #inventoryInspectBody { font-size: 11px; }
     .continueTitle { font-size: 14px; }
     .continueSub { font-size: 10px; }
     #sandboxControls button { min-width: 52px; padding: 8px 10px; }
@@ -1422,6 +1628,7 @@
   </div>
   <button id="chaptersBtn" type="button" hidden>Chapters</button>
   <select id="zoneSelect" hidden aria-label="Chapter zone"></select>
+  <button id="inventoryBtn" type="button" hidden aria-label="Inventory">Inventory <span id="inventoryBadge">0</span></button>
   <button id="aggroBtn" type="button" hidden aria-pressed="false">Aggro: OFF</button>
   <div id="arenaScore" hidden>Crimson vs Cobalt · 0:00</div>
   <div id="arenaKoFeed" hidden></div>
@@ -1513,7 +1720,7 @@
     </div>
   </div>
   <div class="footerLine">
-    <div class="hint" id="playHint">Arrows/WASD move • Space jump • J attack • K/L skills • G aggro • 1-7 switch</div>
+    <div class="hint" id="playHint">Arrows/WASD move • Space jump • J attack • K/L skills • I inventory • G aggro • 1-7 switch</div>
     <div class="footerLinks">
       <span id="saveFlash" hidden>Saved</span>
       <span id="coopBadge" hidden></span>
@@ -1613,6 +1820,28 @@
   </div>
 </div>
 
+<div id="inventoryOverlay" hidden>
+  <div id="inventoryModal" role="dialog" aria-modal="true" aria-labelledby="inventoryHeading">
+    <div id="inventoryHeader">
+      <h2 id="inventoryHeading">Inventory</h2>
+      <button id="inventoryCloseX" type="button" aria-label="Close inventory">×</button>
+    </div>
+    <div id="inventoryBody">
+      <p id="inventoryStatus" hidden></p>
+      <div id="inventoryInspect" hidden>
+        <h3 id="inventoryInspectTitle"></h3>
+        <p id="inventoryInspectBody"></p>
+      </div>
+      <p id="inventoryEmpty">The pack is empty. Search the hunting cabinet and the Death House secret room for gear, supplies, and papers.</p>
+      <div id="inventoryList"></div>
+    </div>
+    <div id="inventoryFooter">
+      <span id="inventoryHint">I opens the pack · Esc closes</span>
+      <button id="inventoryCloseBtn" type="button">Close</button>
+    </div>
+  </div>
+</div>
+
 <div id="patchNotesOverlay" hidden>
   <div id="patchNotesModal" role="dialog" aria-modal="true" aria-labelledby="patchNotesHeading">
     <div id="patchNotesHeader">
@@ -1639,6 +1868,7 @@
 <script src="./js/zones.js"></script>
 <script src="./js/save.js"></script>
 <script src="./js/chapter1.js"></script>
+<script src="./js/inventory.js"></script>
 <script src="./js/qr.js"></script>
 <script src="./js/arena.js"></script>
 <script src="./js/coop.js"></script>
