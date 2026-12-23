@@ -276,6 +276,7 @@ function buildButtons() {
 function updateButtons() {
   const buttons = document.querySelectorAll('#charBtns button');
   buttons.forEach((b, i) => b.classList.toggle('active', i === active));
+  if (window.Coop && Coop.refreshCharLocks) Coop.refreshCharLocks();
 }
 
 function startGame() {
