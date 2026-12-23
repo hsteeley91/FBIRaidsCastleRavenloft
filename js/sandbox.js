@@ -189,10 +189,11 @@ const WALK_CYCLE = [0, 1, 0, 2];
 const ATTACK_KEYS = { j: 1, z: 1, f: 1, x: 1, enter: 1 };
 
 window.addEventListener('keydown', e => {
-  if (patchNotesOpen) {
+  if (patchNotesOpen || (window.Ravenloft && window.Ravenloft.saveModalOpen)) {
     if (e.key === 'Escape') {
       e.preventDefault();
-      closePatchNotes();
+      if (patchNotesOpen) closePatchNotes();
+      else if (window.RavenloftSave) RavenloftSave.closeSaveModal();
     } else if (e.key === ' ' || e.key.startsWith('Arrow') || ATTACK_KEYS[e.key.toLowerCase()]) {
       e.preventDefault();
     }
@@ -220,7 +221,7 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 
 function bindHold(btn, onDown, onUp) {
-  const down = e => { e.preventDefault(); if (patchNotesOpen) return; onDown(); };
+  const down = e => { e.preventDefault(); if (patchNotesOpen || (window.Ravenloft && window.Ravenloft.saveModalOpen)) return; onDown(); };
   const up = e => { e.preventDefault(); if (onUp) onUp(); };
   btn.addEventListener('pointerdown', down);
   btn.addEventListener('pointerup', up);
@@ -237,7 +238,7 @@ bindHold(document.getElementById('attackBtn'), () => {
 }, () => document.getElementById('attackBtn').classList.remove('held'));
 
 canvas.addEventListener('pointerdown', e => {
-  if (!gameStarted || patchNotesOpen) return;
+  if (!gameStarted || patchNotesOpen || (window.Ravenloft && window.Ravenloft.saveModalOpen)) return;
   if (window.Ravenloft && window.Ravenloft.mode && window.Ravenloft.mode !== 'sandbox') return;
   e.preventDefault();
   attackQueued = true;
@@ -341,7 +342,7 @@ function setAggro(on) {
 }
 
 function toggleAggro() {
-  if (!gameStarted || patchNotesOpen) return;
+  if (!gameStarted || patchNotesOpen || (window.Ravenloft && window.Ravenloft.saveModalOpen)) return;
   setAggro(!aggroOn);
 }
 
@@ -915,7 +916,7 @@ function updateBolts() {
 function update() {
   if (!gameStarted) return;
   if (window.Ravenloft && window.Ravenloft.mode && window.Ravenloft.mode !== 'sandbox') return;
-  if (patchNotesOpen) {
+  if (patchNotesOpen || (window.Ravenloft && window.Ravenloft.saveModalOpen)) {
     tick++;
     return;
   }
