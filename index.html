@@ -406,6 +406,188 @@
     opacity: 1;
   }
   #titlePatchNotesBtn { margin-top: 14px; }
+  .continueBtn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    margin: 0 0 10px;
+    min-height: 48px;
+    padding: 8px 16px;
+    border-color: #c9a227;
+    background: #2a2414;
+    color: #ffe9a0;
+    box-shadow: 0 0 12px rgba(201, 162, 39, 0.28);
+  }
+  .continueBtn[hidden] { display: none !important; }
+  .continueBtn:hover { background: #3a3020; }
+  .continueTitle {
+    font-size: 15px;
+    letter-spacing: 0.6px;
+  }
+  .continueSub {
+    font-size: 11px;
+    color: #c9a227;
+    letter-spacing: 0.2px;
+  }
+  #titleContinueBtn { margin: 0 0 12px; min-width: min(360px, calc(100vw - 32px)); }
+  #selectContinueBtn {
+    width: 100%;
+    margin: 0 0 10px;
+  }
+  .selectActions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .footerLinks {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  #saveFlash {
+    color: #c9a227;
+    font-size: 10px;
+    letter-spacing: 0.4px;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+    min-width: 38px;
+    text-align: right;
+  }
+  #saveFlash.on { opacity: 0.9; }
+  #saveFlash[hidden] { display: none !important; }
+  #saveOverlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 4, 10, 0.78);
+    z-index: 42;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    box-sizing: border-box;
+  }
+  #saveOverlay[hidden] { display: none; }
+  #saveModal {
+    width: min(520px, 100%);
+    max-height: min(92vh, 620px);
+    background: #12101a;
+    color: #e6dcc8;
+    border: 3px solid #c9a227;
+    box-shadow: 0 0 0 3px #2a2414, 0 12px 40px rgba(0,0,0,0.55);
+    display: flex;
+    flex-direction: column;
+    font-family: monospace;
+    text-align: left;
+  }
+  #saveHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 2px solid #3a3020;
+    background: #1a1622;
+  }
+  #saveHeader h2 {
+    margin: 0;
+    font-size: 16px;
+    color: #ffe9a0;
+    letter-spacing: 1px;
+  }
+  #saveCloseX {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    font-size: 22px;
+    line-height: 1;
+    border-color: #c9a227;
+    background: #2a2414;
+    color: #ffe9a0;
+  }
+  #saveBody {
+    overflow: auto;
+    padding: 10px 12px 6px;
+    -webkit-overflow-scrolling: touch;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  #saveModalStatus {
+    margin: 0 0 8px;
+    color: #c9a227;
+    font-size: 12px;
+  }
+  .saveSection {
+    margin: 0 0 8px;
+    padding: 8px;
+    background: #1a1622;
+    border: 2px solid #3a3020;
+  }
+  .saveSection h3 {
+    margin: 0 0 6px;
+    font-size: 13px;
+    color: #ffe9a0;
+    letter-spacing: 0.4px;
+  }
+  .saveSection p {
+    margin: 0 0 6px;
+    color: #9a93a0;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+  .saveSection button {
+    margin: 0 6px 0 0;
+    border-color: #c9a227;
+    background: #2a2414;
+    color: #ffe9a0;
+    min-height: 34px;
+  }
+  #saveResetBtn {
+    border-color: #a05050;
+    background: #2a1418;
+    color: #ffd0d0;
+  }
+  #saveCodeOutput, #saveCodeInput {
+    width: 100%;
+    box-sizing: border-box;
+    margin: 8px 0 0;
+    padding: 8px;
+    background: #0c0c14;
+    color: #d8c8ff;
+    border: 1px solid #3a3050;
+    font-family: monospace;
+    font-size: 11px;
+    resize: vertical;
+  }
+  #saveCodeOutput { min-height: 42px; }
+  #saveCodeInput { min-height: 56px; }
+  #saveCopyStatus, #saveLoadError {
+    display: inline-block;
+    margin-left: 6px;
+    font-size: 12px;
+    color: #c9a227;
+  }
+  #saveLoadError { color: #ff8a8a; margin: 8px 0 0; }
+  #saveLoadError[hidden] { display: none; }
+  #saveFooter {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 8px 12px 10px;
+    border-top: 2px solid #3a3020;
+    background: #1a1622;
+  }
+  #saveCloseBtn {
+    border-color: #c9a227;
+    background: #2a2414;
+    color: #ffe9a0;
+    min-height: 36px;
+  }
   #chapterSelect {
     width: min(920px, calc(100vw - 16px));
     color: #e6dcc8;
@@ -527,6 +709,7 @@
     justify-content: flex-end;
     margin-top: 8px;
   }
+  .selectActions { margin-top: 6px; }
   #patchNotesOverlay {
     position: fixed;
     inset: 0;
@@ -772,6 +955,9 @@
     .footerLine { margin-top: 2px; }
     #patchNotesModal { max-height: min(82vh, 640px); }
     #patchNotesBody li { font-size: 12px; }
+    #saveModal { max-height: min(86vh, 640px); }
+    .continueTitle { font-size: 14px; }
+    .continueSub { font-size: 10px; }
     #sandboxControls button { min-width: 52px; padding: 8px 10px; }
     #chapterControls { width: 100%; padding: 0 4px; gap: 10px; }
     #dpad {
@@ -787,7 +973,12 @@
 <div id="title">
   <h1>THE FBI RAIDS</h1>
   <h2>CASTLE RAVENLOFT</h2>
+  <button id="titleContinueBtn" class="continueBtn" type="button" hidden>
+    <span class="continueTitle">Continue</span>
+    <span class="continueSub"></span>
+  </button>
   <button id="startBtn" onclick="startGame()">PRESS TO ENTER</button>
+  <button id="titleSaveBtn" class="notesLink" type="button">save / load</button>
   <button id="titlePatchNotesBtn" class="notesLink" type="button">patch notes</button>
   <div class="hint" style="margin-top:20px;">16-bit Barovia demo • party of six + Ireena</div>
 </div>
@@ -797,6 +988,10 @@
     <h1>CHAPTER SELECT</h1>
     <p>Choose your hunter, then enter Barovia.</p>
   </div>
+  <button id="selectContinueBtn" class="continueBtn" type="button" hidden>
+    <span class="continueTitle">Continue</span>
+    <span class="continueSub"></span>
+  </button>
   <div class="selectLayout">
     <div class="activeCard">
       <h2>ACTIVE CHARACTER</h2>
@@ -811,7 +1006,8 @@
     </div>
     <div id="chapterCards"></div>
   </div>
-  <div class="selectFooter">
+  <div class="selectFooter selectActions">
+    <button id="selectSaveBtn" class="notesLink" type="button">save / load</button>
     <button id="selectPatchNotesBtn" class="notesLink" type="button">patch notes</button>
   </div>
 </div>
@@ -876,9 +1072,49 @@
   </div>
   <div class="footerLine">
     <div class="hint" id="playHint">Arrows/WASD move • Space jump • J attack • G aggro • 1-7 switch</div>
-    <button id="patchNotesBtn" class="notesLink" type="button">patch notes</button>
+    <div class="footerLinks">
+      <span id="saveFlash" hidden>Saved</span>
+      <button id="playSaveBtn" class="notesLink" type="button">save / load</button>
+      <button id="patchNotesBtn" class="notesLink" type="button">patch notes</button>
+    </div>
   </div>
 </div>
+</div>
+
+<div id="saveOverlay" hidden>
+  <div id="saveModal" role="dialog" aria-modal="true" aria-labelledby="saveHeading">
+    <div id="saveHeader">
+      <h2 id="saveHeading">Save / Load</h2>
+      <button id="saveCloseX" type="button" aria-label="Close save menu">×</button>
+    </div>
+    <div id="saveBody">
+      <p id="saveModalStatus">No saved run yet</p>
+      <div class="saveSection">
+        <h3>Copy Save Code</h3>
+        <p>Copy a portable RAVEN1 code for this run.</p>
+        <button id="saveCopyBtn" type="button">Copy Save Code</button>
+        <span id="saveCopyStatus"></span>
+        <textarea id="saveCodeOutput" readonly hidden aria-label="Exported save code"></textarea>
+      </div>
+      <div class="saveSection">
+        <h3>Load Save Code</h3>
+        <p>Paste a RAVEN1 code to restore chapter, zone, character, and flags.</p>
+        <textarea id="saveCodeInput" spellcheck="false" aria-label="Save code to load" placeholder="RAVEN1:..."></textarea>
+        <div style="margin-top:8px;">
+          <button id="saveLoadBtn" type="button">Load Code</button>
+        </div>
+        <div id="saveLoadError" hidden></div>
+      </div>
+      <div class="saveSection">
+        <h3>Reset Save</h3>
+        <p>Clears the local auto-save. This cannot be undone.</p>
+        <button id="saveResetBtn" type="button">Reset Save</button>
+      </div>
+    </div>
+    <div id="saveFooter">
+      <button id="saveCloseBtn" type="button">Close</button>
+    </div>
+  </div>
 </div>
 
 <div id="patchNotesOverlay" hidden>
@@ -897,6 +1133,7 @@
 
 <script src="./js/sandbox.js"></script>
 <script src="./js/zones.js"></script>
+<script src="./js/save.js"></script>
 <script src="./js/chapter1.js"></script>
 <script src="./js/app.js"></script>
 </body>

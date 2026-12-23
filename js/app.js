@@ -95,6 +95,7 @@
       Chapter1.stop();
       if (window.Sandbox) Sandbox.pause();
       renderSelect();
+      if (window.RavenloftSave) RavenloftSave.refreshContinueUi();
       startPreview();
     } else {
       stopPreview();
@@ -271,14 +272,19 @@
     }
   }
 
-  function enterChapter1(zoneId) {
+  function enterChapter1(zoneId, opts) {
     if (window.Sandbox) Sandbox.pause();
     setMode('chapter1');
     if (window.Sandbox && Sandbox.ensureCharButtons) Sandbox.ensureCharButtons();
+    const save = opts && opts.save ? opts.save : null;
     const resolved = window.RavenloftZones
-      ? window.RavenloftZones.zone('1', zoneId)
+      ? window.RavenloftZones.zone('1', (save && save.zone) || zoneId)
       : null;
-    Chapter1.start({ zone: resolved ? resolved.id : 'woods' });
+    Chapter1.start({
+      zone: resolved ? resolved.id : 'woods',
+      save: save,
+      skipAutosave: !!(opts && opts.skipAutosave)
+    });
     fillZoneSelect();
     lastSyncedZoneId = Chapter1.zoneId || 'woods';
     writePlayUrl('1', lastSyncedZoneId);
@@ -338,6 +344,9 @@
     if (mode === 'select') renderSelect();
     if (mode === 'sandbox') writePlayUrl('sandbox');
     if (mode === 'chapter1' && window.Chapter1) writePlayUrl('1', Chapter1.zoneId || 'woods');
+    if (window.RavenloftSave && (mode === 'sandbox' || mode === 'chapter1' || mode === 'select')) {
+      RavenloftSave.autosave('character');
+    }
   };
 
   if (els.zoneSelect) {
@@ -366,21 +375,25 @@
       return true;
     }
     if (launch.chapter.action === 'chapter1') {
-      enterChapter1(launch.zone ? launch.zone.id : 'woods');
+      enterChapter1(launch.zone ? launch.zone.id : 'woods', { skipAutosave: true });
       return true;
     }
     return false;
   }
 
   function bootFromUrl() {
-    if (assetsReady()) {
+    const finish = () => {
+      if (window.RavenloftSave) RavenloftSave.refreshContinueUi();
       tryAutoSpawn();
+    };
+    if (assetsReady()) {
+      finish();
       return;
     }
     const timer = setInterval(() => {
       if (!assetsReady()) return;
       clearInterval(timer);
-      tryAutoSpawn();
+      finish();
     }, 40);
   }
   bootFromUrl();
@@ -389,13 +402,14 @@
     if (mode === 'chapter1' && (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
     }
+    if (window.Ravenloft && window.Ravenloft.saveModalOpen) return;
     if (mode === 'chapter1' && e.key.toLowerCase() === 'e') {
       Chapter1.queueInteract();
     }
   });
 
   els.canvas.addEventListener('pointerdown', e => {
-    if (mode === 'chapter1' && !window.Ravenloft.patchNotesOpen) {
+    if (mode === 'chapter1' && !window.Ravenloft.patchNotesOpen && !window.Ravenloft.saveModalOpen) {
       e.preventDefault();
       Chapter1.queueAttack();
     }

@@ -9,6 +9,17 @@
   const PLAYER_R = 0.30;
   const ISO_SPEED = 0.112;
   const XP_TO_LEVEL = 100;
+  const DEFAULT_HP = 12;
+  const DEFAULT_FLAGS = {
+    metRoseAndThorn: false,
+    inspectedNoticeBoard: false,
+    openedIronGate: false,
+    inspectedDeathHouseDoor: false,
+    inspectedWoodsSign: false,
+    inspectedOutskirtsSign: false,
+    inspectedWell: false,
+    inspectedBoardedDoor: false
+  };
 
   const PATH = [
     [22, 19], [21, 19], [20, 19], [19, 18], [18, 18], [17, 18], [16, 17],
@@ -92,6 +103,13 @@
   let dialogue = null;
   let doorsOpen = false;
   let zoneTitle = null;
+  let storyFlags = {};
+  let inventory = [];
+  let unlockedZones = ['woods'];
+  let lastSavedHp = null;
+  let lastSavedXp = null;
+  let lastSavedLevel = null;
+  let lastSavedChar = null;
 
   function hash(x, y) {
     let n = (x * 374761393 + y * 668265263) | 0;
@@ -306,10 +324,11 @@
       attackCool: 0,
       attackFired: false,
       hitIds: {},
-      hp: carry ? carry.hp : 12,
-      maxHp: carry ? carry.maxHp : 12,
-      xp: carry ? carry.xp : 0,
-      level: carry ? carry.level : 1,
+      hp: carry && carry.hp != null ? carry.hp : DEFAULT_HP,
+      maxHp: carry && carry.maxHp != null ? carry.maxHp : DEFAULT_HP,
+      xp: carry && carry.xp != null ? carry.xp : 0,
+      xpToNext: carry && carry.xpToNext ? carry.xpToNext : XP_TO_LEVEL,
+      level: carry && carry.level ? carry.level : 1,
       flashT: 0,
       invulnT: 0,
       hurtT: 0,
@@ -394,7 +413,7 @@
       e.hp = 0;
       e.dead = true;
       e.dissolveT = 0;
-      player.xp = Math.min(XP_TO_LEVEL, player.xp + e.xp);
+      grantXp(e.xp);
       spawnFloat(s.x, s.y - 50, '+' + e.xp + ' XP', '#c9a227');
     }
   }
@@ -410,6 +429,7 @@
     const s = isoToScreen(player.wx, player.wy);
     spawnSparks(s.x, s.y - 20, '#ff4060', 8);
     spawnFloat(s.x, s.y - 40, String(dmg), '#ff8a8a');
+    requestAutosave('hp');
     if (player.hp <= 0) {
       player.hp = 0;
       player.downed = true;
@@ -571,13 +591,124 @@
     });
   }
 
+  function xpToNextForLevel(level) {
+    if (global.RavenloftSave && RavenloftSave.xpToNextForLevel) {
+      return RavenloftSave.xpToNextForLevel(level);
+    }
+    return XP_TO_LEVEL * Math.max(1, level || 1);
+  }
+
+  function maxHpForLevel(level) {
+    if (global.RavenloftSave && RavenloftSave.maxHpForLevel) {
+      return RavenloftSave.maxHpForLevel(level);
+    }
+    return DEFAULT_HP + (Math.max(1, level || 1) - 1) * 2;
+  }
+
+  function cloneFlags(src) {
+    const flags = {};
+    Object.keys(DEFAULT_FLAGS).forEach(key => { flags[key] = DEFAULT_FLAGS[key]; });
+    if (src && typeof src === 'object') {
+      Object.keys(src).forEach(key => { flags[key] = src[key]; });
+    }
+    return flags;
+  }
+
+  function setFlag(key, value) {
+    const next = value == null ? true : value;
+    if (storyFlags[key] === next) return false;
+    storyFlags[key] = next;
+    requestAutosave('flag');
+    return true;
+  }
+
+  function unlockZone(zoneId) {
+    if (!zoneId) return;
+    if (unlockedZones.indexOf(zoneId) < 0) unlockedZones.push(zoneId);
+  }
+
+  function tryLevelUp() {
+    if (!player) return false;
+    if (!player.xpToNext) player.xpToNext = xpToNextForLevel(player.level || 1);
+    let leveled = false;
+    while (player.xp >= player.xpToNext) {
+      player.xp -= player.xpToNext;
+      player.level = (player.level || 1) + 1;
+      player.maxHp = Math.max((player.maxHp || DEFAULT_HP) + 2, maxHpForLevel(player.level));
+      player.hp = player.maxHp;
+      player.xpToNext = xpToNextForLevel(player.level);
+      leveled = true;
+      const s = isoToScreen(player.wx, player.wy);
+      spawnFloat(s.x, s.y - 58, 'LEVEL ' + player.level + '!', '#ffe9a0');
+    }
+    if (leveled) requestAutosave('level');
+    return leveled;
+  }
+
+  function grantXp(amount) {
+    if (!player) return;
+    player.xp = Math.max(0, (player.xp || 0) + (amount || 0));
+    if (!tryLevelUp()) requestAutosave('xp');
+  }
+
+  function requestAutosave(reason) {
+    if (!running) return;
+    if (global.RavenloftSave && RavenloftSave.autosave) {
+      RavenloftSave.autosave(reason || 'chapter1');
+    }
+  }
+
   function carryState() {
     return {
       hp: player.hp,
       maxHp: player.maxHp,
       xp: player.xp,
+      xpToNext: player.xpToNext || XP_TO_LEVEL,
       level: player.level
     };
+  }
+
+  function exportState() {
+    if (!player) return null;
+    tryLevelUp();
+    return {
+      zone: currentZoneId,
+      hp: player.hp,
+      maxHp: player.maxHp,
+      xp: player.xp,
+      xpToNext: player.xpToNext || XP_TO_LEVEL,
+      level: player.level,
+      storyFlags: cloneFlags(storyFlags),
+      inventory: inventory.slice(),
+      unlockedZones: unlockedZones.slice(),
+      unlockedChapters: [1]
+    };
+  }
+
+  function applySaveState(save) {
+    if (!save) return;
+    const stats = save.progression || save;
+    if (player) {
+      player.level = stats.level || 1;
+      player.xp = stats.xp || 0;
+      player.xpToNext = stats.xpToNext || xpToNextForLevel(player.level);
+      player.maxHp = stats.maxHp || maxHpForLevel(player.level);
+      player.hp = stats.hp == null ? player.maxHp : stats.hp;
+      tryLevelUp();
+    }
+    storyFlags = cloneFlags(save.storyFlags);
+    inventory = Array.isArray(save.inventory) ? save.inventory.slice() : [];
+    unlockedZones = Array.isArray(save.unlockedZones) && save.unlockedZones.length
+      ? save.unlockedZones.slice()
+      : ['woods'];
+    unlockZone(currentZoneId);
+    doorsOpen = !!storyFlags.inspectedDeathHouseDoor;
+    gatesReached = !!storyFlags.openedIronGate;
+    signRead = !!storyFlags.inspectedWoodsSign;
+    lastSavedHp = player ? player.hp : null;
+    lastSavedXp = player ? player.xp : null;
+    lastSavedLevel = player ? player.level : null;
+    lastSavedChar = player ? player.kind : null;
   }
 
   function beginTransition(toZone) {
@@ -657,6 +788,9 @@
       life: 110
     };
     seedAtmosphere();
+    unlockZone(currentZoneId);
+    if (nextZone === 2) setFlag('openedIronGate', true);
+    requestAutosave('zone');
   }
 
   function loadZone(zoneId, carry, showTitle) {
@@ -672,6 +806,7 @@
       life: 110
     } : null;
     seedAtmosphere();
+    unlockZone(currentZoneId);
   }
 
   function warpToZone(zoneId) {
@@ -680,6 +815,8 @@
     if (!def) return false;
     if (def.id === currentZoneId) return true;
     loadZone(def.id, player ? carryState() : null, true);
+    if (def.id === 'outskirts') setFlag('openedIronGate', true);
+    requestAutosave('zone');
     syncHtmlHud();
     return true;
   }
@@ -724,11 +861,15 @@
     if (zone === 1) {
       if (Math.hypot(player.wx - SIGN_X, player.wy - SIGN_Y) < 1.05) {
         inspect = 'Signpost: ← DURST MANOR  The house waits beyond the iron.';
-        if (interactQueued) signRead = true;
+        if (interactQueued) {
+          signRead = true;
+          setFlag('inspectedWoodsSign', true);
+        }
       }
       const gateDist = Math.hypot(player.wx - GATE_X, player.wy - GATE_Y);
       if (gateDist < 1.9) {
         gatesReached = true;
+        setFlag('openedIronGate', true);
         inspect = 'The iron gates stand open toward the Village of Barovia.';
       }
       if (transitionGrace <= 0 && (gateDist < 1.18 || (gateDist < 1.7 && interactQueued))) {
@@ -769,13 +910,20 @@
       ? 'The heavy oak doors stand ajar. Warm amber light spills onto the steps.'
       : 'Heavy double oak doors. Inspect to try the latch.';
 
+    if (interactQueued && signDist < 1.1) setFlag('inspectedOutskirtsSign', true);
+    if (interactQueued && wellDist < 1.15) setFlag('inspectedWell', true);
+    if (interactQueued && noticeDist < 1.15) setFlag('inspectedNoticeBoard', true);
+    if (interactQueued && doorDist < 1.2) setFlag('inspectedBoardedDoor', true);
+
     if (childDist < 1.45 && interactQueued) {
       dialogue = { index: 0 };
       inspect = null;
+      setFlag('metRoseAndThorn', true);
     }
 
     if ((porticoDist < 1.55 || doorsDist < 1.45) && (interactQueued || porticoDist < 1.35 || doorsDist < 1.25)) {
       doorsOpen = true;
+      setFlag('inspectedDeathHouseDoor', true);
       banner = { text: 'The heavy oak doors creak open... Death House Foyer & Ground Floor coming next!', life: 200 };
     }
 
@@ -802,12 +950,14 @@
 
   function update() {
     if (!running || !player) return;
-    if (global.Ravenloft && global.Ravenloft.patchNotesOpen) {
+    if (global.Ravenloft && (global.Ravenloft.patchNotesOpen || global.Ravenloft.saveModalOpen)) {
       tick++;
       return;
     }
     tick++;
     currentChar();
+    if (player && lastSavedChar && player.kind !== lastSavedChar) requestAutosave('character');
+    if (player) lastSavedChar = player.kind;
 
     if (player.flashT > 0) player.flashT--;
     if (player.invulnT > 0) player.invulnT--;
@@ -831,6 +981,7 @@
         player.facingY = zone === 2 ? -1 : 1;
         player.facing = -1;
         player.invulnT = 40;
+        requestAutosave('hp');
       }
     } else {
       if (attackQueued) tryAttack();
@@ -1369,8 +1520,9 @@
     if (zoneEl) zoneEl.textContent = zoneLabel();
     document.getElementById('ch1HpFill').style.width = Math.max(0, (player.hp / player.maxHp) * 100) + '%';
     document.getElementById('ch1HpText').textContent = player.hp + '/' + player.maxHp;
-    document.getElementById('ch1XpFill').style.width = Math.max(0, (player.xp / XP_TO_LEVEL) * 100) + '%';
-    document.getElementById('ch1XpText').textContent = player.xp + ' / ' + XP_TO_LEVEL + ' XP';
+    const xpNeed = player.xpToNext || XP_TO_LEVEL;
+    document.getElementById('ch1XpFill').style.width = Math.max(0, (player.xp / xpNeed) * 100) + '%';
+    document.getElementById('ch1XpText').textContent = player.xp + ' / ' + xpNeed + ' XP';
     document.getElementById('ch1Attack').textContent = spec.label;
     const bannerEl = document.getElementById('ch1Banner');
     const dialogueEl = document.getElementById('ch1Dialogue');
@@ -1980,15 +2132,34 @@
     zoneTitle = null;
     gatesReached = false;
     signRead = false;
+    storyFlags = cloneFlags(null);
+    inventory = [];
+    unlockedZones = ['woods'];
+    lastSavedHp = null;
+    lastSavedXp = null;
+    lastSavedLevel = null;
+    lastSavedChar = null;
     tick = 0;
     camX = 0;
     camY = 0;
-    const zoneId = opts && opts.zone ? opts.zone : 'woods';
-    loadZone(zoneId, null, !!(opts && opts.zone && opts.zone !== 'woods'));
+    const save = opts && opts.save ? opts.save : null;
+    const stats = save ? (save.progression || save) : null;
+    const zoneId = (save && save.zone) || (opts && opts.zone ? opts.zone : 'woods');
+    const carry = stats ? {
+      hp: stats.hp,
+      maxHp: stats.maxHp,
+      xp: stats.xp,
+      xpToNext: stats.xpToNext,
+      level: stats.level
+    } : null;
+    loadZone(zoneId, carry, !!(opts && opts.zone && opts.zone !== 'woods') || !!(save && save.zone && save.zone !== 'woods'));
+    if (save) applySaveState(save);
     running = true;
     const hud = document.getElementById('ch1Hud');
     if (hud) hud.hidden = false;
     syncHtmlHud();
+    lastSavedChar = player ? player.kind : null;
+    if (!(opts && opts.skipAutosave)) requestAutosave(save ? 'continue' : 'start');
   }
 
   function stop() {
@@ -2023,6 +2194,11 @@
     get zone() { return zone; },
     get zoneId() { return currentZoneId; },
     warpToZone,
+    exportState,
+    applySaveState,
+    get storyFlags() { return cloneFlags(storyFlags); },
+    get inventory() { return inventory.slice(); },
+    get unlockedZones() { return unlockedZones.slice(); },
     get doorsOpen() { return doorsOpen; },
     get dialogue() { return dialogue; },
     get cam() { return { x: camX, y: camY }; },
